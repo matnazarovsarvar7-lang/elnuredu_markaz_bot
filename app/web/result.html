@@ -173,13 +173,57 @@ function openSol() {
     ${pages.map((p) => `<img class="pg" loading="lazy" src="${pageUrl('sol', p)}" alt="Yechim ${p}-sahifa">`).join('')}`);
 }
 
-function share() {
-  const txt = `${D.title}: ${D.mode === 'foiz' ? num(D.total) + '%' : num(D.total) + ' ball'}${D.level ? ' · ' + D.level : ''}${D.rank ? ' · ' + D.rank + '/' + D.n + ' o‘rin' : ''}`;
+function shareText() {
+  const txt = `${D.title}: ${D.mode === 'foiz' ? num(D.total) + '%' : num(D.total) + ' ball'}${D.level ? ' · ' + D.level : ''}`;
   const url = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + (P.get('b') || '')) + '&text=' + encodeURIComponent(txt);
   if (tg) tg.openTelegramLink(url); else window.open(url);
 }
+const SH = {v: 'result', hs: false, hn: false, url: '', growth: false, busy: false, msg: ''};
+async function shApi(path) {
+  return fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData, z: D.z, v: SH.v, hs: SH.hs, hn: SH.hn})})
+    .then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
+}
+async function share() {
+  if (!D.share) return shareText();
+  SH.msg = ''; SH.url = '';
+  shDraw();
+  const r = await shApi('/o/api/story/link');
+  if (!r.ok) { SH.msg = r.error || 'Xatolik'; return shDraw(); }
+  SH.url = r.url; SH.growth = r.growth; shDraw();
+}
+function shSet(k, v) { SH[k] = v; if (k === 'v' && v === 'growth' && !SH.growth) { SH.v = 'result'; } SH.url = ''; SH.msg = ''; shDraw(); shLink(); }
+async function shLink() { const r = await shApi('/o/api/story/link'); if (!r.ok) SH.msg = r.error || 'Xatolik'; else { SH.url = r.url; SH.growth = r.growth; } shDraw(); }
+async function shSend() {
+  SH.busy = true; SH.msg = ''; shDraw();
+  const r = await shApi('/o/api/story/send');
+  SH.busy = false; SH.msg = r.ok ? 'Rasm botdan chatingizga yuborildi. Uni storyga joylang.' : (r.error || 'Xatolik'); shDraw();
+}
+function shStory() {
+  if (tg && tg.shareToStory && SH.url) {
+    try { tg.shareToStory(SH.url, {text: D.title, widget_link: {url: 'https://t.me/' + (P.get('b') || ''), name: 'ELNUR EDU'}}); return; } catch (e) {}
+  }
+  shSend();
+}
+function shDraw() {
+  const tabs = `<div class="seg" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#EAE2D2;margin-top:14px">
+    <button class="${SH.v === 'result' ? 'on' : ''}" onclick="shSet('v','result')" style="${shTab(SH.v === 'result')}">Natija</button>
+    <button class="${SH.v === 'growth' ? 'on' : ''}" onclick="shSet('v','growth')" ${SH.growth ? '' : 'disabled'} style="${shTab(SH.v === 'growth')}${SH.growth ? '' : ';opacity:.5'}">O‘sish yo‘li</button></div>
+    ${SH.growth ? '' : '<div style="font-size:12px;color:var(--muted);margin-top:6px;text-align:center">O‘sish yo‘li ikkinchi natijangizdan keyin ochiladi</div>'}`;
+  const tg_ = (k, t) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font-size:15px;border-top:1px solid var(--soft)"><span>${t}</span>
+    <input type="checkbox" ${SH[k] ? 'checked' : ''} onchange="shSet('${k}', this.checked)" style="width:22px;height:22px;accent-color:var(--navy)"></label>`;
+  const prev = SH.url ? `<img src="${SH.url}" alt="Story rasmi" style="display:block;width:62%;margin:16px auto 0;border-radius:18px;box-shadow:0 8px 24px rgba(14,42,71,.25)">`
+    : `<div style="margin:16px auto 0;width:62%;aspect-ratio:9/16;border-radius:18px;background:#EAE2D2;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);text-align:center;padding:12px">${SH.msg ? '' : 'Tayyorlanmoqda…'}</div>`;
+  sheet(`<div class="head"><button class="ib" onclick="closeSheet()" aria-label="Orqaga">${back}</button>
+    <div class="t"><small>${esc(D.title)}</small><b>Ulashish</b></div></div>${tabs}${prev}
+    <div style="margin-top:14px">${tg_('hs', 'Ballni yashirish')}${tg_('hn', 'Ismni yashirish')}</div>
+    ${SH.msg ? `<div class="note" style="margin-top:12px"><span>${esc(SH.msg)}</span></div>` : ''}
+    <button class="btn d" style="margin-top:14px;width:100%" onclick="shStory()" ${SH.busy ? 'disabled' : ''}>📲 Storyga joylash</button>
+    <button class="btn g" style="margin-top:10px;width:100%" onclick="shSend()" ${SH.busy ? 'disabled' : ''}>🖼 Rasmni chatga yuborish</button>
+    <div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px">Rasmda o‘rin va qatnashchilar soni ko‘rsatilmaydi</div>`);
+}
+function shTab(on) { return `height:42px;border-radius:12px;border:0;font-weight:600;font-size:14px;cursor:pointer;${on ? 'background:var(--card);color:var(--navy);box-shadow:0 1px 3px rgba(14,42,71,.12)' : 'background:transparent;color:var(--muted)'}`; }
 
-load(parseInt(P.get('z') || '0', 10));
+load(parseInt(P.get('z') || '0', 10)).then(() => { if (P.get('share') === '1' && D && D.share) share(); });
 </script>
 </body>
 </html>

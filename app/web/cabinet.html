@@ -173,7 +173,7 @@ function render() {
   window.scrollTo(0, 0);
 }
 function go(k) { tab = k; REJ = null; render(); }
-function openRes(z) { location.href = '/o/r?z=' + z + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
+function openRes(z, share) { location.href = '/o/r?z=' + z + (share ? '&share=1' : '') + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function openBot(p) { if (tg && BOT) tg.openTelegramLink('https://t.me/' + BOT + '?start=' + p); else if (tg) tg.close(); }
 const stTxt = {soon: ['Boshlanmagan', 'n'], live: ['Davom etmoqda', 'w'], submitted: ['Topshirdingiz', ''], done: ['Natija tayyor', ''], closed: ['Yakunlangan', 'n']};
 
@@ -310,7 +310,7 @@ function vResults() {
   const rev = r.slice().reverse().slice(-10), mx = Math.max(...rev.map((x) => x.max || x.total), 1);
   const chart = r.length > 1 ? `<section class="card"><div class="k">Ball o‘sishi</div><div class="hist">${rev.map((x) => `<i style="height:${Math.max(4, x.total / mx * 100)}%" title="${num(x.total)}"></i>`).join('')}</div></section>`
     : '<div class="tip">Yana bitta imtihon ishlasangiz, o‘sishingiz chizig‘i shu yerda ko‘rinadi.</div>';
-  return h + chart + r.map((x) => `<button class="item" onclick="openRes(${x.z})"><span class="m"><b>${esc(x.title)}</b><small>${esc(x.date)}</small></span><b class="serif" style="font-size:20px">${num(x.total)}</b>${x.level ? `<span class="badge">${esc(x.level)}</span>` : ''}</button>`).join('');
+  return h + chart + r.map((x) => `<div style="display:flex;gap:8px;align-items:stretch;margin-top:10px"><button class="item" style="margin-top:0;flex:1;min-width:0" onclick="openRes(${x.z})"><span class="m"><b>${esc(x.title)}</b><small>${esc(x.date)}</small></span><b class="serif" style="font-size:20px">${num(x.total)}</b>${x.level ? `<span class="badge">${esc(x.level)}</span>` : ''}</button>${x.att ? '' : `<button onclick="openRes(${x.z}, true)" aria-label="Ulashish" style="flex:none;width:52px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--navy);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg></button>`}</div>`).join('');
 }
 function vProfile() {
   const g = D.goal, gt = g.exam === 'attest' ? 'Attestatsiya · ' + esc(D.meta.cats[g.level] || '') : esc(g.fan) + ' · ' + esc(g.level) + ' daraja';

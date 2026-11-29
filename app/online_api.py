@@ -321,7 +321,7 @@ async def result(req: web.Request) -> web.Response:
     out["history"] = [{"z": x.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": (x.result or {}).get("total"),
                        "level": (x.result or {}).get("level") or ""}
                       for x, m in mine if x.result and m.kind != "olimp"]
-    out.update(ok=True, m=moc.id, z=z.id, t=O.token(z))
+    out.update(ok=True, m=moc.id, z=z.id, t=O.token(z), share=bool(z.tg_id and z.tg_id == tg and not out.get("private")))
     return web.json_response(out)
 
 
@@ -466,7 +466,8 @@ async def home(req: web.Request) -> web.Response:
               "total": (z.result or {}).get("total") if z.result else None,
               "level": (z.result or {}).get("level") or ""} for z, m in rows]
     history = [{"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": (z.result or {}).get("total", 0),
-                "max": (z.result or {}).get("total_max", 0), "level": (z.result or {}).get("level") or ""}
+                "max": (z.result or {}).get("total_max", 0), "level": (z.result or {}).get("level") or "",
+                "att": bool((m.meta or {}).get("attest"))}
                for z, m in rows if m.status == "yakun" and z.result]
     name = next((z.name for z, _ in rows if z.name), "")
     return web.json_response({
@@ -515,5 +516,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/x", exam_page)
     from app import practice_api
     practice_api.add_routes(app)
+    from app import story_api
+    story_api.add_routes(app)
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
