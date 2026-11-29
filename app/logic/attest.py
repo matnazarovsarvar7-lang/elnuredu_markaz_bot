@@ -47,7 +47,8 @@ def outlook(t80: float, cat: str) -> list[tuple[str, str]]:
     return out
 
 
-def text(total: float, total_max: float, cat: str | None) -> str:
+def text(total: float, total_max: float, cat: str | None, kind: str | None = "majburiy") -> str:
+    kind = "tashqari" if kind == "tashqari" else "majburiy"
     t80 = to_stage1(total, total_max)
     lines = [f"📋 <b>Attestatsiya bo'yicha</b>", f"1-bosqich (test) hisobida: <b>{t80:g} / {STAGE1:g}</b>"]
     if cat in RULES:
@@ -55,7 +56,9 @@ def text(total: float, total_max: float, cat: str | None) -> str:
         for label, need in outlook(t80, cat):
             lines.append(f"• {label} — {need}")
         lowest = RULES[cat][-1][0]
-        if t80 + STAGE2 < lowest:
+        if kind == "tashqari":
+            lines.append("ℹ️ Navbatdan tashqari attestatsiyada o'ta olmasangiz ham toifangiz tushirilmaydi.")
+        elif t80 + STAGE2 < lowest:
             lines.append(f"⚠️ 2-bosqichda maksimal ball bilan ham {lowest} ga yetmaydi: {FALL[cat].lower()}. "
                          "Tayyorgarlikni kuchaytirish tavsiya etiladi.")
     lines.append("<i>2-bosqich (pedagogik mahorat) — 20 ball. Chegaralar: VM 572-son qarori.</i>")

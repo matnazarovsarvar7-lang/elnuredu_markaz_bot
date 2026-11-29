@@ -100,3 +100,10 @@ async def test_practice_archive_hides_crowd(cli):
     await _p(cli, "/o/api/prac/start", m=m, mode="real")
     st, d = await _p(cli, "/o/api/prac/submit", m=m, mode="real", a=_ans(0))
     assert d["result"]["place"] is None
+
+
+async def test_goal_kind_reaches_bot_message(cli):
+    await _p(cli, "/o/api/goal", goal={"exam": "attest", "level": "birinchi", "kind": "tashqari"})
+    async with cli.sess() as s:
+        z = await s.get(MocSeat, cli.ids["z"])
+        assert z.online["kind"] == "tashqari" and z.online["toifa"] == "birinchi"      # ro'yxatdagi toifa o'chib ketmaydi

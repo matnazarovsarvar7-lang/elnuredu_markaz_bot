@@ -1536,7 +1536,7 @@ def _res_text(moc: Moc, sp: M.Spec, z: MocSeat, n: int) -> str:
         lines.append("\n<i>Rasch modeli bo'yicha hisoblangan mock bali — rasmiy imtihon natijasining bashorati.</i>")
     if (moc.meta or {}).get("attest"):
         from app.logic import attest
-        lines.append("\n" + attest.text(r["total"], r["total_max"], (z.online or {}).get("toifa")))
+        lines.append("\n" + attest.text(r["total"], r["total_max"], (z.online or {}).get("toifa"), (z.online or {}).get("kind")))
     return "\n".join(lines)
 
 

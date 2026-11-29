@@ -496,6 +496,10 @@ async def goal_save(req: web.Request) -> web.Response:
         g = G.clean_goal(d.get("goal") or {}, active, can_attest)
         if not g:
             return _err("Maqsadni to'liq tanlang", 400)
+        if g["exam"] == "attest":                       # bot natija xabari turni bilsin (tushirilish ogohlantirishi)
+            for z, m in rows:
+                if (m.meta or {}).get("attest"):
+                    z.online = {**(z.online or {}), "kind": g["kind"]}
         row = await s.get(Setting, f"goal:{tg}")
         if row:
             row.value = g

@@ -29,3 +29,11 @@ def test_plan_states():
     p = A.plan(None, "ikkinchi")
     assert p["opts"][0]["ask"] is None and p["opts"][0]["state"] == "plan"
     assert A.plan(75, "birinchi")["opts"][1]["state"] == "ok"
+
+
+def test_text_respects_kind():
+    maj = A.text(30, 80, "mutaxassis")
+    tash = A.text(30, 80, "mutaxassis", "tashqari")
+    assert "muvofiq emas" in maj.lower() and "tushirilmaydi" not in maj
+    assert "muvofiq emas" not in tash.lower() and "tushirilmaydi" in tash
+    assert A.text(30, 80, "mutaxassis", None) == maj

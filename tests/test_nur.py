@@ -190,3 +190,55 @@ async def test_other_users_nur_not_visible(cli):
         await s.commit()
     st, d = await _p(cli, "/o/api/nur", uid=777)
     assert d["balance"] == 0 and d["history"] == []
+
+
+# ---------------- bot tomoni ----------------
+async def test_register_invite_skips_staff_and_notify(env, monkeypatch):
+    from app.bot import nur as NB
+    from app.db.models import Staff
+    sess, ids, _ = env
+    monkeypatch.setattr(NB, "Session", sess)
+    async with sess() as s:
+        s.add(Staff(full_name="Xodim", phone="+998900000001", tg_id=960, roles="oqituvchi", current_role="oqituvchi", active=True))
+        await s.commit()
+    await NB.register_invite(960, 901)                       # xodim — qayd etilmaydi
+    await NB.register_invite(950, 901)                       # yangi odam — qayd etiladi
+    await NB.register_invite(950, 902)                       # ikkinchi havola e'tiborsiz
+    async with sess() as s:
+        assert await s.get(Setting, "nur_ref:960") is None
+        assert (await s.get(Setting, "nur_ref:950")).value["by"] == 901
+    await _friend(sess, ids, 950)
+    bot = FakeBot()
+    sent = []
+
+    async def send_message(tg, text):
+        sent.append((tg, text))
+    bot.send_message = send_message
+    await NB.award_and_notify(bot, ids["m"])
+    assert sorted(t for t, _ in sent) == [901, 950] and all("+30 Nur" in x for _, x in sent)
+    sent.clear()
+    await NB.award_and_notify(bot, ids["m"])                 # qayta chaqirilsa xabar ham, bonus ham takrorlanmaydi
+    assert sent == []
+
+
+async def test_notify_survives_blocked_user(env):
+    from app.bot import nur as NB
+    bot = FakeBot()
+
+    async def boom(tg, text):
+        raise RuntimeError("blocked")
+    bot.send_message = boom
+    await NB.notify(bot, [{"tg": 1, "amount": 30, "kind": "invite_by", "friend": 2}])       # xato ko'tarmaydi
+
+
+async def test_only_boss_is_allowed(env, monkeypatch):
+    from app.bot import nur as NB
+    from app.db.models import Staff
+    sess, _, _ = env
+    monkeypatch.setattr(NB, "Session", sess)
+    async with sess() as s:
+        s.add_all([Staff(full_name="R", phone="+998900000002", tg_id=970, roles="rahbar", current_role="rahbar", active=True),
+                   Staff(full_name="M", phone="+998900000003", tg_id=971, roles="moliya", current_role="moliya", active=True)])
+        await s.commit()
+        assert await NB._boss(s, 970) is not None
+        assert await NB._boss(s, 971) is None and await NB._boss(s, 999) is None
