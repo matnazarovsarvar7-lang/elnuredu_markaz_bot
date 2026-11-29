@@ -179,30 +179,65 @@ async def lc_day(c: CallbackQuery, state: FSMContext) -> None:
     await c.message.edit_text("Sababi (kasallik, oilaviy holat va h.k.):")
 
 
-@router.message(Lc.reason)
-async def lc_reason(m: Message, state: FSMContext, bot: Bot) -> None:
-    d = await state.get_data()
-    await state.clear()
-    reason = (m.text or "").strip()[:200]
-    day = date.fromisoformat(d["day"])
+async def _own_group(s, who, gid: int):
+    """Guruh shu xodimniki (yoki rahbar) bo'lsagina qaytaradi."""
+    g = await s.get(Group, gid)
+    st = who.staff if who else None
+    if not g or not st or not g.active:
+        return None
+    if st.current_role == "rahbar" or st.id in (g.teacher_id, g.assistant_id):
+        return g
+    return None
+
+
+async def request_cancel(bot: Bot, tg: int, gid: int, day: date, reason: str) -> dict:
+    """Dars bekor qilish so'rovi (bot va Mini App uchun umumiy). Qaytadi: {"err"} yoki {"ok","boss","group"}."""
+    reason = (reason or "").strip()[:200]
+    if len(reason) < 3:
+        return {"err": "Sababini yozing."}
+    if day < today() or day > today() + timedelta(days=14):
+        return {"err": "Sana bugundan 14 kun ichida bo'lsin."}
     async with Session() as s:
-        who = await S.who_by_tg(s, m.from_user.id)
-        les = await S.get_or_create_lesson(s, d["gid"], day)
-        g = await s.get(Group, d["gid"])
+        who = await S.who_by_tg(s, tg)
+        g = await _own_group(s, who, gid)
+        if not g:
+            return {"err": "Bu guruh sizniki emas."}
+        if not is_lesson_day(day, g.days):
+            return {"err": "Bu kunda dars yo'q."}
+        les = await S.get_or_create_lesson(s, gid, day)
+        if les.cancelled or les.cancel_status == "sorov":
+            return {"err": "Bu dars uchun so'rov allaqachon bor."}
+        if les.confirmed_at:
+            return {"err": "Dars o'tib bo'lgan."}
         les.cancel_reason, les.cancel_status = reason, "sorov"
         boss = who.staff.current_role == "rahbar"
         await s.commit()
         lid = les.id
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
+        gname, tname = g.name, who.staff.full_name
+        by = who.staff.id
     if boss:
-        await _approve(bot, lid, who.staff.id)
-        await m.answer(f"✅ «{g.name}» {day:%d.%m} darsi bekor qilindi. O'rniga 14 kun ichida qo'shimcha dars belgilang.")
-        return
-    await m.answer("✅ So'rov rahbarga yuborildi.")
+        await _approve(bot, lid, by)
+        return {"ok": True, "boss": True, "group": gname, "lid": lid}
     for b in bosses:
-        await send(bot, b, f"❌ <b>Dars bekor qilish so'rovi</b>\n{who.staff.full_name} · {g.name} · {day:%d.%m}\nSabab: {reason}",
+        await send(bot, b, f"❌ <b>Dars bekor qilish so'rovi</b>\n{tname} · {gname} · {day:%d.%m}\nSabab: {reason}",
                    reply_markup=IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"lcy:{lid}"),
                                                      IB(text="❌ Rad", callback_data=f"lcn:{lid}")]]))
+    return {"ok": True, "boss": False, "group": gname, "lid": lid}
+
+
+@router.message(Lc.reason)
+async def lc_reason(m: Message, state: FSMContext, bot: Bot) -> None:
+    d = await state.get_data()
+    await state.clear()
+    day = date.fromisoformat(d["day"])
+    r = await request_cancel(bot, m.from_user.id, d["gid"], day, m.text or "")
+    if r.get("err"):
+        await m.answer(r["err"])
+    elif r["boss"]:
+        await m.answer(f"✅ «{r['group']}» {day:%d.%m} darsi bekor qilindi. O'rniga 14 kun ichida qo'shimcha dars belgilang.")
+    else:
+        await m.answer("✅ So'rov rahbarga yuborildi.")
 
 
 async def _approve(bot: Bot, lid: int, by: int) -> None:
@@ -233,30 +268,39 @@ async def _approve(bot: Bot, lid: int, by: int) -> None:
                              "📋 Bugungi darslar → «📅 qo'shimcha dars»." + ("\n⚠️ Bu oy 1 tadan ortiq bekor — −2 ball." if n > 1 else ""))
 
 
+async def decide_cancel(bot: Bot, tg: int, lid: int, ok: bool) -> dict:
+    """Rahbar bekor qilish so'rovini hal qiladi (bot va Mini App uchun umumiy)."""
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not (who and who.staff and who.staff.current_role == "rahbar"):
+            return {"err": "Faqat rahbar."}
+        les = await s.get(Lesson, lid)
+        if not les or les.cancel_status != "sorov":
+            return {"err": "Hal qilingan."}
+        g = await s.get(Group, les.group_id)
+        t = await s.get(Staff, g.teacher_id) if g.teacher_id else None
+        if not ok:
+            les.cancel_status = "rad"
+            await S.audit(s, who.staff, "dars_bekor_rad", group=g.name, date=les.date.isoformat())
+            await s.commit()
+        gname, d = g.name, les.date
+        by = who.staff.id
+        ttg = t.tg_id if t else None
+    if ok:
+        await _approve(bot, lid, by)
+    elif ttg:
+        await send(bot, ttg, f"❌ «{gname}» {d:%d.%m} darsini bekor qilish rad etildi — dars o'tiladi.")
+    return {"ok": True, "approved": ok}
+
+
 @router.callback_query(F.data.startswith(("lcy:", "lcn:")))
 async def lc_decide(c: CallbackQuery, bot: Bot) -> None:
     kind, lid = c.data.split(":")
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
-        les = await s.get(Lesson, int(lid))
-        if les.cancel_status != "sorov":
-            await c.answer("Hal qilingan.", show_alert=True)
-            return
-        if kind == "lcn":
-            les.cancel_status = "rad"
-            g = await s.get(Group, les.group_id)
-            t = await s.get(Staff, g.teacher_id) if g.teacher_id else None
-            await s.commit()
-    if kind == "lcy":
-        await _approve(bot, int(lid), who.staff.id)
-        await c.message.edit_text(c.message.html_text + "\n\n✅ Tasdiqlandi")
-    else:
-        await c.message.edit_text(c.message.html_text + "\n\n❌ Rad etildi")
-        if t and t.tg_id:
-            await send(bot, t.tg_id, f"❌ «{g.name}» {les.date:%d.%m} darsini bekor qilish rad etildi — dars o'tiladi.")
+    r = await decide_cancel(bot, c.from_user.id, int(lid), kind == "lcy")
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.message.edit_text(c.message.html_text + ("\n\n✅ Tasdiqlandi" if kind == "lcy" else "\n\n❌ Rad etildi"))
 
 
 @router.callback_query(F.data.startswith("lmk:"))
@@ -267,29 +311,48 @@ async def mk_start(c: CallbackQuery, state: FSMContext) -> None:
     await c.message.answer("📅 Qo'shimcha dars sanasi va vaqti: <i>14.11 15:00</i>")
 
 
-@router.message(Lc.mk_day)
-async def mk_save(m: Message, state: FSMContext, bot: Bot) -> None:
-    d = await state.get_data()
-    day = parse_day(m.text, today())
-    tm = re.search(r"(\d{1,2})[:.](\d{2})\s*$", m.text or "")
+async def set_makeup(bot: Bot, tg: int, lid: int, day: date, tm: str | None) -> dict:
+    """Bekor qilingan dars o'rniga qo'shimcha dars (bot va Mini App uchun umumiy)."""
     async with Session() as s:
-        les = await s.get(Lesson, d["lid"])
-        if not day or day < today() or day > les.date + timedelta(days=MAKEUP_DAYS):
-            await m.answer(f"Sana bugundan {les.date + timedelta(days=MAKEUP_DAYS):%d.%m} gacha bo'lsin. Masalan: 14.11 15:00")
-            return
-        g = await s.get(Group, les.group_id)
+        who = await S.who_by_tg(s, tg)
+        les = await s.get(Lesson, lid)
+        g = await _own_group(s, who, les.group_id) if les else None
+        if not g:
+            return {"err": "Bu guruh sizniki emas."}
+        if not les.cancelled or les.cancel_status != "tasdiq":
+            return {"err": "Dars bekor qilinmagan."}
+        last = les.date + timedelta(days=MAKEUP_DAYS)
+        if day < today() or day > last:
+            return {"err": f"Sana bugundan {last:%d.%m} gacha bo'lsin."}
         ex = await S.get_or_create_lesson(s, g.id, day)
         ex.extra, les.makeup_date = True, day
-        await S.audit(s, (await S.who_by_tg(s, m.from_user.id)).staff, "qoshimcha_dars", group=g.name, date=day.isoformat())
+        await S.audit(s, who.staff, "qoshimcha_dars", group=g.name, date=day.isoformat())
         await s.commit()
         fam = set()
         for e in await S.group_roster(s, g.id, day):
             fam.update(await S.parent_tg_ids(s, e.student_id))
-    await state.clear()
-    when = f" soat {tm.group(1)}:{tm.group(2)}" if tm else ""
-    await m.answer(f"✅ «{g.name}»: {les.date:%d.%m} darsi o'rniga {day:%d.%m}{when} qo'shimcha dars.")
+        gname, old = g.name, les.date
+    when = f" soat {tm}" if tm else ""
     for x in fam:
-        await send(bot, x, f"📅 «{g.name}»: {les.date:%d.%m} kungi dars o'rniga qo'shimcha dars — <b>{day:%d.%m}{when}</b>.")
+        await send(bot, x, f"📅 «{gname}»: {old:%d.%m} kungi dars o'rniga qo'shimcha dars — <b>{day:%d.%m}{when}</b>.")
+    return {"ok": True, "group": gname, "old": old, "when": when}
+
+
+@router.message(Lc.mk_day)
+async def mk_save(m: Message, state: FSMContext, bot: Bot) -> None:
+    d = await state.get_data()
+    day = parse_day(m.text, today())
+    tmm = re.search(r"(\d{1,2})[:.](\d{2})\s*$", m.text or "")
+    tm = f"{tmm.group(1)}:{tmm.group(2)}" if tmm else None
+    if not day:
+        await m.answer("Sanani yozing. Masalan: 14.11 15:00")
+        return
+    r = await set_makeup(bot, m.from_user.id, d["lid"], day, tm)
+    if r.get("err"):
+        await m.answer(r["err"] + " Masalan: 14.11 15:00")
+        return
+    await state.clear()
+    await m.answer(f"✅ «{r['group']}»: {r['old']:%d.%m} darsi o'rniga {day:%d.%m}{r['when']} qo'shimcha dars.")
 
 
 async def makeup_job(bot: Bot) -> None:

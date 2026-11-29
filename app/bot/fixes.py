@@ -139,29 +139,23 @@ async def att_fix_toggle(c: CallbackQuery) -> None:
     await c.message.edit_reply_markup(reply_markup=_att_kb(lid, rows, FIX_ATT[lid]))
 
 
-@router.callback_query(F.data.startswith("atfy:"))
-async def att_fix_save(c: CallbackQuery, bot: Bot) -> None:
-    lid = int(c.data.split(":")[1])
-    draft = FIX_ATT.pop(lid, None)
-    if draft is None:
-        await c.answer("Qaytadan oching.", show_alert=True)
-        return
+async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str]) -> dict:
+    """Davomatni tuzatish (bot va Mini App uchun umumiy). Qaytadi: {"err"} yoki {"none"} yoki {"names","changed"}."""
     from app.bot.handlers import REASONS
     async with Session() as s:
-        st = await _who(s, c.from_user.id)
+        st = await _who(s, tg)
         les = await s.get(Lesson, lid)
+        if not les:
+            return {"err": "Dars topilmadi."}
         err = await lesson_fix_error(s, st, les)
         if err:
-            await c.answer(err, show_alert=True)
-            return
+            return {"err": err}
         g = await s.get(Group, les.group_id)
         rows = await _att_rows(s, lid)
         names = {e: n for e, n, _, _ in rows}
-        changed = {e: m for e, _, old, _ in rows if (m := draft.get(e, old)) != old}
+        changed = {e: m for e, _, old, _ in rows if (m := draft.get(e, old)) != old and m in MARK_NAME}
         if not changed:
-            await c.answer("O'zgarish yo'q.")
-            await c.message.edit_text("O'zgarish yo'q — davomat avvalgidek qoldi.")
-            return
+            return {"none": True}
         olds = {e: old for e, _, old, _ in rows}
         await S.save_attendance(s, les, changed, st)
         rules = await S.get_rules(s)
@@ -192,15 +186,34 @@ async def att_fix_save(c: CallbackQuery, bot: Bot) -> None:
                             options=[selectinload(Enrollment.student).selectinload(Student.parents)])
             phones = ", ".join(p.phone for p in e.student.parents) or (e.student.phone or "raqam yo'q")
             calls.append((aid, e.student.full_name, phones))
-    await c.answer("Saqlandi")
-    await c.message.edit_text("✅ Davomat tuzatildi:\n" + "\n".join(f"• {names[e]}: {MARK_NAME[m]}" for e, m in changed.items()))
+        gname, ldate = g.name, les.date
     for t, text in family:
         await send(bot, t, text)
     for aid, name, phones in calls:
         kb = IM(inline_keyboard=[[IB(text=v, callback_data=f"ab:{aid}:{k}")] for k, v in REASONS.items()])
         for adm in admins:
-            await send(bot, adm, f"📞 Darsga kelmadi (davomat tuzatildi): <b>{name}</b>\n{g.name} · {les.date:%d.%m}\n"
+            await send(bot, adm, f"📞 Darsga kelmadi (davomat tuzatildi): <b>{name}</b>\n{gname} · {ldate:%d.%m}\n"
                                  f"Tel: {phones}\nQo'ng'iroq qilib, sababini tanlang:", reply_markup=kb)
+    return {"names": {names[e]: m for e, m in changed.items()}, "changed": changed, "by_id": {e: names[e] for e in changed}}
+
+
+@router.callback_query(F.data.startswith("atfy:"))
+async def att_fix_save(c: CallbackQuery, bot: Bot) -> None:
+    lid = int(c.data.split(":")[1])
+    draft = FIX_ATT.pop(lid, None)
+    if draft is None:
+        await c.answer("Qaytadan oching.", show_alert=True)
+        return
+    r = await fix_attendance(bot, c.from_user.id, lid, draft)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    if r.get("none"):
+        await c.answer("O'zgarish yo'q.")
+        await c.message.edit_text("O'zgarish yo'q — davomat avvalgidek qoldi.")
+        return
+    await c.answer("Saqlandi")
+    await c.message.edit_text("✅ Davomat tuzatildi:\n" + "\n".join(f"• {n}: {MARK_NAME[m]}" for n, m in r["names"].items()))
 
 
 def _hw_kb(lid: int, rows, draft: dict[int, str]) -> IM:

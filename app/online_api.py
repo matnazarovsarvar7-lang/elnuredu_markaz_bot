@@ -583,6 +583,8 @@ def add_routes(app: web.Application) -> None:
     approve_api.add_routes(app)
     from app import lesson_api
     lesson_api.add_routes(app)
+    from app import plan_api
+    plan_api.add_routes(app)
     from app import finance_api
     finance_api.add_routes(app)
     from app import office_api
