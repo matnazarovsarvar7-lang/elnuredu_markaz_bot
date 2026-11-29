@@ -63,3 +63,13 @@ async def test_only_boss_and_numbers(cli):
     assert r["money"]["tushum"] == 0
     r2 = await _p(cli, 42, p="otgan")
     assert r2["att"]["pct"] is None and r2["new"] == 1
+
+
+async def test_org_view(cli):
+    r = await (await cli.post("/o/api/boss/org", json={"init": _init(41)})).json()
+    assert not r["ok"]
+    r = await (await cli.post("/o/api/boss/org", json={"init": _init(42)})).json()
+    assert r["ok"] and {x["name"] for x in r["staff"]} == {"Rahbar", "Admin"}
+    g = r["groups"][0]
+    assert g["name"] == "9-sinf" and g["n"] == 2
+    assert "+998" not in str(r) and "oklad" not in str(r)

@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -373,7 +373,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -384,7 +384,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'users', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'users', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''};
 async function loadMq() { const r = await api('/o/api/off/mj', {}); MQ = r.ok ? r : {items: [], new: 0, err: r.error || 'Xatolik'}; if (tab === 'mj') render(); }
@@ -577,9 +577,22 @@ function vRep() {
     <section class="card"><div class="k">Qarz (shu oy, hozirgi holat)</div>${row('Jami qarz', som(RP.debt), 1)}</section>
     <div class="priv">${ic('shield')}<span>Faqat jami raqamlar — shaxsiy ma‘lumot yo‘q.</span></div>`;
 }
+
+let ORG = null;
+async function loadOrg() { const r = await api('/o/api/boss/org', {}); ORG = r.ok ? r : {err: r.error || 'Xatolik', staff: [], groups: []}; if (tab === 'org') render(); }
+function vOrg() {
+  if (ORG === null) { loadOrg(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (ORG.err) return `<div class="priv" style="margin-top:14px"><span>${esc(ORG.err)}</span></div>`;
+  const gs = ORG.groups.map((g) => item('users', esc(g.name), esc(g.days) + (g.time ? ' · ' + esc(g.time) : '') + (g.room ? ' · ' + esc(g.room) : '') + '<br>' + (g.teacher ? esc(g.teacher) : 'o‘qituvchi yo‘q') + (g.assistant ? ' + ' + esc(g.assistant) : ''), `<span class="badge">${g.n}</span>`)).join('');
+  const st = ORG.staff.map((x) => item('users', esc(x.name), esc(x.roles.join(', ')) + (x.groups ? ' · ' + x.groups + ' ta guruh' : ''), `<span class="badge ${x.app ? 'g' : ''}">${x.app ? 'Botda' : 'Ulanmagan'}</span>`)).join('');
+  return `<section class="hero"><div class="hk">Markaz</div><div style="display:flex;gap:24px"><div><span style="font:600 32px/1 Fraunces,serif">${ORG.staff.length}</span><div class="mut">xodim</div></div><div><span style="font:600 32px/1 Fraunces,serif">${ORG.groups.length}</span><div class="mut">guruh</div></div></div></section>
+    <section class="card"><div class="k">Guruhlar</div>${gs || '<div class="sub">Guruh yo‘q</div>'}</section>
+    <section class="card"><div class="k">Xodimlar</div>${st}</section>
+    <div class="priv">${ic('shield')}<span>Telefon va oylik bu yerda ko‘rsatilmaydi.</span></div>`;
+}
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
