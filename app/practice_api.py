@@ -110,8 +110,8 @@ async def arxiv(req: web.Request) -> web.Response:
     if not tg:
         return OA._err("Telegram orqali oching", 403)
     async with OA.Session() as s:
-        if not await OA._my_rows(s, tg):
-            return OA._err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        if not await OA._gate(s, tg, await OA._my_rows(s, tg)):
+            return OA._err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         mocs = (await s.execute(select(Moc).where(Moc.status == "yakun")
                                 .order_by(Moc.date.desc(), Moc.id.desc()).limit(80))).scalars().all()
         mine = {z.moc_id: z for z in (await s.execute(select(MocSeat).where(MocSeat.tg_id == tg))).scalars()}

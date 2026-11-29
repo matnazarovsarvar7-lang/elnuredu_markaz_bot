@@ -111,6 +111,7 @@ async function load() {
   const r = await api('/o/api/home', {});
   if (!r.ok) return fail(r.net ? 'Ulanib bo‘lmadi' : 'Kabinet ochilmadi', r.error || 'Xatolik', !!r.net);
   D = r;
+  api('/o/api/open', {}).then((o) => { OPEN = o.ok ? o.items : []; if (tab === 'exams') render(); });
   if (!D.goal) startGoal(false); else { if (P.get('tab') === 'exams' && !ARX) { tab = 'exams'; exSub = 'arx'; } render(); }
 }
 
@@ -284,7 +285,12 @@ function vNur() {
     <section class="card"><div class="k">Do‘stlarim</div><div style="margin-top:4px">${friends}</div></section>
     <section class="card"><div class="k">Tarix</div><div style="margin-top:4px">${hist}</div></section>`;
 }
-function vHome() { return vHead() + vPath() + vNext() + vLast() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
+function vEmpty() {
+  if (D.next || D.last) return '';
+  const n = OPEN && OPEN.length ? ` Hozir ${OPEN.length} ta ochiq imtihon bor.` : '';
+  return `<section class="card"><div class="k">Birinchi qadam</div><div class="h2">Birinchi imtihoningizni tanlang</div><div class="sub">Natija va tahlil shu yerda paydo bo‘ladi.${n}</div><button class="btn d" style="margin-top:14px" onclick="tab='exams';exSub='moc';render()">Imtihonlarni ko‘rish</button></section>`;
+}
+function vHome() { return vHead() + vPath() + vNext() + vLast() + vEmpty() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
 
 let ARXL = false;
 async function loadArx() {
@@ -294,6 +300,7 @@ async function loadArx() {
   if (tab === 'exams') render();
 }
 let ARXERR = '';
+let OPEN = null;
 function setSub(k) { exSub = k; REJ = null; render(); }
 function setF(k) { arxF = k; render(); }
 function openRej(m) { REJ = ARX.find((x) => x.m === m); REJM = REJ.real === 'done' ? 'learn' : 'real'; render(); }
@@ -304,13 +311,20 @@ function vExams() {
   const seg = `<div class="seg" role="tablist"><button role="tab" aria-selected="${exSub === 'moc'}" class="${exSub === 'moc' ? 'on' : ''}" onclick="setSub('moc')">Rasmiy MOC</button><button role="tab" aria-selected="${exSub === 'arx'}" class="${exSub === 'arx' ? 'on' : ''}" onclick="setSub('arx')">Mashq arxivi</button></div>`;
   return `<h1 class="serif" style="margin:6px 0 12px;font-size:28px;font-weight:600">Imtihonlar</h1>` + seg + (exSub === 'moc' ? vOfficial() : vArxiv());
 }
+function vOpen() {
+  if (!OPEN || !OPEN.length) return '';
+  const cards = OPEN.map((e) => `<button class="item" onclick="openBot('o${e.m}')"><span class="m"><b>${esc(e.title)}</b><small>${esc(e.date)} · ${e.n_q} savol · ${e.minutes} daqiqa · ${e.price ? num(e.price) + ' so‘m' : 'Bepul'}</small></span><span class="badge w">Qatnashish</span></button>`).join('');
+  return `<div class="k" style="margin:16px 0 8px">Ochiq imtihonlar</div>${cards}`;
+}
 function vOfficial() {
-  if (!D.exams.length) return '<div class="empty">Hali imtihonga yozilmagansiz.</div>';
-  return D.exams.map((e) => {
+  const mine = D.exams.map((e) => {
     const [t, c] = stTxt[e.state] || ['', 'n'];
     const f = e.state === 'done' ? `openRes(${e.z})` : `openBot('o${e.m}')`;
     return `<button class="item" onclick="${f}"><span class="m"><b>${esc(e.title)}</b><small>${esc(e.date)}${e.total !== null && e.total !== undefined ? ' · ' + num(e.total) + ' ball' + (e.level ? ' · ' + esc(e.level) : '') : ''}</small></span><span class="badge ${c}">${t}</span></button>`;
   }).join('');
+  const open = vOpen();
+  if (!mine && !open) return '<div class="empty">Hozircha ochiq imtihon yo‘q. Yangisi e’lon qilinganda shu yerda chiqadi.</div>';
+  return (mine || '<div class="empty" style="padding:14px 0">Hali imtihonga yozilmagansiz.</div>') + open;
 }
 function vArxiv() {
   if (ARX === null && !ARXERR) return '<div class="empty">Yuklanmoqda…</div>';

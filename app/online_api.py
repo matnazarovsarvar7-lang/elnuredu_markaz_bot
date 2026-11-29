@@ -358,6 +358,12 @@ async def _my_rows(s, tg: int) -> list[tuple[MocSeat, Moc]]:
     return [(z, m) for z, m in rows if O.is_online(m)]
 
 
+async def _gate(s, tg: int, rows) -> bool:
+    """Kabinetga kirish: online imtihon o'rni yoki umumiy profil (kirish eshigidan o'tgan) bo'lsa."""
+    from app.logic import onboard as OB
+    return bool(rows) or await OB.has(s, tg)
+
+
 async def _cab_user(req: web.Request):
     d = await _body(req)
     user = check_init(str(d.get("init", "")), max_age=7 * 24 * 3600)
@@ -389,8 +395,8 @@ async def home(req: web.Request) -> web.Response:
         return _err("Telegram orqali oching", 403)
     async with Session() as s:
         rows = await _my_rows(s, tg)
-        if not rows:
-            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        if not await _gate(s, tg, rows):
+            return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         grow = await s.get(Setting, f"goal:{tg}")
         sub = await s.get(Setting, "subjects_active")
         active = G.active_subjects(sub.value if sub else None)
@@ -471,7 +477,10 @@ async def home(req: web.Request) -> web.Response:
                 "max": (z.result or {}).get("total_max", 0), "level": (z.result or {}).get("level") or "",
                 "att": bool((m.meta or {}).get("attest"))}
                for z, m in rows if m.status == "yakun" and z.result]
-    name = next((z.name for z, _ in rows if z.name), "")
+    from app.logic import onboard as OB
+    async with Session() as s:
+        prof = await OB.get(s, tg)
+    name = (prof or {}).get("name") or next((z.name for z, _ in rows if z.name), "")
     return web.json_response({
         "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage,
         "nur": nur_bal, "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
@@ -488,8 +497,8 @@ async def goal_save(req: web.Request) -> web.Response:
         return _err("Telegram orqali oching", 403)
     async with Session() as s:
         rows = await _my_rows(s, tg)
-        if not rows:
-            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        if not await _gate(s, tg, rows):
+            return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         sub = await s.get(Setting, "subjects_active")
         active = G.active_subjects(sub.value if sub else None)
         can_attest = any((m.meta or {}).get("attest") for _, m in rows)
@@ -516,10 +525,37 @@ async def nur_view(req: web.Request) -> web.Response:
     if not tg:
         return _err("Telegram orqali oching", 403)
     async with Session() as s:
-        if not await _my_rows(s, tg):
-            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        if not await _gate(s, tg, await _my_rows(s, tg)):
+            return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         out = await NU.overview(s, tg, await _uname(req.app["bot"]))
     return web.json_response({"ok": True, **out})
+
+
+async def open_exams(req: web.Request) -> web.Response:
+    """Ochiq imtihonlar: kanalga e'lon qilingan (public), hali boshlanmagan/davom etayotgan, o'zi yozilmagan."""
+    from sqlalchemy import select
+    from app.bot import online as O
+    _, tg = await _cab_user(req)
+    if not tg:
+        return _err("Telegram orqali oching", 403)
+    async with Session() as s:
+        rows = await _my_rows(s, tg)
+        if not await _gate(s, tg, rows):
+            return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
+        mine = {m.id for _, m in rows}
+        mocs = (await s.execute(select(Moc).where(Moc.status == "tayyor").order_by(Moc.date.desc()).limit(40))).scalars().all()
+    out = []
+    t = O.now()
+    for m in mocs:
+        if m.id in mine or not O.is_online(m) or not (m.meta or {}).get("public"):
+            continue
+        st, end, minutes, _ = O.times(m)
+        if t >= end:
+            continue
+        sp = M.parse_spec(m.spec)
+        out.append({"m": m.id, "title": m.title, "date": f"{st:%d.%m %H:%M}", "n_q": sp.n_questions, "minutes": minutes,
+                    "price": m.price or 0, "attest": bool((m.meta or {}).get("attest"))})
+    return web.json_response({"ok": True, "items": out[:20]})
 
 
 def add_routes(app: web.Application) -> None:
@@ -540,3 +576,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
     app.router.add_post("/o/api/nur", nur_view)
+    app.router.add_post("/o/api/open", open_exams)

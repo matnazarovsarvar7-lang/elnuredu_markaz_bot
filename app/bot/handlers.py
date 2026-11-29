@@ -83,13 +83,8 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
     if who.staff or who.parent or who.student:
         await show_menu(m, who)
     else:
-        from app.bot.online import guest_home
-        if await guest_home(m):                              # online MOC qatnashchisi — faqat o'z imtihonlari
-            return
-        await m.answer(f"{settings.center_name} botiga xush kelibsiz!\n\n"
-                       "• Farzandingiz markazimizda o'qisa — «📱 Raqamni yuborish» tugmasini bosing.\n"
-                       "• Kursga yozilmoqchi bo'lsangiz — «✍️ Kursga yozilish» tugmasini bosing.",
-                       reply_markup=K.guest_kb())
+        from app.bot.onboard import entry
+        await entry(m, bot)
 
 
 @router.message(F.contact)

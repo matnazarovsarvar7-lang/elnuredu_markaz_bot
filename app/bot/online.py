@@ -492,6 +492,10 @@ async def channel_publish(c: CallbackQuery, bot: Bot) -> None:
             [IB(text="📝 Qatnashish", url=f"https://t.me/{uname}?start=o{mid}")]]))
     except Exception as e:
         return await c.answer(f"Joylab bo'lmadi: {str(e)[:150]}", show_alert=True)
+    async with Session() as s:                       # ochiq imtihonlar ro'yxatiga qo'shiladi
+        mm = await s.get(Moc, mid)
+        mm.meta = {**(mm.meta or {}), "public": True}
+        await s.commit()
     await c.answer("📢 Joylandi")
     await c.message.edit_text(f"✅ E'lon {ch} kanaliga joylandi.")
 
@@ -511,14 +515,20 @@ async def register_start(m: Message, state: FSMContext, mid: int) -> bool:
         await m.answer(f"🎓 <b>{moc.title}</b>\nRo'yxatdan o'tish yopilgan.", reply_markup=ReplyKeyboardRemove())
         return True
     await state.clear()
-    await state.update_data(onreg={"mid": mid})
-    await state.set_state(Reg.name)
+    from app.logic import onboard as OB
+    async with Session() as s:
+        prof = await OB.get(s, m.from_user.id)
+    await state.update_data(onreg={"mid": mid, **({"name": prof["name"]} if prof else {})})
+    await state.set_state(Reg.phone if prof else Reg.name)
     sp = M.parse_spec(moc.spec)
     kind_txt = "attestatsiyaga tayyorlov testi" if (moc.meta or {}).get("attest") else "online MOC"
     await m.answer(f"🎓 <b>{moc.title}</b> — {kind_txt}\n\n{when_text(moc)}\n"
                    f"💵 {S.fmt_som(moc.price) if moc.price else 'Bepul'} · {sp.n_questions} ta savol\n\n"
-                   "📝 <b>Ro'yxatdan o'tish</b> (1 daqiqa)\nIsm va familiyangizni yozing — sertifikatga shunday yoziladi:",
-                   reply_markup=ReplyKeyboardRemove())
+                   "📝 <b>Ro'yxatdan o'tish</b> (1 daqiqa)\n" + (
+                       f"👤 {prof['name']}\n📱 Telefon raqamingizni tugma orqali yuboring:" if prof else
+                       "Ism va familiyangizni yozing — sertifikatga shunday yoziladi:"),
+                   reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📱 Raqamni yuborish", request_contact=True)]],
+                                                    resize_keyboard=True, one_time_keyboard=True) if prof else ReplyKeyboardRemove())
     return True
 
 
