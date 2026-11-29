@@ -6,7 +6,7 @@
 <title>ELNUR EDU</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--navy:#0E2A47;--navy2:#16395E;--gold:#E9A23B;--gold-d:#8A5A0B;--cream:#F6F1E7;--paper:#FFFDF8;--soft:#E7DFCE;--ink:#1B2733;--muted:#5A6773;--green:#1F7A4D;--red:#B3412F}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -51,11 +51,13 @@ const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
 let D = null, tab = 'home';
 async function load() {
   if (!tg || !tg.initData) return fail('Telegram orqali oching', 'Botdagi «Kabinet» tugmasini bosing.');
-  const r = await fetch('/o/api/staff/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData})}).then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
-  if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik');
+  const r = await fetch('/o/api/staff/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}).then((x) => x.json()).catch(() => ({ok: false, retry: true, error: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.'}));
+  if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik', r.retry);
   D = r; render();
 }
-function fail(t, m) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p></div>`; }
+function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
+window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
+window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function go(t) { tab = t; render(); }
 function head() {
   const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
