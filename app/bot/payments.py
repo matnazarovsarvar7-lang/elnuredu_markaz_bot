@@ -675,17 +675,18 @@ async def pending(m: Message, bot: Bot) -> None:
             await m.answer(cap + "\n(chek rasmi yo'q)", reply_markup=_confirm_kb(head.id))
 
 
-async def _decide(c: CallbackQuery, bot: Bot, ok: bool) -> None:
-    pid = int(c.data.split(":")[1])
+async def decide_payment(bot: Bot, actor_tg: int, pid: int, ok: bool) -> dict:
+    """Rahbar to'lovni tasdiqlaydi yoki rad etadi (bot tugmasi ham, Mini App ham shuni chaqiradi).
+    Qaytadi: {"err": "..."} yoki {"ok": bool, "ml": "<kassa qatori>"}."""
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, actor_tg)
         if not (who.staff and "rahbar" in who.staff.role_list()):
-            await c.answer("Faqat rahbar tasdiqlaydi", show_alert=True)
-            return
+            return {"err": "Faqat rahbar tasdiqlaydi"}
         pay = await s.get(Payment, pid)
+        if not pay:
+            return {"err": "To'lov topilmadi"}
         if pay.status != "kutilmoqda":
-            await c.answer("Bu to'lov allaqachon ko'rib chiqilgan", show_alert=True)
-            return
+            return {"err": "Bu to'lov allaqachon ko'rib chiqilgan"}
         name, pays, items, sid = await _batch_view(s, pay)
         coins = 0
         for p in pays:
@@ -701,26 +702,35 @@ async def _decide(c: CallbackQuery, bot: Bot, ok: bool) -> None:
         parents = await S.parent_tg_ids(s, sid)
         total, method, month = sum(p.amount for p in pays), pay.method, pay.month
         enterer = await s.get(Staff, pay.entered_by) if pay.entered_by else None
-        enterer_tg = enterer.tg_id if enterer and enterer.tg_id and enterer.tg_id != c.from_user.id else None
+        enterer_tg = enterer.tg_id if enterer and enterer.tg_id and enterer.tg_id != actor_tg else None
         await s.commit()
         from app.bot.vault import money_line
         ml = await money_line(s) if ok and method in ("karta", "kochirish") else ""
-    mark = ("\n\n✅ Tasdiqlandi" + (f"\n{ml}" if ml else "")) if ok else "\n\n❌ Rad etildi"
-    if c.message.photo or c.message.document:
-        await c.message.edit_caption(caption=(c.message.caption or "") + mark)
-    else:
-        await c.message.edit_text((c.message.text or "") + mark)
     if ok:
         await _send_receipt(bot, parents, name, total, method, month, items, left, coins)
     else:
-        for t in parents:
-            await send(bot, t, f"❌ {name}: {S.fmt_som(total)} lik o'tkazma tasdiqlanmadi. "
-                               "Iltimos, markaz bilan bog'laning.")
+        for tg_ in parents:
+            await send(bot, tg_, f"❌ {name}: {S.fmt_som(total)} lik o'tkazma tasdiqlanmadi. "
+                                 "Iltimos, markaz bilan bog'laning.")
     if enterer_tg:
         await send(bot, enterer_tg, (f"✅ Karta to'lovi tasdiqlandi: {name} · {S.fmt_som(total)} — hisobga olindi."
                                      if ok else
                                      f"❌ Karta to'lovi rad etildi: {name} · {S.fmt_som(total)}.\n"
                                      "Hisobga olinmadi. Pul bankka tushganini tekshiring; chek boshqa bo'lsa — qayta kiriting."))
+    return {"ok": ok, "ml": ml}
+
+
+async def _decide(c: CallbackQuery, bot: Bot, ok: bool) -> None:
+    r = await decide_payment(bot, c.from_user.id, int(c.data.split(":")[1]), ok)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    ml = r["ml"]
+    mark = ("\n\n✅ Tasdiqlandi" + (f"\n{ml}" if ml else "")) if ok else "\n\n❌ Rad etildi"
+    if c.message.photo or c.message.document:
+        await c.message.edit_caption(caption=(c.message.caption or "") + mark)
+    else:
+        await c.message.edit_text((c.message.text or "") + mark)
 
 
 @router.callback_query(F.data.startswith("pc:"))

@@ -157,7 +157,7 @@ async def arxiv(req: web.Request) -> web.Response:
 async def start(req: web.Request) -> web.Response:
     from app.bot import online as O
     d, tg, err = await _auth(req)
-    if err:
+    if err is not None:
         return err
     mode, mid = d.get("mode"), d["m"]
     if mode not in PR.MODES:
@@ -204,7 +204,7 @@ def _flags(raw, n: int) -> list[int]:
 
 async def save(req: web.Request) -> web.Response:
     d, tg, err = await _auth(req)
-    if err:
+    if err is not None:
         return err
     mode, mid = d.get("mode"), d["m"]
     async with OA.Session() as s:
@@ -234,7 +234,7 @@ async def save(req: web.Request) -> web.Response:
 async def check(req: web.Request) -> web.Response:
     """O'rganish rejimi: bitta savol. Javob qulflanadi, kalit faqat shu savol uchun qaytadi."""
     d, tg, err = await _auth(req)
-    if err:
+    if err is not None:
         return err
     async with OA.Session() as s:
         ctx = await _load(s, tg, d["m"])
@@ -268,7 +268,7 @@ async def check(req: web.Request) -> web.Response:
 
 async def submit(req: web.Request) -> web.Response:
     d, tg, err = await _auth(req)
-    if err:
+    if err is not None:
         return err
     mode, mid = d.get("mode"), d["m"]
     async with OA.Session() as s:
@@ -293,7 +293,7 @@ async def submit(req: web.Request) -> web.Response:
 async def reset(req: web.Request) -> web.Response:
     """Faqat o'rganish rejimi qayta boshlanadi; haqiqiy sharoit bir marta."""
     d, tg, err = await _auth(req)
-    if err:
+    if err is not None:
         return err
     async with OA.Session() as s:
         if not await _load(s, tg, d["m"]):
