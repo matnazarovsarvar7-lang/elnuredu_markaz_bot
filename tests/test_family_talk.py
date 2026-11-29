@@ -119,3 +119,34 @@ async def test_rate_flow(cli):
     assert (await _p(cli, "/o/api/fam/mj/rate", 71, id=mid, ok=True))["ok"]
     async with cli.sess() as s:
         assert (await s.get(Murojaat, mid)).status == "yopildi"
+
+
+async def test_staff_list_and_answer(cli):
+    a, b, c = cli.ids
+    tea = (await _p(cli, "/o/api/fam/mj/info", 71))["kids"][0]["teachers"][0]["id"]
+    m1 = (await _p(cli, "/o/api/fam/mj/new", 71, cat="savol", kid=a, text="Umumiy savol"))["id"]
+    m2 = (await _p(cli, "/o/api/fam/mj/new", 71, cat="ustoz", kid=a, to=tea, text="Ustozga savol"))["id"]
+    assert (await cli.post("/o/api/off/mj", json={})).status == 403
+    # rahbar: «savol» ni ko'radi (ustozning shaxsiy savollari 24 soat o'tmaguncha ham ro'yxatda), telefon yo'q
+    r = await _p(cli, "/o/api/off/mj", 61)
+    assert r["ok"] and {x["id"] for x in r["items"]} >= {m1} and "+998" not in str(r)
+    # o'qituvchi faqat o'ziga yozilganini ko'radi
+    r = await _p(cli, "/o/api/off/mj", 62)
+    assert [x["id"] for x in r["items"]] == [m2]
+    r = await _p(cli, "/o/api/off/mj", 63)                                      # boshqa ustoz — hech narsa
+    assert r["items"] == []
+    # ruxsatsiz javob
+    assert not (await _p(cli, "/o/api/off/mj/answer", 63, id=m2, text="Men javob beraman"))["ok"]
+    assert not (await _p(cli, "/o/api/off/mj/answer", 71, id=m1, text="Ota-ona javob bera olmaydi"))["ok"]
+    assert not (await _p(cli, "/o/api/off/mj/answer", 62, id=m2, text=" "))["ok"]
+    cli.bot.sent.clear()
+    assert (await _p(cli, "/o/api/off/mj/answer", 62, id=m2, text="Ertaga tushuntiraman"))["ok"]
+    assert any(ch == 71 and "Ertaga tushuntiraman" in t for ch, t in cli.bot.sent)         # ota-onaga boradi
+    info = await _p(cli, "/o/api/fam/mj/info", 71)
+    assert next(x for x in info["mine"] if x["id"] == m2)["can_rate"]
+    # rahbar «savol»ga javob beradi, boshqa rahbarlarga ogohlantirish
+    assert (await _p(cli, "/o/api/off/mj/answer", 61, id=m1, text="Soat 16:00"))["ok"]
+    async with cli.sess() as s:
+        assert (await s.get(Murojaat, m1)).status == "javob"
+    again = await _p(cli, "/o/api/off/mj/answer", 61, id=m1, text="Yana bir javob")         # javob qayta yozilishi mumkin (bot ham shunday)
+    assert again["ok"]

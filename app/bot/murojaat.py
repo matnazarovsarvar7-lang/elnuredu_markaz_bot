@@ -303,42 +303,60 @@ async def rate(c: CallbackQuery, bot: Bot) -> None:
 async def answer_start(c: CallbackQuery, state: FSMContext) -> None:
     mid = int(c.data.split(":")[1])
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        mj = await s.get(Murojaat, mid)
-        if not who.staff or not mj:
-            return await c.answer("Ruxsat yo'q.", show_alert=True)
-        own = mj.category == "ustoz" and mj.to_staff_id == who.staff.id
-        if not own and who.staff.current_role not in TO[mj.category]:
-            return await c.answer("Bu murojaatga " + " / ".join(TO[mj.category]) + " javob beradi.", show_alert=True)
-        if mj.status == "yopildi":
-            return await c.answer("Murojaat yopilgan.", show_alert=True)
+        staff, mj, err = await can_answer(s, c.from_user.id, mid)
+    if err:
+        return await c.answer(err, show_alert=True)
     await state.set_state(Mj.answer)
     await state.update_data(mid=mid)
     await c.answer()
     await c.message.answer(f"✍️ Murojaat №{mid} ga javobingizni yozing (ota-onaga shu matn boradi):")
 
 
-@router.message(Mj.answer, F.text, ~F.text.in_(K.menu_texts()))
-async def answer_save(m: Message, state: FSMContext, bot: Bot) -> None:
-    d = await state.get_data()
-    await state.clear()
+async def can_answer(s, tg: int, mid: int) -> tuple[Staff | None, Murojaat | None, str]:
+    """Xodim shu murojaatga javob bera oladimi: (xodim, murojaat, xato matni)."""
+    who = await S.who_by_tg(s, tg)
+    mj = await s.get(Murojaat, mid)
+    if not who.staff or not mj:
+        return None, None, "Ruxsat yo'q."
+    own = mj.category == "ustoz" and mj.to_staff_id == who.staff.id
+    if not own and who.staff.current_role not in TO[mj.category]:
+        return None, None, "Bu murojaatga " + " / ".join(TO[mj.category]) + " javob beradi."
+    if mj.status == "yopildi":
+        return None, None, "Murojaat yopilgan."
+    return who.staff, mj, ""
+
+
+async def answer_murojaat(bot: Bot, tg: int, mid: int, text: str) -> dict:
+    """Xodim murojaatga javob beradi (bot ham, Mini App ham). Javob ota-onaga/o'quvchiga boradi."""
+    text = (text or "").strip()[:3000]
+    if len(text) < 2:
+        return {"err": "Javob matnini yozing."}
     async with Session() as s:
-        who = await S.who_by_tg(s, m.from_user.id)
-        mj = await s.get(Murojaat, d["mid"])
-        mj.answer, mj.answered_by, mj.answered_at, mj.status = m.text.strip()[:3000], who.staff.id, datetime.utcnow(), "javob"
-        await S.audit(s, who.staff, "murojaat_javob", id=mj.id)
+        staff, mj, err = await can_answer(s, tg, mid)
+        if err:
+            return {"err": err}
+        mj.answer, mj.answered_by, mj.answered_at, mj.status = text, staff.id, datetime.utcnow(), "javob"
+        await S.audit(s, staff, "murojaat_javob", id=mj.id)
         await s.commit()
-        others = [] if mj.category == "ustoz" else [x for x in await _recipients(s, mj) if x != m.from_user.id]
-        name = who.staff.full_name
-    await m.answer(f"✅ Javob yuborildi (murojaat №{mj.id}).")
+        others = [] if mj.category == "ustoz" else [x for x in await _recipients(s, mj) if x != tg]
+        name = staff.full_name
     if mj.from_tg:
         await send(bot, mj.from_tg, f"💬 <b>Murojaatingiz №{mj.id} ga javob</b> ({CATS[mj.category]})\n\n{mj.answer}\n\n"
                                     f"— {name}, {settings.center_name}\n\n"
                                     "Javob sizni qoniqtirdimi?",
                    reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, rahmat", callback_data=f"mjr:{mj.id}:1"),
                                                      IB(text="↩️ Yo'q, hal bo'lmadi", callback_data=f"mjr:{mj.id}:0")]]))
-    for tg in dict.fromkeys(others):
-        await send(bot, tg, f"ℹ️ Murojaat №{mj.id} ga {name} javob berdi.")
+    for o in dict.fromkeys(others):
+        await send(bot, o, f"ℹ️ Murojaat №{mj.id} ga {name} javob berdi.")
+    return {"ok": True, "id": mj.id}
+
+
+@router.message(Mj.answer, F.text, ~F.text.in_(K.menu_texts()))
+async def answer_save(m: Message, state: FSMContext, bot: Bot) -> None:
+    d = await state.get_data()
+    await state.clear()
+    r = await answer_murojaat(bot, m.from_user.id, d["mid"], m.text)
+    await m.answer(f"✅ Javob yuborildi (murojaat №{r['id']})." if r.get("ok") else r["err"])
 
 
 @router.message(F.text == K.B_APPEALS)

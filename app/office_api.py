@@ -61,6 +61,61 @@ async def lead(req: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+async def _anystaff(req: web.Request):
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return d, 0, None, OA._err("Telegram orqali oching", 403)
+    async with OA.Session() as s:
+        who = await S.who_by_tg(s, tg)
+    if not who.staff:
+        return d, 0, None, OA._err("Bu bo'lim markaz xodimlari uchun", 403)
+    return d, tg, who.staff.id, None
+
+
+async def mj_list(req: web.Request) -> web.Response:
+    """Shu xodim ko'radigan murojaatlar (botdagi «📨 Murojaatlar» bilan bir xil shart). Telefon ko'rsatilmaydi."""
+    from datetime import timedelta
+    from app.bot import murojaat as M
+    from app.db.models import Murojaat, Parent, Staff, Student
+    d, tg, sid, err = await _anystaff(req)
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        st = await s.get(Staff, sid)
+        cond = M._mine(st)
+        rows = list((await s.execute(select(Murojaat).where(cond).order_by(
+            Murojaat.status != "yangi", Murojaat.id.desc()).limit(25))).scalars())
+        out = []
+        for r in rows:
+            p = await s.get(Parent, r.parent_id) if r.parent_id else None
+            stu = await s.get(Student, r.student_id) if r.student_id else None
+            to = await s.get(Staff, r.to_staff_id) if r.to_staff_id else None
+            out.append({"id": r.id, "cat": M.CATS[r.category], "date": f"{(r.created_at + timedelta(hours=5)):%d.%m}",
+                        "who": (p.full_name if p and p.full_name else "Ota-ona" if p else "O'quvchi"),
+                        "kid": stu.full_name if stu else "", "to": to.full_name if to else "",
+                        "text": r.text or "", "file": bool(r.file_id), "st": r.status, "stl": M.ST[r.status],
+                        "answer": r.answer or ""})
+    return web.json_response({"ok": True, "items": out, "new": sum(1 for x in out if x["st"] == "yangi")},
+                             headers={"Cache-Control": "no-store"})
+
+
+async def mj_answer(req: web.Request) -> web.Response:
+    from app.bot.murojaat import answer_murojaat
+    d, tg, sid, err = await _anystaff(req)
+    if err is not None:
+        return err
+    try:
+        mid = int(d.get("id"))
+    except (TypeError, ValueError):
+        return OA._err("Murojaat topilmadi", 404)
+    r = await answer_murojaat(req.app["bot"], tg, mid, str(d.get("text") or ""))
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/off/leads", leads)
     app.router.add_post("/o/api/off/lead", lead)
+    app.router.add_post("/o/api/off/mj", mj_list)
+    app.router.add_post("/o/api/off/mj/answer", mj_answer)

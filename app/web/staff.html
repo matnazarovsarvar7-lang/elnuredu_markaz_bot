@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'ld') { LD = null; LDMSG = ''; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -371,13 +371,53 @@ function vExp() {
     ${EXS.blob ? '' : `<label class="sub" style="display:flex;gap:8px;align-items:center"><input type="checkbox" ${EXS.nochek ? 'checked' : ''} onchange="exSet('nochek', this.checked)"> Chek yo‘q (rahbar tekshiradi)</label>`}
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
+
+const MORE = ['ld', 'debt', 'talk'];
+function navItems() {
+  const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
+  const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
+  if (r === 'rahbar') return [home, ['td', 'shield', 'Tasdiqlar'], ['pay', 'wallet', 'To‘lov'], mj, ['more', 'users', 'Boshqa']];
+  if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ['debt', 'doc', 'Qarz'], ['talk', 'chat', 'Xarajat'], mj];
+  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj];
+  return [home, mj];
+}
+function vMore() {
+  const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+}
+let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''};
+async function loadMq() { const r = await api('/o/api/off/mj', {}); MQ = r.ok ? r : {items: [], new: 0, err: r.error || 'Xatolik'}; if (tab === 'mj') render(); }
+function mqText(id, v) { MQF.id = id; MQF.text = v; }
+function mqSend(id) {
+  const text = (MQF.id === id ? MQF.text : '').trim();
+  if (text.length < 2) { MQF.msg = 'Javob matnini yozing'; render(); return; }
+  ask(`Murojaat №${id} ga javob yuborilsinmi?`, async () => {
+    MQF.busy = true; render();
+    const r = await api('/o/api/off/mj/answer', {id, text});
+    MQF = {id: 0, text: '', busy: false, msg: r.ok ? `№${id} ga javob yuborildi ✅` : (r.error || 'Xatolik')};
+    if (r.ok) MQ = null;
+    render();
+  });
+}
+function vMq() {
+  if (MQ === null) { loadMq(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (MQ.err) return `<div class="priv" style="margin-top:14px"><span>${esc(MQ.err)}</span></div>`;
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif';
+  const msg = MQF.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(MQF.msg)}</span></div>` : '';
+  const cards = MQ.items.map((x) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">№${x.id} · ${esc(x.cat)}</div><span class="badge ${x.st === 'yangi' ? '' : 'g'}">${esc(x.date)}</span></div>
+    <div class="sub">${esc(x.who)}${x.kid ? ' · ' + esc(x.kid) : ''}${x.to ? ' → ' + esc(x.to) : ''}</div>
+    ${x.text ? `<div style="white-space:pre-wrap;font-size:15px">${esc(x.text)}</div>` : ''}${x.file ? '<div class="sub">📎 Rasm/ovoz biriktirilgan — botda ochiladi.</div>' : ''}
+    ${x.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(x.answer)}</div>` : ''}
+    ${x.st === 'yangi' ? `<textarea rows="3" maxlength="2000" oninput="mqText(${x.id}, this.value)" placeholder="Javobingiz" style="${inp}">${MQF.id === x.id ? esc(MQF.text) : ''}</textarea><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${MQF.busy ? 'disabled' : ''} onclick="mqSend(${x.id})">Javob yuborish</button>` : `<div class="sub">${esc(x.stl)}</div>`}</section>`).join('');
+  return `<section class="hero"><div class="hk">Murojaatlar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${MQ.new}</span><span class="mut">ta javob kutmoqda</span></div></section>${msg}${cards || '<div class="empty">Murojaat yo‘q ✅</div>'}`;
+}
 function vTalk() {
-  if (['moliya', 'rahbar'].includes(D.role)) return vExp() + `<div class="priv">${ic('shield')}<span>Boshqa amallar: botdagi menyu.</span></div>`; return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
+  if (['moliya', 'rahbar'].includes(D.role)) return vExp(); return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ...(['admin', 'rahbar'].includes(D.role) ? [['ld', 'users', 'Arizalar']] : []), ...(['moliya', 'rahbar'].includes(D.role) ? [['pay', 'wallet', 'To‘lov']] : []), ...(['moliya', 'rahbar'].includes(D.role) || (D.role === 'admin' && D.debts !== null) ? [['debt', 'doc', 'Qarz']] : []), ['talk', 'chat', ['moliya', 'rahbar'].includes(D.role) ? 'Xarajat' : 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+  n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
 load();
 </script>
