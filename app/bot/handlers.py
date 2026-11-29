@@ -44,6 +44,16 @@ async def family_menu_button(m: Message) -> None:
         pass
 
 
+async def _has_app(m: Message) -> bool:
+    """Ota-ona/o'quvchi Mini App havolasi bormi (PRINT_HOST sozlangan) — bo'lsa pastki menyu qisqa bo'ladi."""
+    from app.bot.cabinet import _uname
+    from app.family_api import family_url
+    try:
+        return bool(family_url(await _uname(m.bot)))
+    except Exception:
+        return False
+
+
 async def staff_menu_button(m: Message, role: str) -> None:
     """O'qituvchi / yordamchi / admin: «🏠 Kabinet» (Mini App); boshqa rollarda oddiy menyu tugmasi."""
     from aiogram.types import MenuButtonDefault, MenuButtonWebApp, WebAppInfo
@@ -67,12 +77,17 @@ async def show_menu(m: Message, who: S.Who) -> None:
     elif who.parent:
         if not who.parent.children:
             await m.answer("Farzandingiz hali biriktirilmagan. Admin bilan bog'laning.")
+        app = await _has_app(m)
         await m.answer(f"{settings.center_name} botiga xush kelibsiz!"
-                       + ("\nRol: 👪 Ota-ona. Ishga qaytish: «🔄 Rolni almashtirish»." if who.via_staff else ""),
-                       reply_markup=K.parent_menu(switch=bool(who.via_staff)))
+                       + ("\nRol: 👪 Ota-ona. Ishga qaytish: «🔄 Rolni almashtirish»." if who.via_staff else "")
+                       + ("\n\n🏠 Davomat, vazifa, to'lov, reyting, market va murojaat — pastdagi «🏠 Kabinet» tugmasida." if app else ""),
+                       reply_markup=K.parent_menu(switch=bool(who.via_staff), app=app))
         await family_menu_button(m)
     elif who.student:
-        await m.answer(f"Salom, {who.student.full_name}!", reply_markup=K.student_menu())
+        app = await _has_app(m)
+        await m.answer(f"Salom, {who.student.full_name}!"
+                       + ("\n\n🏠 Vazifa, reyting, market va murojaat — pastdagi «🏠 Kabinet» tugmasida." if app else ""),
+                       reply_markup=K.student_menu(app=app))
         await family_menu_button(m)
 
 

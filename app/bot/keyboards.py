@@ -141,15 +141,21 @@ def section_menu(key: str) -> ReplyKeyboardMarkup:
     return _kb(SECTIONS[key][1])
 
 
-def parent_menu(switch: bool = False) -> ReplyKeyboardMarkup:
+def parent_menu(switch: bool = False, app: bool = False) -> ReplyKeyboardMarkup:
+    """app=True: barcha bo'limlar «🏠 Kabinet» Mini App'da — pastki menyu qisqa. Ilova havolasi yo'q bo'lsa to'liq menyu."""
     last = [KeyboardButton(text=B_HELP)] + ([KeyboardButton(text=B_SWITCH)] if switch else [])
+    if app:
+        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_CHILD)], last], resize_keyboard=True, is_persistent=True)
     return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_CHILD), KeyboardButton(text=B_RATING)],
                                          [KeyboardButton(text=B_HOMEWORK), KeyboardButton(text=B_MARKET)],
                                          [KeyboardButton(text=B_PARENT_PAY), KeyboardButton(text=B_APPEAL)],
                                          last], resize_keyboard=True, is_persistent=True)
 
 
-def student_menu() -> ReplyKeyboardMarkup:
+def student_menu(app: bool = False) -> ReplyKeyboardMarkup:
+    if app:
+        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_ME), KeyboardButton(text=B_HELP)]],
+                                   resize_keyboard=True, is_persistent=True)
     return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_ME), KeyboardButton(text=B_RATING)],
                                          [KeyboardButton(text=B_HOMEWORK), KeyboardButton(text=B_MARKET)],
                                          [KeyboardButton(text=B_APPEAL), KeyboardButton(text=B_HELP)]],
