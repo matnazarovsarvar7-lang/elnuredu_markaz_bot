@@ -168,17 +168,34 @@ async def hw_check(req: web.Request) -> web.Response:
 
 
 async def hw_send(req: web.Request) -> web.Response:
+    """Yangi uy vazifasi: matn va/yoki 5 tagacha rasm/PDF (yuklash tokenlari bilan)."""
+    from app import upload_api as UP
     from app.bot.homework import send_homework
+    from app.bot.notify import DOC
     d, tg, g, lid, err = await _lesson(req)
     if err is not None:
         return err
     text = str(d.get("text") or "").strip()
-    if not text:
-        return OA._err("Vazifa matnini yozing", 400)
+    tokens = d.get("tokens") or []
+    if not isinstance(tokens, list) or len(tokens) > 5:
+        return OA._err("Ko'pi bilan 5 ta fayl biriktiring", 400)
+    if not text and not tokens:
+        return OA._err("Vazifa matnini yozing yoki fayl biriktiring", 400)
     if len(text) > 900:
         return OA._err("Matn juda uzun (900 belgidan oshmasin)", 400)
-    r = await send_homework(req.app["bot"], tg, lid, text)
+    got = []
+    for tk in tokens:
+        v = UP.take(tg, str(tk))
+        if not v:
+            for back in got:                                   # xato bo'lsa, olinganlarini qaytaramiz
+                UP.give_back(tg, back[0], back[1], back[2])
+            return OA._err("Fayl eskirgan. Qaytadan yuklang.", 410)
+        got.append((str(tk), v[0], v[1]))
+    files = [["doc", fid[len(DOC):]] if fid.startswith(DOC) else ["photo", fid] for _, fid, _ in got]
+    r = await send_homework(req.app["bot"], tg, lid, text or None, files)
     if r.get("err"):
+        for back in got:
+            UP.give_back(tg, back[0], back[1], back[2])
         return OA._err(r["err"], 409)
     return web.json_response({"ok": True, "sent": r["sent"], "missing": r["missing"]})
 

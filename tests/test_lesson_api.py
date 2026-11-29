@@ -18,6 +18,8 @@ from tests.test_goal import _init
 class Bot:
     def __init__(self): self.sent = []
     async def send_message(self, chat_id, text, **kw): self.sent.append((chat_id, text))
+    async def send_photo(self, chat_id, photo, caption=None, **kw): self.sent.append((chat_id, f"[photo {photo}] {caption or ''}"))
+    async def send_document(self, chat_id, document, caption=None, **kw): self.sent.append((chat_id, f"[doc {document}] {caption or ''}"))
 
 
 @pytest.fixture
@@ -148,3 +150,23 @@ async def test_homework_check_send_and_end(cli):
     async with cli.sess() as s:
         les = (await s.execute(select(Lesson).where(Lesson.group_id == g1, Lesson.date == date(2026, 12, 1)))).scalar_one()
         assert les.ended_at is not None
+
+
+async def test_homework_with_files(cli):
+    import time
+    from app import upload_api as UP
+    g1, _ = cli.g
+    await _att(cli, g1, "k")
+    UP._tokens.clear()
+    for k, fid in (("T1", "PHOTO1"), ("T2", "doc:DOC1")):
+        UP._tokens[k] = {"tg": 11, "fid": fid, "uid": "u" + k, "exp": time.time() + 600}
+    assert not (await _p(cli, "/o/api/st/hw/send", 11, g=g1, text=""))["ok"]                       # na matn, na fayl
+    assert not (await _p(cli, "/o/api/st/hw/send", 11, g=g1, tokens=["x"] * 6))["ok"]
+    bad = await _p(cli, "/o/api/st/hw/send", 11, g=g1, tokens=["T1", "NOPE"])
+    assert not bad["ok"] and "T1" in UP._tokens                                                   # T1 qaytarildi
+    r = await _p(cli, "/o/api/st/hw/send", 11, g=g1, text="Rasmga qarang", tokens=["T1", "T2"])
+    assert r["ok"] and r["sent"] == 1
+    async with cli.sess() as s:
+        les = (await s.execute(select(Lesson).where(Lesson.group_id == g1, Lesson.date == date(2026, 12, 1)))).scalar_one()
+        assert les.homework_files == [["photo", "PHOTO1"], ["doc", "DOC1"]]
+    assert any(c == 77 for c, _ in cli.bot.sent)
