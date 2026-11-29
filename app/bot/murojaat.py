@@ -163,18 +163,46 @@ async def save(m: Message, state: FSMContext, bot: Bot) -> None:
     elif m.document:
         fid, kind = m.document.file_id, "document"
     text = (m.text or m.caption or "").strip()[:3000]
+    r = await submit_murojaat(bot, m.from_user.id, d["cat"], d.get("kid"), d.get("to"), text, fid, kind)
+    if r.get("err"):
+        await m.answer(r["err"])
+        return
+    await m.answer(f"✅ Murojaatingiz qabul qilindi — <b>№{r['id']}</b>.\nJavob shu yerga keladi. Holatini "
+                   "«✉️ Murojaat» → «📂 Mening murojaatlarim» da ko'rasiz.")
+
+
+async def submit_murojaat(bot: Bot, tg: int, cat: str, kid: int | None, to: int | None, text: str,
+                          fid: str | None = None, kind: str | None = None) -> dict:
+    """Ota-ona/o'quvchi murojaat yuboradi (bot ham, Mini App ham). Faqat o'z farzandi haqida; «ustoz» — faqat farzandining ustoziga."""
+    if cat not in CATS:
+        return {"err": "Murojaat turi noto'g'ri."}
+    text = (text or "").strip()[:3000]
+    if not text and not fid:
+        return {"err": "Murojaat matnini yozing."}
     async with Session() as s:
-        par, kids = await _sender(s, m.from_user.id)
-        mj = Murojaat(parent_id=par.id if par else None, student_id=d.get("kid"), from_tg=m.from_user.id,
-                      category=d["cat"], text=text or None, file_id=fid, file_kind=kind, to_staff_id=d.get("to"))
+        par, kids = await _sender(s, tg)
+        if not kids:
+            return {"err": "Murojaat ota-ona yoki o'quvchi uchun."}
+        if kid is not None and kid not in {k.id for k in kids}:
+            return {"err": "Bu o'quvchi sizning farzandingiz emas."}
+        if kid is None and len(kids) == 1:
+            kid = kids[0].id
+        if cat == "ustoz":
+            ts = await _teachers(s, kid)
+            if to not in {st.id for st, _ in ts}:
+                return {"err": "Bu ustoz farzandingiz ustozi emas."}
+        else:
+            to = None
+        mj = Murojaat(parent_id=par.id if par else None, student_id=kid, from_tg=tg, category=cat,
+                      text=text or None, file_id=fid, file_kind=kind, to_staff_id=to)
         s.add(mj)
         await s.commit()
-        to = await _recipients(s, mj)
+        recipients = await _recipients(s, mj)
         head = await _head(s, mj)
-    await m.answer(f"✅ Murojaatingiz qabul qilindi — <b>№{mj.id}</b>.\nJavob shu yerga keladi. Holatini "
-                   "«✉️ Murojaat» → «📂 Mening murojaatlarim» da ko'rasiz.")
-    for tg in dict.fromkeys(to):
-        await _deliver(bot, tg, mj, head)
+        mid = mj.id
+    for r in dict.fromkeys(recipients):
+        await _deliver(bot, r, mj, head)
+    return {"ok": True, "id": mid}
 
 
 async def _recipients(s, mj: Murojaat) -> list[int]:
@@ -239,26 +267,35 @@ async def my_list(c: CallbackQuery) -> None:
     await c.message.answer("\n".join(lines))
 
 
-@router.callback_query(F.data.startswith("mjr:"))
-async def rate(c: CallbackQuery, bot: Bot) -> None:
-    _, mid, ok = c.data.split(":")
+async def rate_murojaat(bot: Bot, tg: int, mid: int, ok: bool) -> dict:
+    """Javobdan qoniqdim (yopiladi) / qoniqmadim (qayta ochiladi, rahbarga boradi)."""
     async with Session() as s:
-        mj = await s.get(Murojaat, int(mid))
-        if not mj or mj.from_tg != c.from_user.id:
-            return await c.answer()
+        mj = await s.get(Murojaat, mid)
+        if not mj or mj.from_tg != tg or not mj.answer:
+            return {"err": "Murojaat topilmadi yoki hali javob berilmagan."}
         mj.rating = int(ok)
-        mj.status = "yopildi" if ok == "1" else "yangi"
+        mj.status = "yopildi" if ok else "yangi"
         await s.commit()
         bosses = await _recipients(s, mj)
         head = await _head(s, mj)
+    if not ok:
+        for b in bosses:
+            await _deliver(bot, b, mj, "↩️ <b>Javobdan qoniqmadi</b>\n" + head + f"\n\nOldingi javob: {mj.answer}")
+    return {"ok": True}
+
+
+@router.callback_query(F.data.startswith("mjr:"))
+async def rate(c: CallbackQuery, bot: Bot) -> None:
+    _, mid, ok = c.data.split(":")
+    r = await rate_murojaat(bot, c.from_user.id, int(mid), ok == "1")
+    if r.get("err"):
+        return await c.answer()
     await c.answer("Rahmat!" if ok == "1" else "Qayta ko'rib chiqiladi")
     if ok == "1":
         await c.message.edit_text(c.message.html_text + "\n\n✅ Rahmat! Murojaat yopildi.")
     else:
         await c.message.edit_text(c.message.html_text + "\n\n↩️ Murojaat qayta ochildi — yana ko'rib chiqiladi. "
                                   "Qo'shimcha izoh bo'lsa, «✉️ Murojaat» orqali yozing.")
-        for b in bosses:
-            await _deliver(bot, b, mj, "↩️ <b>Javobdan qoniqmadi</b>\n" + head + f"\n\nOldingi javob: {mj.answer}")
 
 
 # ---------------- rahbar / xodim javobi ----------------

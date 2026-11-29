@@ -47,7 +47,7 @@ nav button.on{color:var(--gold)}
 const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
-const ICO = {home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+const ICO = {home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
 let D = null, kid = 0, tab = 'home';
@@ -62,7 +62,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function pick(i) { kid = i; render(); }
-function go(t) { tab = t; render(); }
+function go(t) { tab = t; if (t === 'hw') HW = null; if (t === 'talk') MJ = null; render(); }
 function hdr() {
   const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
@@ -132,16 +132,58 @@ function vCheque(k) {
     <button class="btn" id="chb" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${ready ? '' : 'disabled'} onclick="chSend(false)">${CH.busy ? 'Yuborilmoqda…' : 'Chekni yuborish'}</button>
     <div class="sub">Naqd to‘lov — markazda xodimga.</div></section>`;
 }
-function vTalk() {
-  return `<section class="card"><div class="k">Aloqa</div><div class="h2">Savol yoki taklif?</div><div class="sub">Ustozga yoki rahbariyatga yozish uchun botdagi «✉️ Murojaat» tugmasidan foydalaning.</div><button class="btn" onclick="tg && tg.close()">Botga qaytish</button></section>`;
+
+async function fapi(path, body) {
+  return fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData, ...body}), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined})
+    .then((x) => x.json()).catch(() => ({ok: false, error: 'Server javob bermadi. Qayta urinib ko‘ring.'}));
+}
+let HW = null;
+async function loadHw() { const r = await fapi('/o/api/fam/hw', {}); HW = r.ok ? r.items : []; if (tab === 'hw') render(); }
+function vHw(k) {
+  if (HW === null) { loadHw(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  const mine = HW.filter((x) => x.kid === k.id);
+  if (!mine.length) return '<div class="empty">Hozircha ma‘lumot yo‘q.</div>';
+  return mine.map((x) => `<section class="card"><div class="k">${esc(x.group)}${x.date ? ' · ' + esc(x.date) : ''}${x.part ? ' · ' + esc(x.part) : ''}</div>
+    ${x.none ? `<div class="sub">Vazifa berilmagan: ${esc(x.none)}</div>` : x.text || x.files ? `<div style="white-space:pre-wrap;font-size:15px">${esc(x.text || '')}</div>${x.files ? `<div class="sub">📎 ${x.files} ta fayl/rasm biriktirilgan — botdagi «📚 Uy vazifasi»da.</div>` : ''}` : '<div class="sub">Hali uy vazifasi kiritilmagan.</div>'}</section>`).join('');
+}
+let MJ = null, MJF = {cat: '', to: null, text: '', busy: false, msg: '', err: ''};
+async function loadMj() { const r = await fapi('/o/api/fam/mj/info', {}); MJ = r.ok ? r : {cats: {}, kids: [], mine: [], err: r.error || 'Xatolik'}; if (tab === 'talk') render(); }
+function mjSet(k, v) { MJF[k] = v; if (k === 'cat') { MJF.to = null; render(); } else if (k === 'text') { const b = document.getElementById('mjb'); if (b) b.disabled = !mjReady(); } else render(); }
+function mjReady() { return !MJF.busy && MJF.cat && MJF.text.trim().length >= 3 && (MJF.cat !== 'ustoz' || MJF.to); }
+function mjSend() {
+  if (!mjReady()) return; const k = D.kids[kid];
+  tg.showConfirm ? tg.showConfirm('Murojaat yuborilsinmi?', (ok) => ok && doMj(k)) : doMj(k);
+}
+async function doMj(k) {
+  MJF.busy = true; MJF.err = ''; render();
+  const r = await fapi('/o/api/fam/mj/new', {cat: MJF.cat, kid: k.id, to: MJF.cat === 'ustoz' ? MJF.to : null, text: MJF.text});
+  if (r.ok) { MJF = {cat: '', to: null, text: '', busy: false, msg: `Murojaatingiz qabul qilindi — №${r.id}. Javob shu yerga va botga keladi.`, err: ''}; MJ = null; }
+  else { MJF.busy = false; MJF.err = r.error || 'Xatolik'; }
+  render();
+}
+function mjRate(id, ok) { fapi('/o/api/fam/mj/rate', {id, ok}).then((r) => { MJF.msg = r.ok ? (ok ? 'Rahmat! Murojaat yopildi ✅' : 'Murojaat qayta ochildi — yana ko‘rib chiqiladi.') : (r.error || 'Xatolik'); MJ = null; render(); }); }
+function vTalk(k) {
+  if (MJ === null) { loadMj(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (MJ.err) return `<div class="priv"><span>${esc(MJ.err)}</span></div>`;
+  const kd = MJ.kids.find((x) => x.id === k.id) || {teachers: []};
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif';
+  const cats = Object.entries(MJ.cats).filter(([c]) => c !== 'ustoz' || kd.teachers.length);
+  const tsel = MJF.cat === 'ustoz' ? `<select onchange="mjSet('to', +this.value || null)" style="${inp}"><option value="">Qaysi ustoz…</option>${kd.teachers.map((x) => `<option value="${x.id}" ${MJF.to === x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.g)}</option>`).join('')}</select>` : '';
+  const form = `<section class="card"><div class="k">Yangi murojaat</div><div class="sub">${esc(k.name)} haqida</div>
+    <select onchange="mjSet('cat', this.value)" style="${inp}"><option value="">Nima haqida…</option>${cats.map(([c, l]) => `<option value="${c}" ${MJF.cat === c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${tsel}
+    <textarea rows="4" maxlength="2000" oninput="mjSet('text', this.value)" placeholder="Murojaat matni" style="${inp}">${esc(MJF.text)}</textarea>
+    <button class="btn" id="mjb" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${mjReady() ? '' : 'disabled'} onclick="mjSend()">${MJF.busy ? 'Yuborilmoqda…' : 'Yuborish'}</button>
+    <div class="sub">Rasm yoki ovozli xabar yubormoqchi bo‘lsangiz — botdagi «✉️ Murojaat».</div></section>`;
+  const list = MJ.mine.length ? `<section class="card"><div class="k">Mening murojaatlarim</div>${MJ.mine.map((m) => `<div style="padding:8px 0;border-top:1px solid var(--soft)"><div class="row" style="min-height:0"><b style="font-size:14px">№${m.id} · ${esc(m.cat)}</b><span class="sub">${esc(m.date)}</span></div><div class="sub">${esc(m.st)}</div>${m.text ? `<div style="font-size:14px;margin:4px 0">${esc(m.text)}</div>` : ''}${m.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(m.answer)}</div>` : ''}${m.can_rate ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="mjRate(${m.id}, true)">👍 Qoniqdim</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="mjRate(${m.id}, false)">Qoniqmadim</button></div>` : ''}</div>`).join('')}</section>` : '';
+  return `${MJF.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(MJF.msg)}</span></div>` : ''}${MJF.err ? `<div class="priv" style="margin-top:14px"><span>${esc(MJF.err)}</span></div>` : ''}${form}${list}`;
 }
 function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
   if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
-  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, pay: vPay, talk: vTalk}[tab])(k);
+  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, talk: vTalk}[tab])(k);
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['pay', 'wallet', 'To‘lov'], ['talk', 'chat', 'Aloqa']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['talk', 'chat', 'Aloqa']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
 load();
 </script>
