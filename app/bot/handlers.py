@@ -348,16 +348,37 @@ async def absent_reason(c: CallbackQuery) -> None:
     await c.message.edit_text(c.message.html_text.split("\nQo'ng'iroq")[0] + f"\nSabab: <b>{REASONS[code]}</b> ✅")
 
 
+async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) -> dict:
+    """Davomatni saqlaydi (coin, audit) va kelmaganlar haqida adminga xabar beradi.
+    Bot tugmasi ham, Mini App ham shuni chaqiradi."""
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.staff:
+            return {"err": "Faqat xodim."}
+        les = await s.get(Lesson, lid)
+        if not les:
+            return {"err": "Dars topilmadi."}
+        counts = await S.save_attendance(s, les, marks, who.staff)
+        await s.commit()
+    if counts["y"]:
+        await notify_absent(bot, lid)
+    return {"ok": True, "counts": counts}
+
+
 @router.callback_query(F.data.startswith("attok:"))
 async def confirm_att(c: CallbackQuery, bot: Bot) -> None:
     lid = int(c.data.split(":")[1])
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
         les = await s.get(Lesson, lid)
         draft = DRAFT_ATT.get(lid, {})
         await _roster_rows(s, les, draft, "k")
-        counts = await S.save_attendance(s, les, draft, who.staff)
-        await s.commit()
+    r = await submit_attendance(bot, c.from_user.id, lid, dict(draft))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    counts = r["counts"]
+    async with Session() as s:
+        les = await s.get(Lesson, lid)
         hw_draft = DRAFT_HW.setdefault(lid, {})
         present = {e: m for e, m in draft.items() if m != "y"}
         # oldingi darsda vazifa berilgan bo'lsagina tekshiramiz
@@ -370,8 +391,6 @@ async def confirm_att(c: CallbackQuery, bot: Bot) -> None:
             DRAFT_HW.pop(lid, None)
     await c.message.edit_text(f"Davomat saqlandi: keldi {counts['k']}, kechikdi {counts['l']}, "
                               f"kelmadi {counts['y']}.")
-    if counts["y"]:
-        await notify_absent(bot, lid)
     if rows:
         await c.message.answer("Oldingi uy vazifasi tekshiruvi: hammasi «bajardi». Qisman — bir marta, "
                                "bajarmagan — ikki marta bosing. Keyin «💾 Tasdiqlash va davom etish» — shundan keyin yangi vazifa "

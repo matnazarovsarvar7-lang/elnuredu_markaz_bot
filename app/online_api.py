@@ -581,6 +581,8 @@ def add_routes(app: web.Application) -> None:
     staff_api.add_routes(app)
     from app import approve_api
     approve_api.add_routes(app)
+    from app import lesson_api
+    lesson_api.add_routes(app)
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
     app.router.add_post("/o/api/nur", nur_view)

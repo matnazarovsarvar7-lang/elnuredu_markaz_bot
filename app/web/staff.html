@@ -58,7 +58,43 @@ async function load() {
 function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
-function go(t) { tab = t; render(); }
+let ATT = null, ATTMSG = '';
+function go(t) { tab = t; ATT = null; render(); }
+async function openAtt(g) {
+  ATTMSG = ''; ATT = {g, loading: true}; render();
+  const r = await api('/o/api/st/att/open', {g});
+  if (!r.ok) { ATT = null; ATTMSG = r.error || 'Xatolik'; render(); return; }
+  ATT = {g, ...r, busy: false}; render();
+}
+const NEXTM = {k: 'y', y: 'l', l: 'k'};
+function tgl(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.m = NEXTM[r.m]; render(); }
+function attBack() { ATT = null; render(); }
+function saveAtt() {
+  if (!ATT || ATT.busy || ATT.done) return;
+  const c = {k: 0, l: 0, y: 0}; ATT.rows.forEach((x) => c[x.m]++);
+  ask(`Keldi ${c.k}, kechikdi ${c.l}, kelmadi ${c.y}. Saqlansinmi?`, async () => {
+    ATT.busy = true; render();
+    const marks = {}; ATT.rows.forEach((x) => { marks[x.e] = x.m; });
+    const r = await api('/o/api/st/att/save', {g: ATT.g, marks});
+    if (r.ok) {
+      const l = D.lessons.find((x) => x.g === ATT.g); if (l) l.marked = true;
+      ATTMSG = `Davomat saqlandi ✅ Keldi ${r.counts.k}, kechikdi ${r.counts.l}, kelmadi ${r.counts.y}. Uy vazifasi va «Dars tugadi» — botda.`;
+      ATT = null;
+    } else { ATT.busy = false; ATTMSG = r.error || 'Xatolik'; }
+    render();
+  });
+}
+const MK = {k: ['Keldi', 'g'], l: ['Kechikdi', ''], y: ['Kelmadi', 'r']};
+function vAtt() {
+  if (ATT.loading) return '<div class="empty">Yuklanmoqda…</div>';
+  const note = ATT.cancelled ? 'Bu dars bekor qilingan.' : ATT.done ? 'Davomat olingan. Tuzatish botda.' : 'Bosing: keldi → kelmadi → kechikdi.';
+  const err = ATTMSG ? `<div class="priv" style="margin-top:14px"><span>${esc(ATTMSG)}</span></div>` : '';
+  const list = ATT.rows.length ? ATT.rows.map((x) => `<div class="row" ${ATT.done || ATT.cancelled ? '' : `onclick="tgl(${x.e})" style="cursor:pointer"`}><span style="font-size:15px">${esc(x.name)}</span><span class="badge ${MK[x.m][1]}">${MK[x.m][0]}</span></div>`).join('') : '<div class="sub">Guruhda faol o‘quvchi yo‘q.</div>';
+  const can = !ATT.done && !ATT.cancelled && ATT.rows.length;
+  return `<section class="card"><div class="k">Davomat · ${esc(ATT.date)}</div><div class="h2">${esc(ATT.group)}</div><div class="sub">${note}</div>${list}</section>${err}
+    ${can ? `<button class="btn" style="margin-top:14px;background:var(--gold);border-color:var(--gold);color:var(--navy)" ${ATT.busy ? 'disabled' : ''} onclick="saveAtt()">Saqlash</button>` : ''}
+    <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="attBack()">Orqaga</button>`;
+}
 function hdr() {
   const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name)}</b></div><span class="badge">${esc(D.title)}</span></div>`;
@@ -68,10 +104,11 @@ const back = '<button class="btn" style="margin-top:6px;background:var(--gold);b
 function vTeacher() {
   const L = D.lessons, next = L.find((x) => !x.ended && !x.cancelled);
   const hero = `<section class="hero"><div class="hk">Bugungi darslar · ${esc(D.today)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${L.length}</span><span class="mut">ta dars</span></div>
-    <div class="mut">${next ? 'Keyingisi: ' + esc(next.time) + ' · ' + esc(next.name) : (L.length ? 'Bugungi darslar tugagan' : 'Bugun darsingiz yo‘q')}</div>${L.length ? '<div class="mut">Davomat va vazifa: botdagi «📋 Bugungi darslar».</div>' : ''}</section>`;
-  const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(x.room) + '-xona' : ''), `<span class="badge ${x.cancelled ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.marked ? 'Davomat bor' : 'Kutilmoqda'}</span>`)).join('')}</section>` : '';
+    <div class="mut">${next ? 'Keyingisi: ' + esc(next.time) + ' · ' + esc(next.name) : (L.length ? 'Bugungi darslar tugagan' : 'Bugun darsingiz yo‘q')}</div>${L.length ? '<div class="mut">Darsni bosing — davomat olinadi. Uy vazifasi: botda.</div>' : ''}</section>`;
+  const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => `<div ${x.cancelled ? '' : `onclick="openAtt(${x.g})" style="cursor:pointer"`}>` + item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(x.room) + '-xona' : ''), `<span class="badge ${x.cancelled ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.marked ? 'Davomat bor' : 'Davomat olish'}</span>`) + '</div>').join('')}</section>` : '';
   const wait = `<section class="card"><div class="k">Sizni kutmoqda</div>${item('doc', 'Ko‘rib chiqiladigan testlar', D.review ? 'Botda «📝 Nazoratlar»' : 'Hozircha yo‘q', D.review ? `<span class="badge">${D.review}</span>` : '')}</section>`;
-  return hero + list + wait + back + (D.role === 'yordamchi' ? `<div class="priv">${ic('shield')}<span>Yordamchi o‘qituvchi sifatida faqat o‘z guruhlaringiz ko‘rinadi.</span></div>` : '');
+  const note = ATTMSG ? `<div class="priv" style="margin-top:14px"><span>${esc(ATTMSG)}</span></div>` : '';
+  return hero + note + list + wait + back + (D.role === 'yordamchi' ? `<div class="priv">${ic('shield')}<span>Yordamchi o‘qituvchi sifatida faqat o‘z guruhlaringiz ko‘rinadi.</span></div>` : '');
 }
 function vAdmin() {
   const n = D.leads + D.pays;
@@ -154,7 +191,7 @@ function vTd() {
 function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, talk: vTalk}[tab])();
+  a.innerHTML = hdr() + (ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

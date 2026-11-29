@@ -36,7 +36,7 @@ async def teacher_view(s, st, role: str, t) -> dict:
         les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
         marked = bool(les and (await s.execute(select(func.count(Attendance.id)).where(
             Attendance.lesson_id == les.id, Attendance.mark.is_not(None)))).scalar())
-        items.append({"name": g.name, "time": f"{g.start_time:%H:%M}" if g.start_time else "", "room": g.room or "",
+        items.append({"g": g.id, "name": g.name, "time": f"{g.start_time:%H:%M}" if g.start_time else "", "room": g.room or "",
                       "n": n, "marked": marked, "ended": bool(les and les.ended_at), "cancelled": bool(les and les.cancelled)})
     allg = await S.teacher_groups(s, st, role)
     gids = [g.id for g in allg]
