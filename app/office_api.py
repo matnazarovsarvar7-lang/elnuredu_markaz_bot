@@ -1,6 +1,8 @@
 """Admin va rahbar: yangi arizalar (qiziquvchilar) Mini App ichida.
 
 POST /o/api/off/leads — {init}: ochiq arizalar (yangi, bog'lanildi) + shu oy statistikasi
+POST /o/api/off/find  — {init, q}: o'quvchi qidirish (ism + guruh; telefon yo'q)
+POST /o/api/off/stu   — {init, sid}: o'quvchi kartasi (guruhlar, davomat, baho, coin); pul ma'lumoti faqat ruxsat bilan
 POST /o/api/off/lead  — {init, id, st}: `leads.set_lead_status` (botdagi tugmalar bilan bir xil)
 
 Telefon faqat admin/rahbarga, bosilsa qo'ng'iroq qilinadigan havola sifatida ko'rinadi.
@@ -13,7 +15,7 @@ from sqlalchemy import func, select
 from app import family_api as F
 from app import online_api as OA
 from app import services as S
-from app.db.models import Lead
+from app.db.models import Lead, Setting, Student
 from app.staff_api import role_of
 
 OPEN = ("yangi", "boglanildi")
@@ -44,6 +46,55 @@ async def leads(req: web.Request) -> web.Response:
                   "st": x.status, "date": f"{x.created_at:%d.%m}" if x.created_at else ""} for x in rows]
     return web.json_response({"ok": True, "items": items, "month_total": total, "month_conv": conv},
                              headers={"Cache-Control": "no-store"})
+
+
+async def _card_staff(req: web.Request):
+    """O'quvchi kartasini admin, moliya, rahbar ko'radi; pul ma'lumoti — moliya/rahbar yoki ruxsatli admin."""
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return d, None, False, OA._err("Telegram orqali oching", 403)
+    async with OA.Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.staff or role_of(who.staff) not in ("admin", "moliya", "rahbar"):
+            return d, None, False, OA._err("Bu bo'lim admin, moliya va rahbar uchun", 403)
+        role = role_of(who.staff)
+        money = role in ("moliya", "rahbar")
+        if role == "admin":
+            row = await s.get(Setting, "admin_sees_debts")
+            money = bool(row and (row.value or {}).get("on"))
+    return d, role, money, None
+
+
+async def stu_find(req: web.Request) -> web.Response:
+    d, role, money, err = await _card_staff(req)
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        found = await S.search_students(s, str(d.get("q") or ""))
+        labels = await S.student_labels(s, found) if found else {}
+        out = [{"sid": x.id, "name": x.full_name, "label": labels.get(x.id, x.full_name)} for x in found]
+    return web.json_response({"ok": True, "items": out}, headers={"Cache-Control": "no-store"})
+
+
+async def stu_card(req: web.Request) -> web.Response:
+    d, role, money, err = await _card_staff(req)
+    if err is not None:
+        return err
+    try:
+        sid = int(d.get("sid"))
+    except (TypeError, ValueError):
+        return OA._err("O'quvchi topilmadi", 404)
+    async with OA.Session() as s:
+        stu = await s.get(Student, sid)
+        if not stu:
+            return OA._err("O'quvchi topilmadi", 404)
+        v = await F.kid_view(s, stu, F._today())
+    v.pop("today", None)
+    if not money:
+        v.pop("debt", None)
+        v["groups"] = [{k: x[k] for k in ("e", "name", "days", "time", "room")} for x in v["groups"]]
+    v["money"] = money
+    return web.json_response({"ok": True, **v}, headers={"Cache-Control": "no-store"})
 
 
 async def lead(req: web.Request) -> web.Response:
@@ -117,5 +168,7 @@ async def mj_answer(req: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/off/leads", leads)
     app.router.add_post("/o/api/off/lead", lead)
+    app.router.add_post("/o/api/off/find", stu_find)
+    app.router.add_post("/o/api/off/stu", stu_card)
     app.router.add_post("/o/api/off/mj", mj_list)
     app.router.add_post("/o/api/off/mj/answer", mj_answer)

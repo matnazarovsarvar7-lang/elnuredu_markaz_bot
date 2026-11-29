@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -373,18 +373,18 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['pl', 'ld', 'debt', 'talk'];
+const MORE = ['stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
   if (r === 'rahbar') return [home, ['td', 'shield', 'Tasdiqlar'], ['pay', 'wallet', 'To‘lov'], mj, ['more', 'users', 'Boshqa']];
   if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ['debt', 'doc', 'Qarz'], ['talk', 'chat', 'Xarajat'], mj];
-  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj];
+  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ['stu', 'users', 'O‘quvchi'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj];
   return [home, ['pl', 'cal', 'Darslar'], mj];
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('stu', 'users', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''};
 async function loadMq() { const r = await api('/o/api/off/mj', {}); MQ = r.ok ? r : {items: [], new: 0, err: r.error || 'Xatolik'}; if (tab === 'mj') render(); }
@@ -534,9 +534,35 @@ function vHo() {
     <button class="btn" id="hob" style="${gold}" ${hoReady() ? '' : 'disabled'} onclick="hoSend()">${HOS.busy ? 'Yuborilmoqda…' : 'Topshirish'}</button></section>
   <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('home')">Orqaga</button>`;
 }
+
+let SQ = null, SC = null, STM = null;
+function stuFind(v) {
+  clearTimeout(STM);
+  if (v.trim().length < 2) { SQ = null; render(); return; }
+  STM = setTimeout(async () => { const r = await api('/o/api/off/find', {q: v.trim()}); SQ = {q: v, items: r.ok ? r.items : [], err: r.ok ? '' : (r.error || 'Xatolik')}; SC = null; render(); const i = document.getElementById('sq'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } }, 350);
+}
+async function stuOpen(sid) { SC = {loading: true}; render(); const r = await api('/o/api/off/stu', {sid}); SC = r.ok ? r : {err: r.error || 'Xatolik'}; render(); }
+function stuBack() { SC = null; render(); }
+function vStu() {
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif';
+  if (SC) {
+    if (SC.loading) return '<div class="empty">Yuklanmoqda…</div>';
+    if (SC.err) return `<div class="priv" style="margin-top:14px"><span>${esc(SC.err)}</span></div><button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="stuBack()">Orqaga</button>`;
+    const gr = SC.groups.map((g) => item('users', esc(g.name), esc(g.days) + (g.time ? ' · ' + esc(g.time) : '') + (g.room ? ' · ' + esc(g.room) : ''), SC.money ? `<span class="badge ${g.debt > 0 ? 'r' : 'g'}">${g.debt > 0 ? 'Qarz ' + som(g.debt) : 'To‘langan'}</span>` : '')).join('');
+    const att = SC.att.length ? SC.att.map((x) => `<span class="badge ${x.mark === 'y' ? 'r' : x.mark === 'l' ? '' : 'g'}" style="margin:2px">${esc(x.d)} ${esc(x.t)}</span>`).join('') : '<div class="sub">Hali davomat yo‘q</div>';
+    return `<section class="hero"><div class="hk">O‘quvchi kartasi</div><div style="font:600 24px/1.2 Fraunces,serif">${esc(SC.name)}</div><div class="mut">Coin: ${SC.coins}${SC.att_pct !== null ? ' · Shu oy davomat: ' + SC.att_pct + '%' : ''}${SC.money && SC.debt ? ' · Qarz: ' + som(SC.debt) : ''}</div></section>
+      <section class="card"><div class="k">Guruhlar</div>${gr || '<div class="sub">Guruh yo‘q</div>'}</section>
+      <section class="card"><div class="k">Oxirgi davomat</div><div>${att}</div></section>
+      ${SC.grades.length ? `<section class="card"><div class="k">Oxirgi baholar</div><div>${SC.grades.map((x) => `<span class="badge g" style="margin:2px">${esc(x.d)} ${esc(x.g)}</span>`).join('')}</div></section>` : ''}
+      <div class="priv">${ic('shield')}<span>Telefon raqamlar bu yerda ko‘rsatilmaydi.</span></div>
+      <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="stuBack()">Orqaga</button>`;
+  }
+  const list = SQ ? (SQ.err ? `<div class="priv" style="margin-top:14px"><span>${esc(SQ.err)}</span></div>` : SQ.items.length ? `<section class="card">${SQ.items.map((x) => `<div onclick="stuOpen(${x.sid})" style="cursor:pointer">${item('users', esc(x.name), esc(x.label), '')}</div>`).join('')}</section>` : '<div class="empty">Topilmadi</div>') : '<div class="sub" style="margin-top:12px">Ism yoki familiyani yozing (kamida 2 harf).</div>';
+  return `<section class="card"><div class="k">O‘quvchi kartasi</div><input id="sq" autocomplete="off" value="${SQ ? esc(SQ.q) : ''}" oninput="stuFind(this.value)" placeholder="Ism yoki familiya" style="${inp}"></section>${list}`;
+}
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
