@@ -63,7 +63,21 @@ async def test_admin_counts_and_debt_permission(cli):
     assert (await _home(cli, 13))["debts"] == 1                          # Bola Bir qarzdor (tarif narxi bilan)
 
 
-async def test_other_roles_and_strangers_blocked(cli):
-    assert not (await _home(cli, 14))["ok"]            # moliya ekrani hali yo'q
+async def test_finance_and_boss(cli):
+    from app.db.models import Payment
+    async with cli.sess() as s:
+        s.add(Staff(full_name="Rahbar Bir", tg_id=15, roles="rahbar", current_role="rahbar", phone="+998900000015"))
+        s.add(Payment(enrollment_id=1, month="2026-12", amount=300000, method="naqd", status="tasdiq", paid_date=date(2026, 12, 1)))
+        s.add(Payment(enrollment_id=1, month="2026-12", amount=999, method="naqd", status="kutilmoqda", paid_date=date(2026, 12, 1)))
+        await s.commit()
+    f = await _home(cli, 14)
+    assert f["ok"] and f["role"] == "moliya" and f["income"] == 300000 and f["pays"] == 1 and f["total"] == 1
+    b = await _home(cli, 15)
+    assert b["ok"] and b["role"] == "rahbar" and b["students"] == 1 and b["lessons_today"] == 2 and b["income"] == 300000
+    assert set(b["funnel"]) == {"start", "go", "consent", "name", "phone", "done"} and "+99890" not in str(b)
+    assert "income" not in await _home(cli, 13) and "income" not in await _home(cli, 11)   # boshqa rol summani ko'rmaydi
+
+
+async def test_strangers_blocked(cli):
     assert not (await _home(cli, 999))["ok"]           # xodim emas
     assert (await cli.get("/o/s")).status == 200

@@ -1,10 +1,10 @@
-"""Xodim Mini App bosh ekrani: o'qituvchi, yordamchi o'qituvchi, admin (faqat o'qish).
+"""Xodim Mini App bosh ekrani: o'qituvchi, yordamchi, admin, moliya, rahbar (faqat o'qish).
 
 POST /o/api/staff/home — {init}: joriy roldagi xodim uchun «bugun» ma'lumoti
 GET  /o/s              — sahifa
 
 O'qituvchi/yordamchi faqat o'z guruhlarini ko'radi. Admin qarz sonini faqat rahbar ruxsat bergan bo'lsa ko'radi.
-Telefon va moliya summalari bu ekranda yo'q.
+Telefon bu ekranda yo'q. Tushum summasi faqat moliya va rahbarga.
 """
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ from app import family_api as F
 from app import online_api as OA
 from app import services as S
 from app.config import settings
-from app.db.models import Attendance, Lead, Lesson, Setting, Test
+from app.db.models import CashHandover, Attendance, Expense, Group, Lead, Lesson, Payment, Payout, Setting, Student, Test
 
 SPAGE = Path(__file__).parent / "web" / "staff.html"
-ROLES = ("oqituvchi", "yordamchi", "admin")
+ROLES = ("oqituvchi", "yordamchi", "admin", "moliya", "rahbar")
 
 
 def role_of(st) -> str:
@@ -56,6 +56,35 @@ async def admin_view(s) -> dict:
     return {"leads": leads, "pays": pays, "debts": debts}
 
 
+async def _income(s, t) -> int:
+    return (await s.execute(select(func.coalesce(func.sum(Payment.amount), 0)).where(
+        Payment.status == "tasdiq", Payment.paid_date == t, Payment.void_of.is_(None), Payment.voided_at.is_(None)))).scalar() or 0
+
+
+async def _waiting(s) -> dict:
+    hos = (await s.execute(select(func.count(CashHandover.id)).where(
+        CashHandover.status == "kutilmoqda", CashHandover.to_kind == "rahbar"))).scalar() or 0
+    avs = (await s.execute(select(func.count(Payout.id)).where(Payout.status == "kutilmoqda", Payout.kind == "avans"))).scalar() or 0
+    exs = (await s.execute(select(func.count(Expense.id)).where(Expense.status == "kutilmoqda"))).scalar() or 0
+    pays = len(await S.pending_payments(s))
+    tests = (await s.execute(select(func.count(Test.id)).where(Test.status.in_(("sorov", "qaytarildi"))))).scalar() or 0
+    return {"pays": pays, "hos": hos, "avs": avs, "exs": exs, "tests": tests}
+
+
+async def finance_view(s, t) -> dict:
+    w = await _waiting(s)
+    return {"income": await _income(s, t), **w, "total": w["pays"] + w["hos"] + w["exs"]}
+
+
+async def boss_view(s, t) -> dict:
+    from app.logic import onboard as OB
+    w = await _waiting(s)
+    students = (await s.execute(select(func.count(Student.id)).where(Student.status == "faol"))).scalar() or 0
+    groups = S.todays_groups(list((await s.execute(select(Group).where(Group.active))).scalars()), t)
+    return {**w, "total": sum(w.values()), "students": students, "lessons_today": len(groups),
+            "income": await _income(s, t), "funnel": await OB.funnel(s)}
+
+
 async def home(req: web.Request) -> web.Response:
     _, tg = await OA._cab_user(req)
     if not tg:
@@ -69,8 +98,16 @@ async def home(req: web.Request) -> web.Response:
         if role not in ROLES:
             return OA._err("Bu rol uchun ekran tez orada", 403)
         t = F._today()
-        data = await (admin_view(s) if role == "admin" else teacher_view(s, st, role, t))
-        titles = {"oqituvchi": "O'qituvchi", "yordamchi": "Yordamchi o'qituvchi", "admin": "Admin"}
+        if role == "admin":
+            data = await admin_view(s)
+        elif role == "moliya":
+            data = await finance_view(s, t)
+        elif role == "rahbar":
+            data = await boss_view(s, t)
+        else:
+            data = await teacher_view(s, st, role, t)
+        titles = {"oqituvchi": "O'qituvchi", "yordamchi": "Yordamchi o'qituvchi", "admin": "Admin", "moliya": "Moliya",
+                  "rahbar": "Rahbar"}
         return web.json_response({"ok": True, "role": role, "title": titles[role], "name": st.full_name,
                                   "today": f"{t:%d.%m.%Y}", **data}, headers={"Cache-Control": "no-store"})
 

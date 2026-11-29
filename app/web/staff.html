@@ -77,10 +77,25 @@ function vAdmin() {
   const list = `<section class="card">${item('users', 'Yangi arizalar', 'Botda «🧲 Arizalar»', `<span class="badge ${D.leads ? '' : 'g'}">${D.leads}</span>`)}${item('wallet', 'To‘lov cheklari', 'Tasdiq kutmoqda', `<span class="badge ${D.pays ? '' : 'g'}">${D.pays}</span>`)}${D.debts !== null ? item('doc', 'Qarzdorlar', 'Shu oy', `<span class="badge ${D.debts ? 'r' : 'g'}">${D.debts}</span>`) : ''}</section>`;
   return hero + list + back + `<div class="priv">${ic('shield')}<span>Telefon raqamlar faqat vakolatli xodimga ko‘rinadi va bu ekranda ko‘rsatilmaydi.</span></div>`;
 }
+const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
+const cnt = (n) => `<span class="badge ${n ? '' : 'g'}">${n}</span>`;
+function vFin() {
+  const hero = `<section class="hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 Fraunces,serif">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div></section>`;
+  const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
+  return hero + list + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.</span></div>`;
+}
+function vBoss() {
+  const hero = `<section class="hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">Botda «⏳ Kutilayotganlar» tugmasi</div></section>`;
+  const wait = `<section class="card"><div class="k">Tafsilot</div>${item('wallet', 'To‘lov cheklari', 'Tasdiq', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul', cnt(D.hos))}${item('users', 'Avans so‘rovi', 'Tasdiq', cnt(D.avs))}${item('doc', 'Xarajat', 'Tasdiq', cnt(D.exs))}${item('doc', 'Test so‘rovi', 'Ko‘rib chiqish', cnt(D.tests))}</section>`;
+  const f = D.funnel, base = f.start || 1, names = [['start', 'Botga kirdi'], ['go', '«Boshlash» bosdi'], ['consent', 'Rozilik berdi'], ['name', 'Ism yozdi'], ['phone', 'Raqam yubordi'], ['done', 'Profil tayyor']];
+  const fun = `<section class="card"><div class="k">Yangi foydalanuvchilar yo‘li</div>${names.map(([k, t]) => `<div><div class="row" style="border:0;min-height:30px"><span style="font-size:14px">${t}</span><b>${f[k]}</b></div><div class="bar" style="background:var(--soft)"><i style="width:${Math.round(100 * f[k] / base)}%"></i></div></div>`).join('')}</section>`;
+  const today = `<section class="card"><div class="k">Markaz bugun</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center"><div><div class="h2">${D.students}</div><div class="sub">O‘quvchi</div></div><div><div class="h2">${D.lessons_today}</div><div class="sub">Dars</div></div><div><div class="h2" style="font-size:15px">${som(D.income)}</div><div class="sub">Tushum</div></div></div></section>`;
+  return hero + wait + today + fun + back;
+}
 function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = head() + ({home: D.role === 'admin' ? vAdmin : vTeacher, talk: vTalk}[tab])();
+  a.innerHTML = head() + ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, talk: vTalk}[tab])();
   n.classList.remove('hidden');
   n.innerHTML = [['home', 'home', 'Asosiy'], ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
