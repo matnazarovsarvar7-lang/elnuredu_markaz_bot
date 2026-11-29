@@ -173,7 +173,7 @@ function render() {
   a.innerHTML = (tab === 'home' && NURD) ? vNur() : {home: vHome, exams: vExams, results: vResults, profile: vProfile}[tab]();
   window.scrollTo(0, 0);
 }
-function go(k) { tab = k; REJ = null; NURD = null; render(); }
+function go(k) { tab = k; REJ = null; NURD = null; if (k === 'profile') ME = null; render(); }
 function openRes(z, share) { location.href = '/o/r?z=' + z + (share ? '&share=1' : '') + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function openBot(p) { if (tg && BOT) tg.openTelegramLink('https://t.me/' + BOT + '?start=' + p); else if (tg) tg.close(); }
 const stTxt = {soon: ['Boshlanmagan', 'n'], live: ['Davom etmoqda', 'w'], submitted: ['Topshirdingiz', ''], done: ['Natija tayyor', ''], closed: ['Yakunlangan', 'n']};
@@ -373,7 +373,32 @@ function vProfile() {
   return vHead() + `<section class="card"><div class="k">Maqsadim</div><div class="h2">${gt}</div>
     <button class="btn l" style="margin-top:14px" onclick="startGoal(true)">Maqsadni o‘zgartirish</button></section>
     <section class="card"><div class="k">Sertifikatlar</div><div class="h2">${D.certs} ta</div><div class="sub">QR orqali haqiqiyligi tekshiriladi.</div>
-    <button class="btn l" style="margin-top:14px" onclick="openBot('cph')">${D.photo ? 'Sertifikat rasmini almashtirish' : 'Sertifikat uchun rasm qo‘yish'}</button></section>`;
+    <button class="btn l" style="margin-top:14px" onclick="openBot('cph')">${D.photo ? 'Sertifikat rasmini almashtirish' : 'Sertifikat uchun rasm qo‘yish'}</button></section>` + vMe();
+}
+let ME = null, MEMSG = '';
+async function loadMe() { const r = await api('/o/api/me/data', {}); ME = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'profile') render(); }
+function meAsk(msg, cb) { if (tg.showConfirm) tg.showConfirm(msg, (ok) => ok && cb()); else if (confirm(msg)) cb(); }
+function meRename() {
+  const v = (document.getElementById('men').value || '').trim();
+  meAsk(`Ism «${v}» ga o‘zgartirilsinmi?`, async () => { const r = await api('/o/api/me/name', {name: v}); MEMSG = r.ok ? 'Ism yangilandi ✅' : (r.error || 'Xatolik'); ME = null; render(); });
+}
+function meErase() {
+  meAsk('Profilingiz, maqsadingiz va mashq holatingiz o‘chiriladi. Rasmiy imtihon natijalari markazda qoladi. O‘chirilsinmi?', async () => {
+    const r = await api('/o/api/me/erase', {confirm: true});
+    if (!r.ok) { MEMSG = r.error || 'Xatolik'; render(); return; }
+    document.getElementById('nav').classList.add('hidden');
+    document.getElementById('app').innerHTML = `<div class="center"><b class="serif" style="font-size:22px;color:var(--navy)">Ma‘lumotlaringiz o‘chirildi</b><p style="margin:0">Qayta boshlash uchun botda /start bosing.</p></div>`;
+  });
+}
+function vMe() {
+  if (ME === null) { loadMe(); return '<section class="card"><div class="k">Ma‘lumotlarim</div><div class="sub">Yuklanmoqda…</div></section>'; }
+  if (ME.err) return `<div class="tip">${esc(ME.err)}</div>`;
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif;margin-top:10px';
+  return `${MEMSG ? `<div class="tip">${esc(MEMSG)}</div>` : ''}<section class="card"><div class="k">Ma‘lumotlarim</div>
+    <div class="sub">Saqlanadi: ism-familiya${ME.phone_tail ? ', telefon (…' + esc(ME.phone_tail) + ')' : ''}, maqsad${ME.photo ? ', sertifikat rasmi' : ''}${ME.practice ? ', ' + ME.practice + ' ta mashq holati' : ''}.${ME.consent ? ' Rozilik: ' + esc(ME.consent) + '.' : ''}</div>
+    ${ME.has_profile ? `<input id="men" value="${esc(ME.name)}" maxlength="60" style="${inp}"><button class="btn l" style="margin-top:10px" onclick="meRename()">Ismni o‘zgartirish</button>` : ''}
+    <button class="btn l" style="margin-top:10px;color:#B3261E" onclick="meErase()">Ma‘lumotlarimni o‘chirish</button>
+    <div class="sub" style="margin-top:8px">Rasmiy imtihon natijalari markazda qoladi. Telefon raqamingiz boshqalarga ko‘rsatilmaydi.</div></section>`;
 }
 load();
 </script>
