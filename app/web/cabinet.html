@@ -66,6 +66,18 @@ nav button.on{color:var(--gold);font-weight:600}
 .lvs{margin-top:10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .lvs button{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:600 17px Fraunces,serif;cursor:pointer}
 .lvs button.on{background:var(--gold);border:0;font-weight:700}
+.seg{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:16px;background:#EAE2D2}
+.seg button{height:42px;border-radius:12px;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--navy);box-shadow:0 1px 3px rgba(14,42,71,.12)}
+.chips{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}.chips .pill{height:36px;font-size:13px;padding:0 12px}
+.bars3{flex:none;display:flex;gap:3px;align-items:flex-end;height:18px}.bars3 i{display:block;width:5px;border-radius:2px;background:var(--line)}.bars3 i.on{background:var(--navy)}
+.arx{display:block;width:100%;text-align:left;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line);margin-top:10px;cursor:pointer}
+.arx .ft{margin-top:12px;padding-top:12px;border-top:1px solid var(--soft);display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.rej{display:flex;gap:14px;width:100%;text-align:left;padding:18px;border-radius:22px;border:1px solid var(--line);background:var(--card);margin-top:14px;cursor:pointer}
+.rej.on{border:2px solid var(--navy);padding:17px}.rej[disabled]{opacity:.55;cursor:default}
+.rej .ic{flex:none;width:46px;height:46px;border-radius:14px;background:#F1EADC;display:flex;align-items:center;justify-content:center}.rej.on .ic{background:var(--navy);color:var(--gold)}
+.rej b{display:block;font-size:16px}.rej small{display:block;font-size:13px;line-height:1.5;color:var(--muted);margin-top:4px}
+.vp{margin-top:14px;padding:16px;border-radius:20px;background:var(--navy);color:var(--paper);font-size:13px;line-height:1.5}
 .hidden{display:none!important}
 </style>
 </head>
@@ -76,7 +88,7 @@ nav button.on{color:var(--gold);font-weight:600}
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#F6F1E7'); tg.setBackgroundColor('#F6F1E7'); } catch (e) {} }
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
-let D = null, tab = 'home', G = null, saving = false;
+let D = null, tab = 'home', G = null, saving = false, exSub = 'moc', ARX = null, arxF = 'all', REJ = null, REJM = 'real';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (x) => (Math.round(x * 10) / 10).toString();
 const ico = {
@@ -99,7 +111,7 @@ async function load() {
   const r = await api('/o/api/home', {});
   if (!r.ok) return fail(r.net ? 'Ulanib bo‘lmadi' : 'Kabinet ochilmadi', r.error || 'Xatolik', !!r.net);
   D = r;
-  if (!D.goal) startGoal(false); else render();
+  if (!D.goal) startGoal(false); else { if (P.get('tab') === 'exams' && !ARX) { tab = 'exams'; exSub = 'arx'; } render(); }
 }
 
 /* ---------------- maqsad ekrani ---------------- */
@@ -153,10 +165,11 @@ function render() {
   n.classList.remove('hidden');
   n.innerHTML = [['home', 'Asosiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalarim'], ['profile', 'Profil']]
     .map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''} onclick="go('${k}')">${svg(ico[k])}${t}</button>`).join('');
+  if (tab === 'exams' && exSub === 'arx' && !ARX && !ARXL) loadArx();
   a.innerHTML = {home: vHome, exams: vExams, results: vResults, profile: vProfile}[tab]();
   window.scrollTo(0, 0);
 }
-function go(k) { tab = k; render(); }
+function go(k) { tab = k; REJ = null; render(); }
 function openRes(z) { location.href = '/o/r?z=' + z + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function openBot(p) { if (tg && BOT) tg.openTelegramLink('https://t.me/' + BOT + '?start=' + p); else if (tg) tg.close(); }
 const stTxt = {soon: ['Boshlanmagan', 'n'], live: ['Davom etmoqda', 'w'], submitted: ['Topshirdingiz', ''], done: ['Natija tayyor', ''], closed: ['Yakunlangan', 'n']};
@@ -204,14 +217,65 @@ function vLast() {
 }
 function vHome() { return vHead() + vPath() + vNext() + vLast(); }
 
+let ARXL = false;
+async function loadArx() {
+  ARXL = true; const r = await api('/o/api/arxiv', {}); ARXL = false;
+  ARX = r.ok ? r.items : [];
+  if (!r.ok) ARX = null, ARXERR = r.error || 'Yuklab bo‘lmadi';
+  if (tab === 'exams') render();
+}
+let ARXERR = '';
+function setSub(k) { exSub = k; REJ = null; render(); }
+function setF(k) { arxF = k; render(); }
+function openRej(m) { REJ = ARX.find((x) => x.m === m); REJM = REJ.real === 'done' ? 'learn' : 'real'; render(); }
+function setRej(k) { REJM = k; render(); }
+function startPrac() { location.href = '/o/x?m=' + REJ.m + '&mode=' + REJM + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function vExams() {
-  const h = '<div class="k" style="margin-top:6px">Mening imtihonlarim</div>';
-  if (!D.exams.length) return h + '<div class="empty">Hali imtihonga yozilmagansiz.</div>';
-  return h + D.exams.map((e) => {
+  if (REJ) return vRejim();
+  const seg = `<div class="seg" role="tablist"><button role="tab" aria-selected="${exSub === 'moc'}" class="${exSub === 'moc' ? 'on' : ''}" onclick="setSub('moc')">Rasmiy MOC</button><button role="tab" aria-selected="${exSub === 'arx'}" class="${exSub === 'arx' ? 'on' : ''}" onclick="setSub('arx')">Mashq arxivi</button></div>`;
+  return `<h1 class="serif" style="margin:6px 0 12px;font-size:28px;font-weight:600">Imtihonlar</h1>` + seg + (exSub === 'moc' ? vOfficial() : vArxiv());
+}
+function vOfficial() {
+  if (!D.exams.length) return '<div class="empty">Hali imtihonga yozilmagansiz.</div>';
+  return D.exams.map((e) => {
     const [t, c] = stTxt[e.state] || ['', 'n'];
     const f = e.state === 'done' ? `openRes(${e.z})` : `openBot('o${e.m}')`;
     return `<button class="item" onclick="${f}"><span class="m"><b>${esc(e.title)}</b><small>${esc(e.date)}${e.total !== null && e.total !== undefined ? ' · ' + num(e.total) + ' ball' + (e.level ? ' · ' + esc(e.level) : '') : ''}</small></span><span class="badge ${c}">${t}</span></button>`;
   }).join('');
+}
+function vArxiv() {
+  if (ARX === null && !ARXERR) return '<div class="empty">Yuklanmoqda…</div>';
+  if (ARX === null) return `<div class="empty">${esc(ARXERR)}<br><button class="btn d" style="width:auto;margin:12px auto 0" onclick="ARXERR='';loadArx()">Qayta urinish</button></div>`;
+  const chips = [['all', 'Hammasi'], ['new', 'Ishlanmagan'], ['easy', 'Oson → qiyin']].map(([k, t]) => `<button class="pill ${arxF === k ? 'on' : ''}" onclick="setF('${k}')">${t}</button>`).join('');
+  let list = ARX.slice();
+  if (arxF === 'new') list = list.filter((x) => !x.mine);
+  if (arxF === 'easy') list.sort((a, b) => a.diff - b.diff);
+  const L = ['', 'oson', 'o‘rta', 'qiyin'];
+  const cards = list.map((x) => {
+    const bars = [1, 2, 3].map((i) => `<i class="${i <= x.diff ? 'on' : ''}" style="height:${6 + i * 4}px"></i>`).join('');
+    const mine = x.mine ? `Siz: ${num(x.mine.total)}${x.mine.level ? ' · ' + esc(x.mine.level) : ''}` : 'Ishlanmagan';
+    const pr = x.learn === 'done' || x.real === 'done' ? ` · mashq ${x.real === 'done' ? x.real_pct : x.learn_pct}%` : (x.real === 'going' || x.learn === 'going' ? ' · davom etmoqda' : '');
+    return `<button class="arx" onclick="openRej(${x.m})"><div class="row" style="align-items:flex-start"><div><b style="font-size:15px">${esc(x.title)}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(x.date)} · ${x.n_q} savol · ${x.minutes} daqiqa</div></div><div class="bars3" aria-label="Qiyinlik: ${L[x.diff]}">${bars}</div></div>
+      <div class="ft"><span style="color:var(--muted)">${x.crowd ? x.crowd + ' kishi' + (x.avg !== null ? ' · o‘rtacha ' + x.avg + '%' : '') : 'Qatnashchilar yo‘q'}</span><b style="color:${x.mine ? 'var(--navy)' : 'var(--gold-d)'}">${mine}${pr}</b></div></button>`;
+  }).join('');
+  return `<div class="chips">${chips}</div>` + (cards || '<div class="empty">' + (ARX.length ? 'Bu bo‘limda imtihon yo‘q.' : 'Arxivda hali imtihon yo‘q.') + '</div>');
+}
+function vRejim() {
+  const x = REJ, back = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+  const realDone = x.real === 'done';
+  const realTxt = realDone ? `Urinish tugagan (${x.real_pct}% to‘g‘ri). O‘rganish rejimida ishlashingiz mumkin.` : `${x.minutes} daqiqa, bitta urinish, to‘g‘ri javoblar oxirida. O‘zingizni imtihonga tayyorligingizni sinaysiz.`;
+  const learnTxt = 'Vaqt cheklanmaydi. Har savoldan keyin to‘g‘ri javob darhol ko‘rinadi.';
+  const clock = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>';
+  const book = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18V4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>';
+  const going = REJM === 'real' ? x.real === 'going' : x.learn === 'going';
+  return `<div class="head"><button class="ib" style="width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer" onclick="REJ=null;render()" aria-label="Orqaga">${back}</button>
+    <div class="t"><small>Mashq · ${x.n_test} test savoli</small><b>${esc(x.title)}</b></div></div>
+    <h2 class="serif" style="margin:18px 0 0;font-size:24px;font-weight:600">Qanday ishlaysiz?</h2>
+    <button class="rej ${REJM === 'real' ? 'on' : ''}" ${realDone ? 'disabled' : ''} onclick="setRej('real')"><span class="ic">${clock}</span><span><b>Haqiqiy sharoit</b><small>${realTxt}</small></span></button>
+    <button class="rej ${REJM === 'learn' ? 'on' : ''}" onclick="setRej('learn')"><span class="ic">${book}</span><span><b>O‘rganish rejimi</b><small>${learnTxt}</small></span></button>
+    <div class="vp">${x.place_ok ? 'Natija reytingga kirmaydi, lekin shu imtihonning <b style="color:var(--gold)">' + x.crowd + ' qatnashchisi</b> orasida qaysi o‘ringa tushganingiz ko‘rsatiladi (test qismi bo‘yicha).' : 'Natija reytingga kirmaydi.'}${x.n_q > x.n_test ? ' Yozma qism mashqda yo‘q.' : ''}</div>
+    <button class="btn d" style="margin-top:18px;min-height:56px" ${REJM === 'real' && realDone ? 'disabled' : ''} onclick="startPrac()">${going ? 'Davom ettirish' : (REJM === 'learn' && x.learn === 'done' ? 'Qayta ishlash' : 'Boshlash')}</button>
+    <div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px">Yarim yo‘lda chiqsangiz, javoblaringiz saqlanadi</div>`;
 }
 function vResults() {
   const h = '<div class="k" style="margin-top:6px">Natijalarim</div>', r = D.history;

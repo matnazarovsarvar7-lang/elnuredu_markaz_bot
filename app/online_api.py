@@ -40,6 +40,7 @@ log = logging.getLogger("online")
 PAGE = Path(__file__).parent / "web" / "online.html"
 RPAGE = Path(__file__).parent / "web" / "result.html"
 CPAGE = Path(__file__).parent / "web" / "cabinet.html"
+XPAGE = Path(__file__).parent / "web" / "exam.html"
 CACHE = Path("/tmp/elnur-online")
 _LOCKS: dict[str, asyncio.Lock] = {}
 
@@ -102,8 +103,26 @@ def _remain(moc, z) -> int:
     return max(0, int((dl - O.now()).total_seconds())) if dl else 0
 
 
+async def _new_ui() -> bool:
+    """Haqiqiy imtihon yangi ekranda ochilsinmi (Setting new_exam_ui = {"on": true}); boshida o'chiq."""
+    from app.db.models import Setting
+    try:
+        async with Session() as s:
+            row = await s.get(Setting, "new_exam_ui")
+        return bool(row and (row.value or {}).get("on"))
+    except Exception:
+        return False
+
+
 async def app_page(req: web.Request) -> web.Response:
-    return web.Response(text=PAGE.read_text(encoding="utf-8"), content_type="text/html",
+    page = XPAGE if await _new_ui() else PAGE
+    return web.Response(text=page.read_text(encoding="utf-8"), content_type="text/html",
+                        headers={"Cache-Control": "no-store"})
+
+
+async def exam_page(req: web.Request) -> web.Response:
+    """Yangi test ekrani: mashq (mode=real|learn) uchun doim; rasmiy imtihon uchun /o/app orqali bayroq yoqilganda."""
+    return web.Response(text=XPAGE.read_text(encoding="utf-8"), content_type="text/html",
                         headers={"Cache-Control": "no-store"})
 
 
@@ -147,6 +166,7 @@ async def start(req: web.Request) -> web.Response:
     return web.json_response({
         "ok": True, "title": moc.title, "name": z.name, "remain": rem, "token": O.token(z), "seat": z.id,
         "sections": O.sections_json(sp), "n": sp.n_questions, "answers": z.answers or "",
+        "flags": [int(x) for x in (O.zinfo(z).get("flags") or []) if isinstance(x, int)],
         "pages": int(b.get("pages") or 0)})
 
 
@@ -180,6 +200,9 @@ async def save(req: web.Request) -> web.Response:
         zz = await s.get(MocSeat, z.id)
         if rem > -30:                                   # tarmoq kechikishi uchun 30 soniya
             zz.answers = _clean(sp, str(d.get("a", "")))
+            if isinstance(d.get("f"), list):            # «Keyinroq qaytaman» belgilari
+                fl = [x for x in d["f"] if isinstance(x, int) and 1 <= x <= sp.n_questions]
+                zz.online = {**(zz.online or {}), "flags": sorted(set(fl))}
         await s.commit()
     return web.json_response({"ok": True, "remain": rem})
 
@@ -485,5 +508,8 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/result", result)
     app.router.add_get("/o/api/sol", sol)
     app.router.add_get("/o/c", cabinet_page)
+    app.router.add_get("/o/x", exam_page)
+    from app import practice_api
+    practice_api.add_routes(app)
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
