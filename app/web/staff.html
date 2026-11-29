@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -373,7 +373,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -384,7 +384,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('stu', 'users', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'users', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'users', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'doc', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''};
 async function loadMq() { const r = await api('/o/api/off/mj', {}); MQ = r.ok ? r : {items: [], new: 0, err: r.error || 'Xatolik'}; if (tab === 'mj') render(); }
@@ -560,9 +560,26 @@ function vStu() {
   const list = SQ ? (SQ.err ? `<div class="priv" style="margin-top:14px"><span>${esc(SQ.err)}</span></div>` : SQ.items.length ? `<section class="card">${SQ.items.map((x) => `<div onclick="stuOpen(${x.sid})" style="cursor:pointer">${item('users', esc(x.name), esc(x.label), '')}</div>`).join('')}</section>` : '<div class="empty">Topilmadi</div>') : '<div class="sub" style="margin-top:12px">Ism yoki familiyani yozing (kamida 2 harf).</div>';
   return `<section class="card"><div class="k">O‘quvchi kartasi</div><input id="sq" autocomplete="off" value="${SQ ? esc(SQ.q) : ''}" oninput="stuFind(this.value)" placeholder="Ism yoki familiya" style="${inp}"></section>${list}`;
 }
+
+let RP = null, RPP = 'oy';
+async function loadRep() { const r = await api('/o/api/boss/report', {p: RPP}); RP = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'rep') render(); }
+function repSet(p) { RPP = p; RP = null; render(); }
+function vRep() {
+  const per = [['bugun', 'Bugun'], ['hafta', '7 kun'], ['oy', 'Shu oy'], ['otgan', 'O‘tgan oy']];
+  const tabs = `<div style="display:flex;gap:6px;margin-top:6px">${per.map(([k, l]) => `<button class="btn" style="padding:8px 4px;font-size:13px;${RPP === k ? 'background:var(--navy);color:#fff' : 'background:transparent;color:var(--navy)'}" onclick="repSet('${k}')">${l}</button>`).join('')}</div>`;
+  if (RP === null) { loadRep(); return tabs + '<div class="empty">Yuklanmoqda…</div>'; }
+  if (RP.err) return tabs + `<div class="priv" style="margin-top:14px"><span>${esc(RP.err)}</span></div>`;
+  const m = RP.money, a = RP.att;
+  const row = (l, v, b) => `<div class="row"><span style="font-size:15px">${l}</span><b${b ? ' style="color:var(--navy)"' : ''}>${v}</b></div>`;
+  return tabs + `<section class="hero"><div class="hk">${esc(RP.label)} · ${esc(RP.from)}${RP.from !== RP.to ? ' – ' + esc(RP.to) : ''}</div><div style="font:600 32px/1 Fraunces,serif">${som(m.sof)}</div><div class="mut">Sof natija (tushum − chiqim)</div></section>
+    <section class="card"><div class="k">Pul</div>${row('Tushum', som(m.tushum), 1)}${row('Naqd', som(m.naqd))}${row('Karta', som(m.karta))}${row('Xizmat sotuvi', som(m.xizmat))}${row('Chiqim', som(m.chiqim), 1)}${row('Xarajat', som(m.xarajat))}${row('Oylik/avans', som(m.oylik))}${m.kutilmoqda ? row('Tasdiq kutmoqda', som(m.kutilmoqda)) : ''}</section>
+    <section class="card"><div class="k">Darslar</div>${row('Davomat', a.pct === null ? '—' : a.pct + '%')}${row('Kelmagan belgilar', a.absent)}${row('O‘tilgan darslar', RP.lessons.held)}${row('Bekor qilingan', RP.lessons.cancelled)}${row('Yangi o‘quvchilar', RP.new)}</section>
+    <section class="card"><div class="k">Qarz (shu oy, hozirgi holat)</div>${row('Jami qarz', som(RP.debt), 1)}</section>
+    <div class="priv">${ic('shield')}<span>Faqat jami raqamlar — shaxsiy ma‘lumot yo‘q.</span></div>`;
+}
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
