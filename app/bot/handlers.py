@@ -30,20 +30,41 @@ def today() -> date:
     return datetime.now(TZ).date()
 
 
+async def family_menu_button(m: Message) -> None:
+    """Ota-ona / o'quvchi: shaxsiy menyu tugmasi «🏠 Kabinet» (initData faqat shunday keladi)."""
+    from aiogram.types import MenuButtonWebApp, WebAppInfo
+    from app.bot.cabinet import _uname
+    from app.family_api import family_url
+    url = family_url(await _uname(m.bot))
+    if not url:
+        return
+    try:
+        await m.bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonWebApp(text="🏠 Kabinet", web_app=WebAppInfo(url=url)))
+    except Exception:
+        pass
+
+
 async def show_menu(m: Message, who: S.Who) -> None:
     if who.staff:
         roles = who.staff.role_list()
         role = who.staff.current_role or roles[0]
         await m.answer(f"Assalomu alaykum, {who.staff.full_name}!\nRol: {S.ROLE_TITLES[role]}",
                        reply_markup=K.staff_menu(role, len(roles) > 1 or who.can_parent))
+        try:                                     # ota-ona rolidan qaytganda menyu tugmasi oddiy holatga
+            from aiogram.types import MenuButtonDefault
+            await m.bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonDefault())
+        except Exception:
+            pass
     elif who.parent:
         if not who.parent.children:
             await m.answer("Farzandingiz hali biriktirilmagan. Admin bilan bog'laning.")
         await m.answer(f"{settings.center_name} botiga xush kelibsiz!"
                        + ("\nRol: 👪 Ota-ona. Ishga qaytish: «🔄 Rolni almashtirish»." if who.via_staff else ""),
                        reply_markup=K.parent_menu(switch=bool(who.via_staff)))
+        await family_menu_button(m)
     elif who.student:
         await m.answer(f"Salom, {who.student.full_name}!", reply_markup=K.student_menu())
+        await family_menu_button(m)
 
 
 @router.message(CommandStart())

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ELNUR EDU</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0E2A47;--navy2:#16395E;--gold:#E9A23B;--gold-d:#8A5A0B;--cream:#F6F1E7;--paper:#FFFDF8;--soft:#E7DFCE;--ink:#1B2733;--muted:#5A6773;--green:#1F7A4D;--red:#B3412F}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 110px}
+.head{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;border-radius:50%;background:var(--gold);color:var(--navy);font:700 16px Inter;display:flex;align-items:center;justify-content:center;flex:none}
+.head .t{flex:1;min-width:0}.head small{display:block;font-size:12px;color:var(--muted)}
+.head b{display:block;font:600 18px/1.2 Fraunces,serif;color:var(--navy)}
+.badge{font:600 12px Inter;padding:7px 10px;border-radius:999px;white-space:nowrap;background:#FBEBCB;color:var(--gold-d)}
+.badge.g{background:#DDEFE4;color:var(--green)}.badge.r{background:#F6DDD8;color:var(--red)}.badge.n{background:var(--soft);color:var(--navy)}
+.chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto}
+.chip{min-height:40px;padding:0 16px;border-radius:999px;font:600 13px Inter;background:var(--paper);color:var(--navy);border:1px solid var(--soft);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.hero{margin-top:14px;background:linear-gradient(160deg,var(--navy),var(--navy2));color:var(--cream);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.hk{font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;color:#B9C6D6}
+.hero .mut{font-size:13px;color:#B9C6D6}
+.bar{height:8px;border-radius:99px;background:rgba(246,241,231,.18);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.card{margin-top:14px;background:var(--paper);border:1px solid var(--soft);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.k{font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.h2{font:600 20px/1.2 Fraunces,serif;color:var(--navy)}
+.sub{font-size:13px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.row+.row{border-top:1px solid var(--soft)}
+.priv{margin-top:14px;display:flex;gap:10px;padding:12px;border-radius:14px;background:#EFE7D4;color:var(--navy);font:500 12px/1.45 Inter}
+.btn{min-height:48px;border-radius:14px;border:1.5px solid var(--navy);background:var(--navy);color:var(--cream);font:600 15px Inter;width:100%;cursor:pointer}
+.empty{margin:40px 0;text-align:center;color:var(--muted)}
+.hidden{display:none}
+nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:456px;margin:0 auto;height:68px;background:var(--navy);border-radius:24px;display:flex;padding:0 8px}
+nav button{flex:1;background:none;border:0;color:#B9C6D6;font:600 11px Inter;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;cursor:pointer}
+nav button.on{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Yuklanmoqda…</div></div>
+<nav id="nav" class="hidden" aria-label="Asosiy menyu"></nav>
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
+const ICO = {home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
+let D = null, kid = 0, tab = 'home';
+const MK = {k: ['Keldi', 'g'], l: ['Kechikdi', ''], y: ['Kelmadi', 'r']};
+async function load() {
+  if (!tg || !tg.initData) return fail('Telegram orqali oching', 'Botdagi «Kabinet» tugmasini bosing.');
+  const r = await fetch('/o/api/fam/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData})}).then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
+  if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik');
+  D = r; render();
+}
+function fail(t, m) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p></div>`; }
+function pick(i) { kid = i; render(); }
+function go(t) { tab = t; render(); }
+function head() {
+  const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
+  return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
+}
+function chips() { return D.kids.length > 1 ? `<div class="chips">${D.kids.map((k, i) => `<button class="chip ${i === kid ? 'on' : ''}" onclick="pick(${i})">${esc(k.name.split(' ')[0])}</button>`).join('')}</div>` : ''; }
+function vHome(k) {
+  const t = k.today.length ? k.today.map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><div style="font:600 20px/1.2 Fraunces,serif">${esc(x.group)}</div><div class="mut">${esc(x.time)}${x.cancelled ? ' · bekor qilingan' : ''}</div></div>${x.mark ? `<span class="badge ${MK[x.mark][1]}">${MK[x.mark][0]}</span>` : '<span class="badge n">Hali belgilanmagan</span>'}</div>`).join('') : '<div style="font:600 20px/1.2 Fraunces,serif">Bugun dars yo‘q</div>';
+  const who = D.role === 'parent' ? esc(k.name) : 'Siz';
+  const hero = `<section class="hero"><div class="hk">Bugun · ${who}</div>${t}${k.att_pct !== null ? `<div class="bar"><i style="width:${k.att_pct}%"></i></div><div class="mut">Shu oy davomat: ${k.att_pct}%</div>` : '<div class="mut">Shu oy davomat hali yo‘q</div>'}</section>`;
+  const pay = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov</div><span class="badge ${k.debt ? 'r' : 'g'}">${k.debt ? 'Qarz bor' : 'To‘langan'}</span></div><div class="h2">${k.debt ? 'Qoldi: ' + som(k.debt) : 'Bu oy uchun qarz yo‘q'}</div><div class="sub">Summa va tarix faqat siz va markaz xodimlariga ko‘rinadi.</div></section>`;
+  const gr = k.grades.length ? `<section class="card"><div class="k">Oxirgi baholar</div>${k.grades.map((g) => `<div class="row"><span>${esc(g.g)}</span><span class="sub">${esc(g.d)}</span></div>`).join('')}</section>` : '';
+  return hero + pay + gr + `<section class="card"><div class="row" style="border:0"><div><div class="k">Coin</div><div class="h2">${k.coins}</div></div><span style="color:var(--gold-d)">${ic('shield')}</span></div></section>`
+    + `<div class="priv">${ic('shield')}<span>${D.role === 'parent' ? 'Farzandingiz ma’lumotlari faqat siz, farzandingiz va markaz xodimlariga ko‘rinadi.' : 'Ma’lumotlaringiz faqat sizga, ota-onangizga va markaz xodimlariga ko‘rinadi.'}</span></div>`;
+}
+function vAtt(k) {
+  if (!k.att.length) return '<div class="empty">Davomat hali belgilanmagan.</div>';
+  return `<section class="card"><div class="k">Oxirgi darslar</div>${k.att.map((a) => `<div class="row"><span>${esc(a.d)}</span><span class="badge ${(MK[a.mark] || ['', 'n'])[1]}">${esc(a.t)}</span></div>`).join('')}</section>`;
+}
+function vPay(k) {
+  if (!k.groups.length) return '<div class="empty">Guruh topilmadi.</div>';
+  return `<section class="card"><div class="k">Shu oy</div>${k.groups.map((g) => `<div class="row"><div><b style="font-size:14px">${esc(g.name)}</b><div class="sub">${esc(g.days)} ${esc(g.time)}</div></div><div style="text-align:right"><div style="font-size:14px">${som(g.payable)}</div><span class="badge ${g.debt ? 'r' : 'g'}">${g.debt ? 'Qoldi ' + som(g.debt) : 'To‘langan'}</span></div></div>`).join('')}</section>`
+    + `<div class="priv">${ic('wallet')}<span>To‘lov chekini botga yuboring: bot menyusidagi «💳 To‘lov chekini yuborish» tugmasi.</span></div>`;
+}
+function vTalk() {
+  return `<section class="card"><div class="k">Aloqa</div><div class="h2">Savol yoki taklif?</div><div class="sub">Ustozga yoki rahbariyatga yozish uchun botdagi «✉️ Murojaat» tugmasidan foydalaning.</div><button class="btn" onclick="tg && tg.close()">Botga qaytish</button></section>`;
+}
+function render() {
+  const k = D.kids[kid];
+  const a = document.getElementById('app'), n = document.getElementById('nav');
+  if (!k) { a.innerHTML = head() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
+  a.innerHTML = head() + chips() + ({home: vHome, att: vAtt, pay: vPay, talk: vTalk}[tab])(k);
+  n.classList.remove('hidden');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['pay', 'wallet', 'To‘lov'], ['talk', 'chat', 'Aloqa']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+}
+load();
+</script>
+</body>
+</html>
