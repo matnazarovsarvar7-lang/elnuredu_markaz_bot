@@ -545,11 +545,10 @@ def _confirm_kb(pid: int) -> IM:
                                 IB(text="❌ Rad etish", callback_data=f"pr:{pid}")]])
 
 
-async def _save_pending(msg_or_cb_msg: Message, state: FSMContext, bot: Bot, tg_id: int,
-                        file_id: str | None, file_hash: str | None) -> None:
-    d = await state.get_data()
+async def file_pending(bot: Bot, tg: int, d: dict, file_id: str | None, file_hash: str | None) -> dict:
+    """Kartaga o'tkazma chekini «tasdiq kutilmoqda» deb saqlaydi va rahbarlarga yuboradi (bot va Mini App umumiy)."""
     async with Session() as s:
-        who = await S.who_by_tg(s, tg_id)
+        who = await S.who_by_tg(s, tg)
         res = await _record(s, d, who, "kutilmoqda", file_id, file_hash)
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         items = [(e.group.name, p.amount) for e, p in res]
@@ -563,16 +562,65 @@ async def _save_pending(msg_or_cb_msg: Message, state: FSMContext, bot: Bot, tg_
                           + "\n".join(f"• {n}: {S.fmt_som(a)}" for _, n, a in uses)
                           + f"\n<b>Jami: {S.fmt_som(sum(a for *_, a in uses))}</b> — chekdagi summa bilan solishtiring.")
         await s.commit()
-    if staff:
-        await _next_series(state, d)
-    else:
-        await state.clear()
     caption = _pending_caption(d["name"], d["amount"], first.paid_date, items) + shared
     for b in bosses:
         if file_id:
             await send_photo(bot, b, file_id, caption, reply_markup=_confirm_kb(first.id))
         else:
             await send(bot, b, caption + "\n(chek rasmi yo'q)", reply_markup=_confirm_kb(first.id))
+    return {"first": first.id, "items": items, "staff": staff}
+
+
+async def _save_pending(msg_or_cb_msg: Message, state: FSMContext, bot: Bot, tg_id: int,
+                        file_id: str | None, file_hash: str | None) -> None:
+    d = await state.get_data()
+    r = await file_pending(bot, tg_id, d, file_id, file_hash)
+    if r["staff"]:
+        await _next_series(state, d)
+    else:
+        await state.clear()
+
+
+async def receipt_check(s, sid: int, uid: str) -> dict:
+    """Chek avval ishlatilganmi: same — shu o'quvchi uchun (rad), others — boshqalar uchun, sib — hammasi aka-uka."""
+    uses = await S.receipt_uses(s, uid)
+    others = [u for u in uses if u[0] != sid]
+    same = [u for u in uses if u[0] == sid]
+    sib = bool(others) and all([await S.are_siblings(s, u[0], sid) for u in others])
+    return {"same": same, "others": others, "sib": sib}
+
+
+async def submit_cheque(bot: Bot, tg: int, sid: int, eid: int | None, amount: int, fid: str, uid: str,
+                        shared_ok: bool = False) -> dict:
+    """Ota-ona kartaga o'tkazma chekini yuboradi (faqat o'z farzandi uchun). Bot ham, Mini App ham shuni chaqiradi.
+    Qaytadi: {"ok"} | {"err"} | {"ask": "matn"} (chek boshqa o'quvchida ishlatilgan — tasdiq kerak)."""
+    if not (0 < amount <= 200_000_000):
+        return {"err": "Summa noto'g'ri."}
+    t = today()
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.parent or sid not in {c.id for c in who.parent.children}:
+            return {"err": "Bu o'quvchi sizning farzandingiz emas."}
+        stu = await s.get(Student, sid)
+        month, mode = month_key(t), "all"
+        if eid is not None:
+            e = await s.get(Enrollment, eid)
+            if not e or e.student_id != sid or not e.active:
+                return {"err": "Guruh topilmadi."}
+            mode = "one"
+        elif not await S.student_enrollments(s, sid):
+            return {"err": "Farzandingiz hech qaysi guruhda emas."}
+        chk = await receipt_check(s, sid, uid)
+    if chk["same"] and not chk["others"]:
+        return {"err": f"Bu chek shu o'quvchi uchun avval kiritilgan ({S.fmt_som(chk['same'][0][2])}). Boshqa chek yuboring."}
+    if chk["others"] and not chk["sib"] and not shared_ok:
+        used = ", ".join(f"{n} — {S.fmt_som(a)}" for _, n, a in chk["others"])
+        return {"ask": f"Bu chek avval boshqa o'quvchi uchun ishlatilgan: {used}. Bitta o'tkazma bilan bir necha "
+                       "o'quvchi uchun to'langan bo'lsa — davom eting, rahbar umumiy summani tekshiradi."}
+    d = {"mode": mode, "sid": sid, "eid": eid, "amount": amount, "method": "karta", "paid": t.isoformat(),
+         "month": month, "name": stu.full_name}
+    r = await file_pending(bot, tg, d, fid, uid)
+    return {"ok": True, "items": r["items"]}
 
 
 @router.message(Pay.receipt, F.photo | F.document)

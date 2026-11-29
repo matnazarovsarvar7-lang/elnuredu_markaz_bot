@@ -34,7 +34,7 @@ async def kid_view(s, stu, t: date) -> dict:
         st = await S.month_status(s, e, t.year, t.month)
         g = e.group
         total_debt += st.debt
-        groups.append({"name": g.name, "days": DAYS.get(g.days, ""), "time": f"{g.start_time:%H:%M}" if g.start_time else "",
+        groups.append({"e": e.id, "name": g.name, "days": DAYS.get(g.days, ""), "time": f"{g.start_time:%H:%M}" if g.start_time else "",
                        "room": g.room or "", "payable": st.payable, "paid": st.paid, "debt": st.debt})
         if S.is_lesson_day(t, g.days):
             les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
@@ -76,6 +76,32 @@ async def home(req: web.Request) -> web.Response:
                              headers={"Cache-Control": "no-store"})
 
 
+async def cheque(req: web.Request) -> web.Response:
+    """Ota-ona kartaga o'tkazma chekini yuboradi → rahbar tasdig'iga (botdagi «💳 To'lov chekini yuborish» bilan bir xil)."""
+    from app import upload_api as UP
+    from app.bot.payments import submit_cheque
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return OA._err("Telegram orqali oching", 403)
+    try:
+        sid, amount = int(d.get("sid")), int(d.get("amount"))
+        eid = int(d["eid"]) if d.get("eid") is not None else None
+    except (TypeError, ValueError):
+        return OA._err("Ma'lumot noto'g'ri", 400)
+    token = str(d.get("token") or "")
+    got = UP.take(tg, token)
+    if not got:
+        return OA._err("Chek rasmi eskirgan. Qaytadan yuklang.", 410)
+    fid, uid = got
+    r = await submit_cheque(req.app["bot"], tg, sid, eid, amount, fid, uid, shared_ok=bool(d.get("shared")))
+    if r.get("ask"):
+        UP.give_back(tg, token, fid, uid)
+        return web.json_response({"ok": False, "ask": r["ask"]})
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True})
+
+
 async def page(req: web.Request) -> web.Response:
     return web.Response(text=FPAGE.read_text(encoding="utf-8"), content_type="text/html", headers={"Cache-Control": "no-store"})
 
@@ -86,4 +112,5 @@ def family_url(uname: str = "") -> str:
 
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fam/home", home)
+    app.router.add_post("/o/api/fam/cheque", cheque)
     app.router.add_get("/o/f", page)

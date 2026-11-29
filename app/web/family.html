@@ -84,7 +84,53 @@ function vAtt(k) {
 function vPay(k) {
   if (!k.groups.length) return '<div class="empty">Guruh topilmadi.</div>';
   return `<section class="card"><div class="k">Shu oy</div>${k.groups.map((g) => `<div class="row"><div><b style="font-size:14px">${esc(g.name)}</b><div class="sub">${esc(g.days)} ${esc(g.time)}</div></div><div style="text-align:right"><div style="font-size:14px">${som(g.payable)}</div><span class="badge ${g.debt ? 'r' : 'g'}">${g.debt ? 'Qoldi ' + som(g.debt) : 'To‘langan'}</span></div></div>`).join('')}</section>`
-    + `<div class="priv">${ic('wallet')}<span>To‘lov chekini botga yuboring: bot menyusidagi «💳 To‘lov chekini yuborish» tugmasi.</span></div>`;
+    + vCheque(k);
+}
+
+let CH = {amount: '', eid: null, blob: null, fname: '', busy: false, msg: '', err: '', ask: '', shared: false, kid: -1};
+function chReset(k) { CH = {amount: k.debt ? String(k.debt) : '', eid: null, blob: null, fname: '', busy: false, msg: CH.msg, err: '', ask: '', shared: false, kid: kid}; }
+function chAmt(v) { CH.amount = v.replace(/\D/g, ''); const b = document.getElementById('chb'); if (b) b.disabled = !(CH.amount && CH.blob) || CH.busy; }
+function chEid(v) { CH.eid = v === '' ? null : +v; const k = D.kids[kid], g = k.groups.find((x) => x.e === CH.eid); CH.amount = String(g ? g.debt : k.debt); render(); }
+async function chFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  CH.err = ''; CH.msg = '';
+  try { CH.blob = f.type === 'application/pdf' ? f : await shrink(f); CH.fname = f.name || 'chek'; } catch (e) { CH.blob = null; CH.err = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang yoki PDF yuboring.'; }
+  render();
+}
+function shrink(f) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { const m = 1600, s = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob((b) => b ? res(b) : rej(new Error('x')), 'image/jpeg', 0.85); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('x')); };
+    img.src = url;
+  });
+}
+async function chSend(shared) {
+  const k = D.kids[kid], a = +CH.amount; if (CH.busy || !a || !CH.blob) return;
+  CH.busy = true; CH.err = ''; CH.ask = ''; render();
+  try {
+    const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': CH.blob.type || 'image/jpeg'}, body: CH.blob}).then((x) => x.json());
+    if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi');
+    const r = await fetch('/o/api/fam/cheque', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData, sid: k.id, eid: CH.eid, amount: a, token: up.token, shared: !!shared})}).then((x) => x.json());
+    if (r.ask) { CH.ask = r.ask; CH.token = up.token; CH.busy = false; render(); return; }
+    if (!r.ok) throw new Error(r.error || 'Xatolik');
+    CH.msg = 'Chek yuborildi ✅ Rahbar tasdiqlagach to‘lov hisobga olinadi va sizga xabar keladi.'; chReset(k); CH.msg = 'Chek yuborildi ✅ Rahbar tasdiqlagach to‘lov hisobga olinadi va sizga xabar keladi.';
+  } catch (e) { CH.err = String(e.message || e).slice(0, 160); CH.busy = false; }
+  render();
+}
+function vCheque(k) {
+  if (D.role !== 'parent') return `<div class="priv">${ic('wallet')}<span>To‘lov chekini ota-onangiz yuboradi.</span></div>`;
+  if (CH.kid !== kid) chReset(k);
+  const debtGroups = k.groups.filter((g) => g.debt);
+  const opts = k.groups.length > 1 ? `<select onchange="chEid(this.value)" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif"><option value="">Hamma guruhlar bo‘yicha</option>${k.groups.map((g) => `<option value="${g.e}" ${CH.eid === g.e ? 'selected' : ''}>Faqat ${esc(g.name)}</option>`).join('')}</select>` : '';
+  const ready = CH.amount && CH.blob && !CH.busy;
+  return `${CH.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(CH.msg)}</span></div>` : ''}${CH.err ? `<div class="priv" style="margin-top:14px"><span>${esc(CH.err)}</span></div>` : ''}
+  <section class="card"><div class="k">To‘lov chekini yuborish</div><div class="sub">Kartaga o‘tkazgan bo‘lsangiz, chekni yuboring (Click, Payme, bank ilovasi — skrinshot yoki PDF).</div>${opts}
+    <input inputmode="numeric" autocomplete="off" value="${esc(CH.amount)}" oninput="chAmt(this.value)" placeholder="Summa, masalan 300000" style="width:100%;font:600 20px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff">
+    <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">${CH.blob ? '✅ ' + esc(CH.fname) + ' — boshqasini tanlash' : '📷 Chek rasmini tanlash'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="chFile(this)"></label>
+    ${CH.ask ? `<div class="priv"><span>${esc(CH.ask)}</span></div><button class="btn" onclick="chSend(true)">Ha, davom etish</button>` : ''}
+    <button class="btn" id="chb" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${ready ? '' : 'disabled'} onclick="chSend(false)">${CH.busy ? 'Yuborilmoqda…' : 'Chekni yuborish'}</button>
+    <div class="sub">Naqd to‘lov — markazda xodimga.</div></section>`;
 }
 function vTalk() {
   return `<section class="card"><div class="k">Aloqa</div><div class="h2">Savol yoki taklif?</div><div class="sub">Ustozga yoki rahbariyatga yozish uchun botdagi «✉️ Murojaat» tugmasidan foydalaning.</div><button class="btn" onclick="tg && tg.close()">Botga qaytish</button></section>`;

@@ -587,6 +587,8 @@ def add_routes(app: web.Application) -> None:
     finance_api.add_routes(app)
     from app import office_api
     office_api.add_routes(app)
+    from app import upload_api
+    upload_api.add_routes(app)
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
     app.router.add_post("/o/api/nur", nur_view)
