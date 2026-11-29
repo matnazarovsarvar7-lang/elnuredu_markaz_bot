@@ -10,8 +10,8 @@ from sqlalchemy.pool import StaticPool
 
 from app import family_api as F
 from app import online_api as API
-from app.bot import handlers as H
-from app.db.models import Attendance, Base, Enrollment, Group, Lesson, Staff, Student
+from app.bot import cash as CS, handlers as H, homework as HW
+from app.db.models import Attendance, Base, Enrollment, Group, Lesson, Parent, Staff, Student, StudentParent
 from tests.test_goal import _init
 
 
@@ -28,6 +28,8 @@ async def cli(monkeypatch):
     sess = async_sessionmaker(eng, expire_on_commit=False)
     monkeypatch.setattr(API, "Session", sess)
     monkeypatch.setattr(H, "Session", sess)
+    monkeypatch.setattr(CS, "Session", sess)
+    monkeypatch.setattr(HW, "Session", sess)
     monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 1))
     async with sess() as s:
         t1 = Staff(full_name="Ustoz Bir", tg_id=11, roles="oqituvchi", current_role="oqituvchi", phone="+998900000011")
@@ -40,6 +42,10 @@ async def cli(monkeypatch):
         s.add_all([g1, g2, a, b]); await s.flush()
         for st, g in ((a, g1), (b, g1)):
             s.add(Enrollment(student_id=st.id, group_id=g.id, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1)))
+        par = Parent(full_name="Ota", phone="+998900000098", tg_id=77)
+        s.add(par); await s.flush()
+        s.add(StudentParent(student_id=a.id, parent_id=par.id))
+        s.add(Lesson(group_id=g1.id, date=date(2026, 11, 30), confirmed_at=None, homework_text="Oldingi", homework_at=date(2026, 11, 30)))
         await s.commit()
         gids = (g1.id, g2.id)
     app = web.Application()
@@ -98,3 +104,47 @@ async def test_cancelled_lesson_blocked(cli):
         s.add(Lesson(group_id=g1, date=date(2026, 12, 1), cancelled=True)); await s.commit()
     r = await _p(cli, "/o/api/st/att/save", 11, g=g1, marks={})
     assert not r["ok"] and "bekor" in r["error"].lower()
+
+
+async def _att(cli, g1, ali_mark="k"):
+    o = await _p(cli, "/o/api/st/att/open", 11, g=g1)
+    ali, bob = o["rows"][0]["e"], o["rows"][1]["e"]
+    assert (await _p(cli, "/o/api/st/att/save", 11, g=g1, marks={ali: ali_mark, bob: "k"}))["ok"]
+    return ali, bob
+
+
+async def test_steps_need_attendance_and_own_group(cli):
+    g1, g2 = cli.g
+    assert not (await _p(cli, "/o/api/st/les/state", 11, g=g1))["ok"]       # davomatsiz o'tmaydi
+    await _att(cli, g1)
+    assert not (await _p(cli, "/o/api/st/les/state", 12, g=g1))["ok"]       # boshqa ustoz
+    assert (await _p(cli, "/o/api/st/les/state", 11, g=g1))["ok"]
+
+
+async def test_homework_check_send_and_end(cli):
+    g1, _ = cli.g
+    ali, bob = await _att(cli, g1, "y")
+    st = await _p(cli, "/o/api/st/les/state", 11, g=g1)
+    assert st["check"]["need"] and [x["name"] for x in st["check"]["rows"]] == ["Bobur Karimov"]   # kelmagan tekshirilmaydi
+    r = await _p(cli, "/o/api/st/hw/check", 11, g=g1, marks={bob: "part"})
+    assert r["ok"]
+    again = await _p(cli, "/o/api/st/hw/check", 11, g=g1, marks={bob: "none"})
+    assert not again["ok"] and "allaqachon" in again["error"]
+    async with cli.sess() as s:
+        a = (await s.execute(select(Attendance).where(Attendance.enrollment_id == bob))).scalar_one()
+        assert a.homework == "part"
+    assert not (await _p(cli, "/o/api/st/hw/send", 11, g=g1, text="  "))["ok"]
+    r = await _p(cli, "/o/api/st/hw/send", 11, g=g1, text="45-bet, 3-7")
+    assert r["ok"] and r["sent"] == 1                                        # Aliga (ota-onasi) boradi, kelmagan bo'lsa ham
+    assert any(c == 77 and "45-bet" in t for c, t in cli.bot.sent)
+    assert not (await _p(cli, "/o/api/st/hw/none", 11, g=g1, code="zzz"))["ok"]
+    assert (await _p(cli, "/o/api/st/hw/none", 11, g=g1, code="takror"))["ok"]
+    st = await _p(cli, "/o/api/st/les/state", 11, g=g1)
+    assert [p["name"] for p in st["people"]] == ["Bobur Karimov"] and not st["ended"]
+    assert not (await _p(cli, "/o/api/st/end", 11, g=g1, ids=[999999]))["ok"]   # begona id e'tiborsiz → bo'sh tanlov
+    r = await _p(cli, "/o/api/st/end", 11, g=g1)
+    assert r["ok"] and r["rest"] == 0
+    assert (await _p(cli, "/o/api/st/les/state", 11, g=g1))["ended"]
+    async with cli.sess() as s:
+        les = (await s.execute(select(Lesson).where(Lesson.group_id == g1, Lesson.date == date(2026, 12, 1)))).scalar_one()
+        assert les.ended_at is not None

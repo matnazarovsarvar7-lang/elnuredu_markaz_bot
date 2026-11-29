@@ -920,11 +920,26 @@ async def lesson_end_toggle(c: CallbackQuery) -> None:
 async def lesson_end_send(c: CallbackQuery, bot: Bot) -> None:
     kind, lid = c.data.split(":")
     lid = int(lid)
-    n = now()
     sel = DZ_SEL.pop((c.from_user.id, lid), set()) if kind == "dzk" else None
     if kind == "dzk" and not sel:
         await c.answer("Kamida bitta o'quvchini belgilang.", show_alert=True)
         return
+    r = await end_lesson(bot, lid, sel)
+    await c.answer("Ota-onalarga xabar yuborildi")
+    n, sent, rest, early = r["at"], r["sent"], r["rest"], r["early"]
+    await c.message.edit_text(f"🔔 {n:%H:%M}: {sent} ta ota-onaga «uyga chiqdi» xabari yuborildi."
+                              + (f"\nHali darsda: {rest} ta o'quvchi — chiqqanda yana «🔔 Dars tugadi» ni bosing." if rest else
+                                 "\nDars yakunlandi ✅")
+                              + (f"\n⚠️ Jadvaldagidan {EARLY_MIN} daqiqadan ko'proq oldin tugadi — rahbar hisobotida "
+                                 "ko'rinadi." if early else ""),
+                              reply_markup=IM(inline_keyboard=[[IB(text="🔔 Qolganlar ham chiqdi", callback_data=f"dz:{lid}")]])
+                              if rest else None)
+
+
+async def end_lesson(bot: Bot, lid: int, sel: set[int] | None = None) -> dict:
+    """«Dars tugadi»: chiqqan o'quvchilarning ota-onalariga xabar (sel — davomat id lari; None — hammasi).
+    Bot ham, Mini App ham shuni chaqiradi."""
+    n = now()
     async with Session() as s:
         les = await s.get(Lesson, lid)
         g = await s.get(Group, les.group_id)
@@ -941,17 +956,11 @@ async def lesson_end_send(c: CallbackQuery, bot: Bot) -> None:
         if not rest and not les.ended_at:            # hamma chiqdi — dars yakunlandi
             les.ended_at = n.replace(tzinfo=None)
         await s.commit()
-        early = (not rest) and g.end_time and (datetime.combine(n.date(), g.end_time, TZ) - n) > timedelta(minutes=EARLY_MIN)
-    await c.answer("Ota-onalarga xabar yuborildi")
-    await c.message.edit_text(f"🔔 {n:%H:%M}: {len(msgs)} ta ota-onaga «uyga chiqdi» xabari yuborildi."
-                              + (f"\nHali darsda: {rest} ta o'quvchi — chiqqanda yana «🔔 Dars tugadi» ni bosing." if rest else
-                                 "\nDars yakunlandi ✅")
-                              + (f"\n⚠️ Jadvaldagidan {EARLY_MIN} daqiqadan ko'proq oldin tugadi — rahbar hisobotida "
-                                 "ko'rinadi." if early else ""),
-                              reply_markup=IM(inline_keyboard=[[IB(text="🔔 Qolganlar ham chiqdi", callback_data=f"dz:{lid}")]])
-                              if rest else None)
+        early = bool((not rest) and g.end_time and (datetime.combine(n.date(), g.end_time, TZ) - n) > timedelta(minutes=EARLY_MIN))
     for t, text in msgs:
         await send(bot, t, text)
+    return {"at": n, "sent": len(msgs), "rest": rest, "early": early}
+
 
 
 async def early_lessons(s, d: date) -> list[str]:

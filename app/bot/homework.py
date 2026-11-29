@@ -263,23 +263,50 @@ async def hw_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     if d.get("part"):
         await _send_part(c, bot, d)
         return
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        les = await s.get(Lesson, d["lid"])
-        g = await s.get(Group, les.group_id)
-        resend = bool(les.homework_text or les.homework_file_id or les.homework_files)
-        files = files_of(d.get("fid"), d.get("kind"), d.get("files"))
-        les.homework_text, les.homework_files = d.get("text"), files or None
-        les.homework_file_id, les.homework_file_kind = (files[0][1], files[0][0]) if files else (None, None)
-        les.no_homework_reason = None
-        les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id if who.staff else None
-        await S.audit(s, who.staff, "uy_vazifa", group=g.name, date=les.date.isoformat())
-        await s.commit()
     await c.message.edit_text("⏳ Yuborilmoqda...")
-    sent, missing = await deliver(bot, les.id, corrected=resend)
+    r = await send_homework(bot, c.from_user.id, d["lid"], d.get("text"),
+                            files_of(d.get("fid"), d.get("kind"), d.get("files")))
+    sent, missing = r["sent"], r["missing"]
     await c.message.edit_text(f"✅ Uy vazifasi yuborildi: {sent} ta qabul qiluvchi."
                               + (f"\n⚠️ Botga ulanmagan o'quvchilar: {missing} ta (admin ota-onalarni ulashi kerak)."
                                  if missing else ""))
+
+
+async def send_homework(bot: Bot, tg: int, lid: int, text: str | None, files: list | None = None) -> dict:
+    """Yangi uy vazifasini saqlaydi va o'quvchi/ota-onalarga yuboradi (bot ham, Mini App ham shuni chaqiradi)."""
+    files = files or []
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        les = await s.get(Lesson, lid)
+        if not who.staff or not les:
+            return {"err": "Dars topilmadi."}
+        g = await s.get(Group, les.group_id)
+        resend = bool(les.homework_text or les.homework_file_id or les.homework_files)
+        les.homework_text, les.homework_files = text, files or None
+        les.homework_file_id, les.homework_file_kind = (files[0][1], files[0][0]) if files else (None, None)
+        les.no_homework_reason = None
+        les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id
+        await S.audit(s, who.staff, "uy_vazifa", group=g.name, date=les.date.isoformat())
+        await s.commit()
+    sent, missing = await deliver(bot, lid, corrected=resend)
+    return {"ok": True, "sent": sent, "missing": missing}
+
+
+async def set_no_homework(tg: int, lid: int, code: str) -> dict:
+    """«Bugun vazifa yo'q» (sabab bilan)."""
+    if code not in NO_HW:
+        return {"err": "Sabab noto'g'ri."}
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        les = await s.get(Lesson, lid)
+        if not who.staff or not les:
+            return {"err": "Dars topilmadi."}
+        g = await s.get(Group, les.group_id)
+        les.no_homework_reason = NO_HW[code]
+        les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id
+        await S.audit(s, who.staff, "uy_vazifa_yoq", group=g.name, reason=NO_HW[code])
+        await s.commit()
+    return {"ok": True, "reason": NO_HW[code]}
 
 
 async def _targets(s, roster) -> tuple[dict[int, None], int]:
@@ -434,15 +461,11 @@ async def hw_none(c: CallbackQuery) -> None:
 @router.callback_query(F.data.startswith("hwr:"))
 async def hw_none_reason(c: CallbackQuery) -> None:
     _, lid, code = c.data.split(":")
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        les = await s.get(Lesson, int(lid))
-        g = await s.get(Group, les.group_id)
-        les.no_homework_reason = NO_HW[code]
-        les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id if who.staff else None
-        await S.audit(s, who.staff, "uy_vazifa_yoq", group=g.name, reason=NO_HW[code])
-        await s.commit()
-    await c.message.edit_text(f"Saqlandi: bugun vazifa yo'q — {NO_HW[code]}.")
+    r = await set_no_homework(c.from_user.id, int(lid), code)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.message.edit_text(f"Saqlandi: bugun vazifa yo'q — {r['reason']}.")
 
 
 # ---------- ota-ona / o'quvchi: so'nggi vazifa ----------

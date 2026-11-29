@@ -3,6 +3,9 @@
 POST /o/api/st/att/open — {init, g}: bugungi dars ro'yxati (o'quvchi ismi va belgisi; telefon yo'q)
 POST /o/api/st/att/save — {init, g, marks:{enrollment_id: k|l|y}}: `handlers.submit_attendance` (coin, audit, adminga xabar)
 
+Keyingi qadamlar (davomatdan keyin): /o/api/st/les/state, hw/check, hw/send, hw/none, end — botdagi
+`homework.send_homework`, `homework.set_no_homework`, `cash.end_lesson` bilan bir xil servislar.
+
 Faqat o'z guruhi (rahbar — hammasi), faqat bugungi dars, faqat bir marta (keyin tuzatish botda).
 """
 from __future__ import annotations
@@ -95,6 +98,129 @@ async def att_save(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "counts": r["counts"]})
 
 
+async def _lesson(req: web.Request, need_att: bool = True):
+    """(data, tg, group, lesson_id, err) — dars bugun, bekor emas, davomat olingan bo'lsagina."""
+    d, tg, st, g, err = await _ctx(req)
+    if err is not None:
+        return d, tg, None, 0, err
+    async with OA.Session() as s:
+        les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == F._today()))).scalar_one_or_none()
+    if not les or les.cancelled:
+        return d, tg, g, 0, OA._err("Bugungi dars topilmadi yoki bekor qilingan", 409)
+    if need_att and not les.confirmed_at:
+        return d, tg, g, 0, OA._err("Avval davomatni oling", 409)
+    return d, tg, g, les.id, None
+
+
+async def les_state(req: web.Request) -> web.Response:
+    """Davomatdan keyingi qadamlar: oldingi vazifa tekshiruvi, yangi vazifa, «Dars tugadi»."""
+    from app.bot.cash import _present
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        les = await s.get(Lesson, lid)
+        present = await _present(s, lid)
+        prev = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date < les.date,
+                                                    Lesson.homework_at.is_not(None))
+                                .order_by(Lesson.date.desc()).limit(1))).scalar_one_or_none()
+        checked = any(a.homework is not None for a, _ in present)
+        need = bool(prev and not prev.no_homework_reason and present and not checked)
+        text = (les.homework_text or "")
+        given = bool(les.homework_text or les.homework_file_id or les.homework_files or les.homework_parts)
+        return web.json_response({
+            "ok": True, "group": g.name, "ended": bool(les.ended_at),
+            "check": {"need": need, "prev": f"{prev.date:%d.%m}" if prev else "",
+                      "rows": [{"e": a.enrollment_id, "name": n, "m": "done"} for a, n in present] if need else []},
+            "hw": {"given": given, "text": text[:300], "none": les.no_homework_reason or "",
+                   "parts": bool(les.homework_parts)},
+            "people": [{"a": a.id, "name": n, "left": bool(a.left_at)} for a, n in present]},
+            headers={"Cache-Control": "no-store"})
+
+
+async def hw_check(req: web.Request) -> web.Response:
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    raw = d.get("marks")
+    if not isinstance(raw, dict):
+        return OA._err("Belgilar yo'q", 400)
+    async with OA.Session() as s:
+        from app.bot.cash import _present
+        present = await _present(s, lid)
+        if any(a.homework is not None for a, _ in present):
+            return OA._err("Vazifa tekshiruvi allaqachon saqlangan. Tuzatish botda.", 409)
+        ids = {a.enrollment_id for a, _ in present}
+        marks = {}
+        try:
+            for k, v in raw.items():
+                if int(k) in ids and v in ("done", "part", "none"):
+                    marks[int(k)] = v
+        except (TypeError, ValueError):
+            return OA._err("Belgilar noto'g'ri", 400)
+        for e in ids:
+            marks.setdefault(e, "done")
+        who = await S.who_by_tg(s, tg)
+        les = await s.get(Lesson, lid)
+        await S.save_homework(s, les, marks, who.staff)
+        await s.commit()
+    return web.json_response({"ok": True})
+
+
+async def hw_send(req: web.Request) -> web.Response:
+    from app.bot.homework import send_homework
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    text = str(d.get("text") or "").strip()
+    if not text:
+        return OA._err("Vazifa matnini yozing", 400)
+    if len(text) > 900:
+        return OA._err("Matn juda uzun (900 belgidan oshmasin)", 400)
+    r = await send_homework(req.app["bot"], tg, lid, text)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "sent": r["sent"], "missing": r["missing"]})
+
+
+async def hw_none(req: web.Request) -> web.Response:
+    from app.bot.homework import set_no_homework
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    r = await set_no_homework(tg, lid, str(d.get("code") or ""))
+    if r.get("err"):
+        return OA._err(r["err"], 400)
+    return web.json_response({"ok": True, "reason": r["reason"]})
+
+
+async def lesson_end(req: web.Request) -> web.Response:
+    from app.bot.cash import _present, end_lesson
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    ids = d.get("ids")
+    sel = None
+    async with OA.Session() as s:
+        present = {a.id for a, _ in await _present(s, lid)}
+    if ids is not None:
+        try:
+            sel = {int(x) for x in ids} & present
+        except (TypeError, ValueError):
+            return OA._err("Tanlov noto'g'ri", 400)
+        if not sel:
+            return OA._err("Kamida bitta o'quvchini belgilang", 400)
+    if not present:
+        return OA._err("Darsda o'quvchi yo'q", 409)
+    r = await end_lesson(req.app["bot"], lid, sel)
+    return web.json_response({"ok": True, "sent": r["sent"], "rest": r["rest"], "early": r["early"]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/st/att/open", att_open)
     app.router.add_post("/o/api/st/att/save", att_save)
+    app.router.add_post("/o/api/st/les/state", les_state)
+    app.router.add_post("/o/api/st/hw/check", hw_check)
+    app.router.add_post("/o/api/st/hw/send", hw_send)
+    app.router.add_post("/o/api/st/hw/none", hw_none)
+    app.router.add_post("/o/api/st/end", lesson_end)
