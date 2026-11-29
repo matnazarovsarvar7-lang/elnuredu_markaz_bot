@@ -132,6 +132,7 @@ function render() {
     <div style="margin-top:12px;font-size:14px">Siz qatnashchilarning <b>${h.better} foizidan</b> yuqori natija ko'rsatdingiz.</div></section>`; }
   html += `<section class="acts"><button class="btn d" onclick="openSol(1)" ${D.sol.pages || D.sol.video ? '' : 'disabled'}>📘 Yechimlar</button>
     <button class="btn g" onclick="share()">📤 Ulashish</button></section>
+    ${D.share ? '<button class="btn d" style="width:100%;margin-top:10px" onclick="parentSheet()">👪 Ota-onamga yuborish</button>' : ''}
     ${D.sol.pages || D.sol.video ? '' : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">Ustoz yechimlarni yuklagach shu yerda ochiladi</div>'}`;
   a.innerHTML = html;
 }
@@ -220,6 +221,38 @@ function shDraw() {
     <button class="btn d" style="margin-top:14px;width:100%" onclick="shStory()" ${SH.busy ? 'disabled' : ''}>📲 Storyga joylash</button>
     <button class="btn g" style="margin-top:10px;width:100%" onclick="shSend()" ${SH.busy ? 'disabled' : ''}>🖼 Rasmni chatga yuborish</button>
     <div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px">Rasmda o‘rin va qatnashchilar soni ko‘rsatilmaydi</div>`);
+}
+
+/* ---------- ota-onaga yuborish: faqat o'zi bosganda, 7 kunlik, bekor qilinadi ---------- */
+const PS = {hn: false, busy: false, msg: '', items: []};
+async function pApi(path, extra) {
+  return fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData, z: D.z, ...extra})})
+    .then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
+}
+async function parentSheet() { PS.msg = ''; pDraw(); const r = await pApi('/o/api/pshare/list', {}); PS.items = r.ok ? r.items.filter((x) => x.z === D.z) : []; pDraw(); }
+function pHide(v) { PS.hn = v; pDraw(); }
+async function pSend() {
+  PS.busy = true; PS.msg = ''; pDraw();
+  const r = await pApi('/o/api/pshare/new', {hn: PS.hn});
+  PS.busy = false;
+  if (!r.ok) { PS.msg = r.error || 'Xatolik'; return pDraw(); }
+  const txt = `${D.title}: ${D.mode === 'foiz' ? num(D.total) + '%' : num(D.total) + ' ball'}${D.level ? ' · ' + D.level : ''}. Natija va tahlil:`;
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(r.url) + '&text=' + encodeURIComponent(txt);
+  if (tg) tg.openTelegramLink(url); else window.open(url);
+  PS.items.push({i: r.i, z: D.z, exp: ''}); PS.msg = 'Havola tayyor. Ota-onangizni tanlab yuboring.'; pDraw();
+  const l = await pApi('/o/api/pshare/list', {}); PS.items = l.ok ? l.items.filter((x) => x.z === D.z) : PS.items; pDraw();
+}
+async function pRevoke(i) { const r = await pApi('/o/api/pshare/revoke', {i}); if (r.ok) { PS.items = PS.items.filter((x) => x.i !== i); PS.msg = 'Havola bekor qilindi — endi ochilmaydi.'; } else PS.msg = r.error || 'Xatolik'; pDraw(); }
+function pDraw() {
+  const hide = `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font-size:15px;border-top:1px solid var(--soft);margin-top:12px"><span>Ismimni yashirish</span>
+    <input type="checkbox" ${PS.hn ? 'checked' : ''} onchange="pHide(this.checked)" style="width:22px;height:22px;accent-color:var(--navy)"></label>`;
+  const act = PS.items.length ? `<div class="k" style="margin-top:16px">Faol havolalar</div>${PS.items.map((x) => `<div class="row" style="margin-top:8px;min-height:44px"><span style="font-size:13px;color:var(--muted)">${x.exp ? esc(x.exp) + ' gacha' : 'yangi'}</span><button class="btn" style="height:40px;padding:0 14px;border:1.5px solid var(--navy);background:transparent;color:var(--navy)" onclick="pRevoke('${esc(x.i)}')">Bekor qilish</button></div>`).join('')}` : '';
+  sheet(`<div class="head"><button class="ib" onclick="closeSheet()" aria-label="Orqaga">${back}</button><div class="t"><small>${esc(D.title)}</small><b>Ota-onamga yuborish</b></div></div>
+    <div class="card"><div class="k">Ota-onangiz nimani ko‘radi</div><div style="margin-top:8px;font-size:14px">Ball, daraja, bo‘limlar foizi va takrorlash kerak mavzular.</div>
+    <div class="k" style="margin-top:14px">Ko‘rinmaydi</div><div style="margin-top:8px;font-size:14px">O‘rin, boshqa qatnashchilar, telefon raqamingiz.</div>
+    <div style="margin-top:14px;font-size:13px;color:var(--muted)">Havola 7 kun amal qiladi. Uni istalgan vaqtda bekor qilasiz.</div>${hide}</div>
+    ${PS.msg ? `<div class="note" style="margin-top:12px"><span>${esc(PS.msg)}</span></div>` : ''}
+    <button class="btn g" style="margin-top:14px;width:100%" onclick="pSend()" ${PS.busy ? 'disabled' : ''}>📨 Telegramda yuborish</button>${act}`);
 }
 function shTab(on) { return `height:42px;border-radius:12px;border:0;font-weight:600;font-size:14px;cursor:pointer;${on ? 'background:var(--card);color:var(--navy);box-shadow:0 1px 3px rgba(14,42,71,.12)' : 'background:transparent;color:var(--muted)'}`; }
 
