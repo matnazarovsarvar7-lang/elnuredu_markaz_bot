@@ -47,7 +47,7 @@ nav button.on{color:var(--gold)}
 const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
-const ICO = {home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+const ICO = {dots: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
 let D = null, kid = 0, tab = 'home';
@@ -62,7 +62,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function pick(i) { kid = i; render(); }
-function go(t) { tab = t; if (t === 'hw') HW = null; if (t === 'talk') MJ = null; render(); }
+function go(t) { tab = t; if (t === 'hw') HW = null; if (t === 'talk') MJ = null; if (t === 'rate') RT = null; if (t === 'shop') { SH = null; SHM = ''; } render(); }
 function hdr() {
   const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
@@ -177,13 +177,48 @@ function vTalk(k) {
   const list = MJ.mine.length ? `<section class="card"><div class="k">Mening murojaatlarim</div>${MJ.mine.map((m) => `<div style="padding:8px 0;border-top:1px solid var(--soft)"><div class="row" style="min-height:0"><b style="font-size:14px">№${m.id} · ${esc(m.cat)}</b><span class="sub">${esc(m.date)}</span></div><div class="sub">${esc(m.st)}</div>${m.text ? `<div style="font-size:14px;margin:4px 0">${esc(m.text)}</div>` : ''}${m.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(m.answer)}</div>` : ''}${m.can_rate ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="mjRate(${m.id}, true)">👍 Qoniqdim</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="mjRate(${m.id}, false)">Qoniqmadim</button></div>` : ''}</div>`).join('')}</section>` : '';
   return `${MJF.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(MJF.msg)}</span></div>` : ''}${MJF.err ? `<div class="priv" style="margin-top:14px"><span>${esc(MJF.err)}</span></div>` : ''}${form}${list}`;
 }
+
+const GR = ['home', 'att', 'hw', 'pay'];
+function vMore() {
+  const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer;border-top:1px solid var(--soft);padding:12px 0;display:flex;gap:12px;align-items:center"><span style="color:var(--navy)">${ic(i)}</span><div><div style="font-size:16px;font-weight:600">${l}</div><div class="sub">${s}</div></div></div>`;
+  return `<section class="card"><div class="k">Yana</div>${it('rate', 'home', 'Reyting', 'Guruhdagi o‘rningiz va ballar')}${it('shop', 'wallet', 'Market', 'Coin evaziga sovg‘a')}${it('talk', 'chat', 'Aloqa', 'Murojaat yuborish')}</section>`;
+}
+let RT = null;
+async function loadRt() { const r = await fapi('/o/api/fam/rate', {}); RT = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (tab === 'rate') render(); }
+function vRate(k) {
+  if (RT === null) { loadRt(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (RT.err) return `<div class="priv"><span>${esc(RT.err)}</span></div>`;
+  const mine = RT.filter((x) => x.kid === k.id);
+  if (!mine.length) return '<div class="empty">Hozircha reyting yo‘q.</div>';
+  return mine.map((x) => x.ready ? `<section class="hero"><div class="hk">${esc(x.group)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 44px/1 Fraunces,serif">${x.rank}</span><span class="mut">-o‘rin / ${x.n} o‘quvchi</span></div><div class="mut">${x.score} ball · ${esc(x.level)}${x.trend ? (x.trend > 0 ? ' · ↑+' + x.trend : ' · ↓' + x.trend) : ''}</div></section>
+    <section class="card"><div class="k">Tafsilot</div>${x.ex !== null ? `<div class="row"><span>📝 Nazoratlar</span><b>${x.ex}%</b></div>` : ''}${x.hw !== null ? `<div class="row"><span>📚 Uy vazifasi (${x.n_hw} ta dars)</span><b>${x.hw}%</b></div>` : ''}<div class="row"><span>👥 Guruh o‘rtachasi</span><b>${x.avg}</b></div>${x.partial ? '<div class="sub">Dastlabki baho: nazorat va vazifalar ko‘paygan sari aniqlashadi.</div>' : ''}<div class="sub">Ball = nazoratlar 60% + uy vazifasi 40%. Boshqa o‘quvchilar ismi ko‘rsatilmaydi.</div></section>`
+    : `<section class="card"><div class="k">${esc(x.group)}</div><div class="sub">Reyting ma‘lumot yig‘ilgach chiqadi (${esc(x.need)}).</div></section>`).join('');
+}
+let SH = null, SHM = '';
+async function loadSh() { const r = await fapi('/o/api/fam/shop', {}); SH = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (tab === 'shop') render(); }
+function shopBuy(kidId, pid, name, coins) {
+  const go2 = async () => { const r = await fapi('/o/api/fam/order', {k: kidId, p: pid}); SHM = r.ok ? `Buyurtma qabul qilindi: ${r.product}. ${r.coins} coin band — moliya tasdiqlaydi ✅` : (r.error || 'Xatolik'); SH = null; render(); };
+  tg && tg.showConfirm ? tg.showConfirm(`${name} — ${coins} coin evaziga buyurtma berilsinmi?`, (ok) => ok && go2()) : go2();
+}
+function vShop(k) {
+  if (SH === null) { loadSh(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (SH.err) return `<div class="priv"><span>${esc(SH.err)}</span></div>`;
+  const m = SH.find((x) => x.kid === k.id);
+  if (!m) return '<div class="empty">Market hozircha mavjud emas.</div>';
+  const msg = SHM ? `<div class="priv" style="margin-top:14px"><span>${esc(SHM)}</span></div>` : '';
+  const prods = m.products.map((p) => `<div class="row"><span style="font-size:15px">${p.ok ? '🎁' : '🔒'} ${esc(p.name)}<br><span class="sub">${p.coins} coin</span></span><button class="btn" style="width:auto;padding:8px 14px;${p.ok ? 'background:var(--gold);border-color:var(--gold);color:var(--navy)' : ''}" ${p.ok ? '' : 'disabled'} onclick="shopBuy(${m.kid}, ${p.id}, '${esc(p.name).replace(/'/g, '')}', ${p.coins})">Olish</button></div>`).join('');
+  return `${msg}<section class="hero"><div class="hk">Market · ${esc(m.name)}</div><div style="font:600 40px/1 Fraunces,serif">${m.free}</div><div class="mut">coin${m.free !== m.coins ? ` (yana ${m.coins - m.free} tasi band)` : ''}</div></section>
+    ${m.block ? `<div class="priv"><span>⚠️ ${esc(m.block)}</span></div>` : ''}
+    <section class="card"><div class="k">Sovg‘alar</div>${prods || '<div class="sub">Hozircha sovg‘alar yo‘q.</div>'}</section>
+    ${m.orders.length ? `<section class="card"><div class="k">Buyurtmalarim</div>${m.orders.map((o) => `<div class="row"><span>${esc(o.name)}</span><span class="sub">${esc(o.st)}</span></div>`).join('')}</section>` : ''}`;
+}
 function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
   if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
-  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, talk: vTalk}[tab])(k);
+  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk}[tab])(k);
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['talk', 'chat', 'Aloqa']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
 load();
 </script>

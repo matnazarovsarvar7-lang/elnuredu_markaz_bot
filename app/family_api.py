@@ -198,10 +198,84 @@ def family_url(uname: str = "") -> str:
     return f"https://{settings.print_host}/o/f" + (f"?b={uname}" if uname else "") if settings.print_host else ""
 
 
+async def rating(req: web.Request) -> web.Response:
+    """Farzandning guruhdagi o'rni (botdagi «🏆 Reyting» bilan bir xil hisob). Boshqa o'quvchilar ismi ko'rsatilmaydi."""
+    from datetime import timedelta
+    from app.bot.rating import group_ratings, level
+    d, tg, par, kids, err = await _family(req)
+    if err is not None:
+        return err
+    out = []
+    t = _today()
+    async with OA.Session() as s:
+        for sid, name in kids:
+            for e in await S.student_enrollments(s, sid):
+                rows = await group_ratings(s, e.group_id)
+                before = {r.eid: r.score for r in await group_ratings(s, e.group_id, t - timedelta(days=30))}
+                scored = [r for r in rows if r.score is not None]
+                me = next((r for r in rows if r.eid == e.id), None)
+                item = {"kid": sid, "name": name, "group": e.group.name, "n": len(scored), "ready": False,
+                        "need": f"vazifa {me.n_hw}/3, nazorat {me.n_ex}/1" if me else ""}
+                if me and me.score is not None:
+                    b = before.get(me.eid)
+                    item.update(ready=True, rank=me.rank, score=round(me.score), level=level(me.score),
+                                ex=None if me.ex is None else round(me.ex), hw=None if me.hw is None else round(me.hw),
+                                n_hw=me.n_hw, partial=me.partial,
+                                trend=round(me.score - b) if b is not None else None,
+                                avg=round(sum(r.score for r in scored) / len(scored)))
+                out.append(item)
+    return web.json_response({"ok": True, "items": out}, headers={"Cache-Control": "no-store"})
+
+
+async def shop(req: web.Request) -> web.Response:
+    """Market: coin, sovg'alar, buyurtmalar (botdagi «🛍 Market» bilan bir xil qoidalar)."""
+    from app.bot.market import ST, market_block, reserved
+    from app.db.models import Order, Product, Student
+    d, tg, par, kids, err = await _family(req)
+    if err is not None:
+        return err
+    out = []
+    async with OA.Session() as s:
+        prods = (await s.execute(select(Product).where(Product.active, Product.stock > 0).order_by(Product.coins))).scalars().all()
+        for sid, name in kids:
+            stu = await s.get(Student, sid)
+            if stu.status == "ketgan" and len(kids) > 1:
+                continue
+            free = stu.coins - await reserved(s, sid)
+            block = await market_block(s, stu)
+            mine = (await s.execute(select(Order, Product.name).join(Product, Product.id == Order.product_id)
+                                    .where(Order.student_id == sid, Order.status.in_(("band", "tasdiq")))
+                                    .order_by(Order.id.desc()).limit(10))).all()
+            out.append({"kid": sid, "name": name, "coins": stu.coins, "free": free, "block": block or "",
+                        "products": [{"id": p.id, "name": p.name, "coins": p.coins, "ok": p.coins <= free and not block}
+                                     for p in prods],
+                        "orders": [{"name": n, "st": ST.get(o.status, o.status)} for o, n in mine]})
+        await s.commit()
+    return web.json_response({"ok": True, "items": out}, headers={"Cache-Control": "no-store"})
+
+
+async def order(req: web.Request) -> web.Response:
+    from app.bot.market import place_order
+    d, tg, par, kids, err = await _family(req)
+    if err is not None:
+        return err
+    try:
+        sid, pid = int(d.get("k")), int(d.get("p"))
+    except (TypeError, ValueError):
+        return OA._err("Sovg'ani tanlang", 400)
+    r = await place_order(req.app["bot"], tg, sid, pid)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "product": r["product"], "coins": r["coins"]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fam/home", home)
     app.router.add_post("/o/api/fam/cheque", cheque)
     app.router.add_post("/o/api/fam/hw", homework)
+    app.router.add_post("/o/api/fam/rate", rating)
+    app.router.add_post("/o/api/fam/shop", shop)
+    app.router.add_post("/o/api/fam/order", order)
     app.router.add_post("/o/api/fam/mj/info", mj_info)
     app.router.add_post("/o/api/fam/mj/new", mj_new)
     app.router.add_post("/o/api/fam/mj/rate", mj_rate)

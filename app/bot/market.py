@@ -135,18 +135,20 @@ async def product_view(c: CallbackQuery, bot: Bot) -> None:
         await c.message.answer(text, reply_markup=kb)
 
 
-@router.callback_query(F.data.startswith("mo:"))
-async def order_make(c: CallbackQuery, bot: Bot) -> None:
-    _, sid, pid = c.data.split(":")
+async def place_order(bot: Bot, tg: int, sid: int, pid: int) -> dict:
+    """Sovg'a buyurtmasi (bot va Mini App uchun umumiy). Bolani faqat o'z ota-onasi/o'zi buyurtma qila oladi."""
     async with Session() as s:
-        p = await s.get(Product, int(pid))
-        stu = await s.get(Student, int(sid))
+        if sid not in {k.id for k in await _kids(s, tg)}:
+            return {"err": "Bu o'quvchi sizniki emas."}
+        p = await s.get(Product, pid)
+        stu = await s.get(Student, sid)
+        if not p or not stu:
+            return {"err": "Sovg'a topilmadi."}
         free = stu.coins - await reserved(s, stu.id)
         block = await market_block(s, stu)
         if block or p.coins > free or p.stock <= 0 or not p.active:
-            await c.answer(block or "Buyurtma berib bo'lmaydi (coin yoki sovg'a yetarli emas).", show_alert=True)
-            return
-        o = Order(student_id=stu.id, product_id=p.id, coins=p.coins, from_tg=c.from_user.id)
+            return {"err": block or "Buyurtma berib bo'lmaydi (coin yoki sovg'a yetarli emas)."}
+        o = Order(student_id=stu.id, product_id=p.id, coins=p.coins, from_tg=tg)
         s.add(o)
         await s.flush()
         await S.audit(s, None, "market_buyurtma", student=stu.full_name, product=p.name)
@@ -154,10 +156,20 @@ async def order_make(c: CallbackQuery, bot: Bot) -> None:
         oid, name, pname, price = o.id, stu.full_name, p.name, p.coins
         to = [x.tg_id for x in await S.staff_with_role(s, "moliya") if x.tg_id] or \
              [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
-    await c.message.edit_reply_markup(reply_markup=None)
-    await c.message.answer(f"✅ Buyurtma qabul qilindi: {pname}. {price} coin band qilindi — moliya bo'limi tasdiqlaydi.")
     for t in to:
         await send(bot, t, f"🛍 <b>Yangi buyurtma</b>\n{name}: {pname} ({price} coin)", reply_markup=_order_kb(oid))
+    return {"ok": True, "product": pname, "coins": price}
+
+
+@router.callback_query(F.data.startswith("mo:"))
+async def order_make(c: CallbackQuery, bot: Bot) -> None:
+    _, sid, pid = c.data.split(":")
+    r = await place_order(bot, c.from_user.id, int(sid), int(pid))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.message.edit_reply_markup(reply_markup=None)
+    await c.message.answer(f"✅ Buyurtma qabul qilindi: {r['product']}. {r['coins']} coin band qilindi — moliya bo'limi tasdiqlaydi.")
 
 
 def _order_kb(oid: int) -> IM:
