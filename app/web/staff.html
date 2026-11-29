@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ELNUR EDU</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0E2A47;--navy2:#16395E;--gold:#E9A23B;--gold-d:#8A5A0B;--cream:#F6F1E7;--paper:#FFFDF8;--soft:#E7DFCE;--ink:#1B2733;--muted:#5A6773;--green:#1F7A4D;--red:#B3412F}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 110px}
+.head{display:flex;align-items:center;gap:12px}
+.av{width:46px;height:46px;border-radius:50%;background:var(--gold);color:var(--navy);font:700 16px Inter;display:flex;align-items:center;justify-content:center;flex:none}
+.head .t{flex:1;min-width:0}.head small{display:block;font-size:12px;color:var(--muted)}
+.head b{display:block;font:600 18px/1.2 Fraunces,serif;color:var(--navy)}
+.badge{font:600 12px Inter;padding:7px 10px;border-radius:999px;white-space:nowrap;background:#FBEBCB;color:var(--gold-d)}
+.badge.g{background:#DDEFE4;color:var(--green)}.badge.r{background:#F6DDD8;color:var(--red)}.badge.n{background:var(--soft);color:var(--navy)}
+.chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto}
+.chip{min-height:40px;padding:0 16px;border-radius:999px;font:600 13px Inter;background:var(--paper);color:var(--navy);border:1px solid var(--soft);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--navy);color:var(--cream);border-color:var(--navy)}
+.hero{margin-top:14px;background:linear-gradient(160deg,var(--navy),var(--navy2));color:var(--cream);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.hk{font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;color:#B9C6D6}
+.hero .mut{font-size:13px;color:#B9C6D6}
+.bar{height:8px;border-radius:99px;background:rgba(246,241,231,.18);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.card{margin-top:14px;background:var(--paper);border:1px solid var(--soft);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.k{font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.h2{font:600 20px/1.2 Fraunces,serif;color:var(--navy)}
+.sub{font-size:13px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.row+.row{border-top:1px solid var(--soft)}
+.priv{margin-top:14px;display:flex;gap:10px;padding:12px;border-radius:14px;background:#EFE7D4;color:var(--navy);font:500 12px/1.45 Inter}
+.btn{min-height:48px;border-radius:14px;border:1.5px solid var(--navy);background:var(--navy);color:var(--cream);font:600 15px Inter;width:100%;cursor:pointer}
+.empty{margin:40px 0;text-align:center;color:var(--muted)}
+.hidden{display:none}
+nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:456px;margin:0 auto;height:68px;background:var(--navy);border-radius:24px;display:flex;padding:0 8px}
+nav button{flex:1;background:none;border:0;color:#B9C6D6;font:600 11px Inter;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;cursor:pointer}
+nav button.on{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Yuklanmoqda…</div></div>
+<nav id="nav" class="hidden" aria-label="Asosiy menyu"></nav>
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const ICO = {home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2 3.5 5"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>'};
+const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+let D = null, tab = 'home';
+async function load() {
+  if (!tg || !tg.initData) return fail('Telegram orqali oching', 'Botdagi «Kabinet» tugmasini bosing.');
+  const r = await fetch('/o/api/staff/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData})}).then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
+  if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik');
+  D = r; render();
+}
+function fail(t, m) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p></div>`; }
+function go(t) { tab = t; render(); }
+function head() {
+  const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
+  return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name)}</b></div><span class="badge">${esc(D.title)}</span></div>`;
+}
+const item = (icn, t, s, r) => `<div class="row"><div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--navy);display:flex;align-items:center;justify-content:center;flex:none">${ic(icn)}</div><div><div style="font:600 14px/1.3 Inter">${t}</div><div class="sub">${s}</div></div></div>${r || ''}</div>`;
+const back = '<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="tg && tg.close()">Botga qaytish</button>';
+function vTeacher() {
+  const L = D.lessons, next = L.find((x) => !x.ended && !x.cancelled);
+  const hero = `<section class="hero"><div class="hk">Bugungi darslar · ${esc(D.today)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${L.length}</span><span class="mut">ta dars</span></div>
+    <div class="mut">${next ? 'Keyingisi: ' + esc(next.time) + ' · ' + esc(next.name) : (L.length ? 'Bugungi darslar tugagan' : 'Bugun darsingiz yo‘q')}</div>${L.length ? '<div class="mut">Davomat va vazifa: botdagi «📋 Bugungi darslar».</div>' : ''}</section>`;
+  const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(x.room) + '-xona' : ''), `<span class="badge ${x.cancelled ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.marked ? 'Davomat bor' : 'Kutilmoqda'}</span>`)).join('')}</section>` : '';
+  const wait = `<section class="card"><div class="k">Sizni kutmoqda</div>${item('doc', 'Ko‘rib chiqiladigan testlar', D.review ? 'Botda «📝 Nazoratlar»' : 'Hozircha yo‘q', D.review ? `<span class="badge">${D.review}</span>` : '')}</section>`;
+  return hero + list + wait + back + (D.role === 'yordamchi' ? `<div class="priv">${ic('shield')}<span>Yordamchi o‘qituvchi sifatida faqat o‘z guruhlaringiz ko‘rinadi.</span></div>` : '');
+}
+function vAdmin() {
+  const n = D.leads + D.pays;
+  const hero = `<section class="hero"><div class="hk">Bugun kutilmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${n}</span><span class="mut">ta ish</span></div><div class="mut">Yangi arizalar va to‘lov cheklari</div></section>`;
+  const list = `<section class="card">${item('users', 'Yangi arizalar', 'Botda «🧲 Arizalar»', `<span class="badge ${D.leads ? '' : 'g'}">${D.leads}</span>`)}${item('wallet', 'To‘lov cheklari', 'Tasdiq kutmoqda', `<span class="badge ${D.pays ? '' : 'g'}">${D.pays}</span>`)}${D.debts !== null ? item('doc', 'Qarzdorlar', 'Shu oy', `<span class="badge ${D.debts ? 'r' : 'g'}">${D.debts}</span>`) : ''}</section>`;
+  return hero + list + back + `<div class="priv">${ic('shield')}<span>Telefon raqamlar faqat vakolatli xodimga ko‘rinadi va bu ekranda ko‘rsatilmaydi.</span></div>`;
+}
+function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
+function render() {
+  const a = document.getElementById('app'), n = document.getElementById('nav');
+  a.innerHTML = head() + ({home: D.role === 'admin' ? vAdmin : vTeacher, talk: vTalk}[tab])();
+  n.classList.remove('hidden');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+}
+load();
+</script>
+</body>
+</html>

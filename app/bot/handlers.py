@@ -44,17 +44,26 @@ async def family_menu_button(m: Message) -> None:
         pass
 
 
+async def staff_menu_button(m: Message, role: str) -> None:
+    """O'qituvchi / yordamchi / admin: «🏠 Kabinet» (Mini App); boshqa rollarda oddiy menyu tugmasi."""
+    from aiogram.types import MenuButtonDefault, MenuButtonWebApp, WebAppInfo
+    from app.bot.cabinet import _uname
+    from app.staff_api import ROLES, staff_url
+    try:
+        url = staff_url(await _uname(m.bot)) if role in ROLES else ""
+        await m.bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonWebApp(
+            text="🏠 Kabinet", web_app=WebAppInfo(url=url)) if url else MenuButtonDefault())
+    except Exception:
+        pass
+
+
 async def show_menu(m: Message, who: S.Who) -> None:
     if who.staff:
         roles = who.staff.role_list()
         role = who.staff.current_role or roles[0]
         await m.answer(f"Assalomu alaykum, {who.staff.full_name}!\nRol: {S.ROLE_TITLES[role]}",
                        reply_markup=K.staff_menu(role, len(roles) > 1 or who.can_parent))
-        try:                                     # ota-ona rolidan qaytganda menyu tugmasi oddiy holatga
-            from aiogram.types import MenuButtonDefault
-            await m.bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonDefault())
-        except Exception:
-            pass
+        await staff_menu_button(m, role)
     elif who.parent:
         if not who.parent.children:
             await m.answer("Farzandingiz hali biriktirilmagan. Admin bilan bog'laning.")
