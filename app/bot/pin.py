@@ -28,6 +28,36 @@ class Pn(StatesGroup):
     new = State()
 
 
+_bad: dict[int, list[float]] = {}
+MAX_BAD, LOCK = 5, 900
+
+
+async def pin_needed(tg: int, amount: int | None = None) -> bool:
+    """Mini App uchun: PIN so'rash kerakmi (bot bilan bir xil qoida, bir xil 10 daqiqalik oyna)."""
+    if amount is not None and amount < PIN_FROM:
+        return False
+    async with Session() as s:
+        row = await s.get(Setting, f"pin_{tg}")
+    return bool(row) and time.time() - _ok.get(tg, 0) >= TTL
+
+
+async def check_pin(tg: int, pin: str) -> tuple[bool, str]:
+    """PINni tekshiradi. 5 ta xato urinishdan keyin 15 daqiqaga bloklanadi (4 xonali PIN terib topilmasligi uchun)."""
+    now = time.time()
+    fails = [x for x in _bad.get(tg, []) if now - x < LOCK]
+    if len(fails) >= MAX_BAD:
+        return False, "PIN ko'p marta noto'g'ri kiritildi. 15 daqiqadan keyin urinib ko'ring."
+    async with Session() as s:
+        row = await s.get(Setting, f"pin_{tg}")
+    if row and row.value.get("h") == _h((pin or "").strip(), tg):
+        _bad.pop(tg, None)
+        _ok[tg] = now
+        return True, ""
+    fails.append(now)
+    _bad[tg] = fails
+    return False, f"PIN noto'g'ri. Qolgan urinish: {MAX_BAD - len(fails)}"
+
+
 async def need_pin(c: CallbackQuery, state: FSMContext, amount: int | None = None) -> bool:
     """True — PIN so'raldi (amal bajarilmasin). PIN o'rnatilmagan bo'lsa — to'xtatmaydi.
     amount berilsa va PIN_FROM dan kichik bo'lsa — PIN so'ralmaydi."""

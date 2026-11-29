@@ -87,45 +87,69 @@ function vFin() {
   return hero + list + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.</span></div>`;
 }
 function vBoss() {
-  const hero = `<section class="hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov cheklarini «Tasdiqlar» bo‘limida hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
+  const hero = `<section class="hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
   const wait = `<section class="card"><div class="k">Tafsilot</div>${item('wallet', 'To‘lov cheklari', 'Tasdiq', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul', cnt(D.hos))}${item('users', 'Avans so‘rovi', 'Tasdiq', cnt(D.avs))}${item('doc', 'Xarajat', 'Tasdiq', cnt(D.exs))}${item('doc', 'Test so‘rovi', 'Ko‘rib chiqish', cnt(D.tests))}</section>`;
   const f = D.funnel, base = f.start || 1, names = [['start', 'Botga kirdi'], ['go', '«Boshlash» bosdi'], ['consent', 'Rozilik berdi'], ['name', 'Ism yozdi'], ['phone', 'Raqam yubordi'], ['done', 'Profil tayyor']];
   const fun = `<section class="card"><div class="k">Yangi foydalanuvchilar yo‘li</div>${names.map(([k, t]) => `<div><div class="row" style="border:0;min-height:30px"><span style="font-size:14px">${t}</span><b>${f[k]}</b></div><div class="bar" style="background:var(--soft)"><i style="width:${Math.round(100 * f[k] / base)}%"></i></div></div>`).join('')}</section>`;
   const today = `<section class="card"><div class="k">Markaz bugun</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center"><div><div class="h2">${D.students}</div><div class="sub">O‘quvchi</div></div><div><div class="h2">${D.lessons_today}</div><div class="sub">Dars</div></div><div><div class="h2" style="font-size:15px">${som(D.income)}</div><div class="sub">Tushum</div></div></div></section>`;
   return hero + wait + today + fun + back;
 }
-let TD = null, TDERR = '', TDBUSY = 0;
+let TD = null, TDERR = '', TDBUSY = 0, PINST = null;
 async function api(path, body) {
   return fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData, ...body}), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined})
     .then((x) => x.json()).catch(() => ({ok: false, error: 'Server javob bermadi. Qayta urinib ko‘ring.'}));
 }
 async function loadTd() {
-  TDERR = ''; const r = await api('/o/api/boss/pending', {});
-  if (r.ok) TD = r.items; else { TD = []; TDERR = r.error || 'Xatolik'; }
+  TDERR = ''; const [a, b] = await Promise.all([api('/o/api/boss/pending', {}), api('/o/api/boss/extra', {})]);
+  if (a.ok && b.ok) TD = [...a.items.map((i) => ({...i, k: 'pay', key: 'pay' + i.p})), ...b.items.map((i) => ({...i, key: i.k + i.p}))];
+  else { TD = []; TDERR = a.error || b.error || 'Xatolik'; }
   if (tab === 'td') render();
 }
 function ask(msg, cb) { if (tg && tg.showConfirm) tg.showConfirm(msg, (ok) => ok && cb()); else if (confirm(msg)) cb(); }
-function decide(p, ok) {
-  const x = TD.find((i) => i.p === p); if (!x || TDBUSY) return;
-  ask(ok ? `${x.name}: ${som(x.total)} tasdiqlansinmi?` : `${x.name}: ${som(x.total)} rad etilsinmi?`, async () => {
-    TDBUSY = p; render();
-    const r = await api('/o/api/boss/decide', {p, ok});
-    TDBUSY = 0;
-    if (r.ok) { TD = TD.filter((i) => i.p !== p); D.pays = Math.max(0, D.pays - 1); D.total = Math.max(0, D.total - 1); TDERR = ok ? 'Tasdiqlandi ✅' : 'Rad etildi'; }
-    else TDERR = r.error || 'Xatolik';
-    render();
-  });
+function tdTitle(x) { return x.k === 'pay' ? `${x.name}: ${som(x.total)}` : `${x.title} — ${x.who}: ${som(x.amount)}`; }
+function decide(key, ok, method) {
+  const x = TD.find((i) => i.key === key); if (!x || TDBUSY) return;
+  ask(`${tdTitle(x)} ${ok ? 'tasdiqlansinmi' : 'rad etilsinmi'}?`, () => send(x, ok, method, ''));
+}
+async function send(x, ok, method, pin) {
+  TDBUSY = x.key; PINST = null; render();
+  const r = await api('/o/api/boss/decide', {k: x.k, p: x.p, ok, method, pin});
+  TDBUSY = 0;
+  if (r.pin) { PINST = {x, ok, method, err: r.error || ''}; render(); return; }
+  if (r.ok) { TD = TD.filter((i) => i.key !== x.key); D.total = Math.max(0, D.total - 1); TDERR = ok ? 'Tasdiqlandi ✅' : 'Rad etildi'; }
+  else TDERR = r.error || 'Xatolik';
+  render();
+}
+function pinGo() { const v = document.getElementById('pin').value.trim(); if (v.length < 4 || !PINST) return; const s = PINST; send(s.x, s.ok, s.method, v); }
+function pinNo() { PINST = null; render(); }
+function vPin() {
+  if (!PINST) return '';
+  return `<section class="card" style="border:2px solid var(--gold)"><div class="k">PIN kerak</div><div class="sub">Katta summa: ${esc(tdTitle(PINST.x))}</div>
+    ${PINST.err ? `<div class="sub" style="color:#b3261e">${esc(PINST.err)}</div>` : ''}
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" style="width:100%;font:600 22px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);margin:10px 0">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="pinGo()">Tasdiqlash</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="pinNo()">Bekor</button></div></section>`;
+}
+function btns(x) {
+  const d = TDBUSY ? 'disabled' : '';
+  const yes = x.k === 'av'
+    ? x.methods.map((m) => `<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="decide('${x.key}', true, '${m}')">${m === 'naqd' ? 'Naqd berish' : 'Kartadan berish'}</button>`).join('')
+    : `<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="decide('${x.key}', true)">${x.k === 'ho' ? 'Oldim' : x.k === 'exk' ? `Tasdiqlash (${som(x.need)} beraman)` : 'Tasdiqlash'}</button>`;
+  const no = `<button class="btn" style="background:transparent;color:var(--navy)" ${d} onclick="decide('${x.key}', false)">${x.k === 'ho' ? 'Olmadim' : 'Rad etish'}</button>`;
+  return `<div style="display:grid;grid-template-columns:${x.k === 'av' ? '1fr 1fr' : '1fr 1fr'};gap:10px">${yes}${no}</div>`;
 }
 function vTd() {
   if (TD === null) { loadTd(); return '<div class="empty">Yuklanmoqda…</div>'; }
   const msg = TDERR ? `<div class="priv" style="margin-top:14px"><span>${esc(TDERR)}</span></div>` : '';
-  if (!TD.length) return msg + '<div class="empty">Tasdiq kutayotgan to‘lov yo‘q ✅</div>';
-  return msg + TD.map((x) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov cheki</div><span class="badge">${esc(x.method)}</span></div>
+  if (!TD.length) return msg + '<div class="empty">Tasdiq kutayotgan narsa yo‘q ✅</div>';
+  return msg + vPin() + TD.map((x) => x.k !== 'pay' ? `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.title)}</div></div>
+    <div class="h2">${esc(x.who)}</div><div style="font:600 22px Fraunces,serif;color:var(--navy)">${som(x.amount)}</div>
+    <div class="sub">${esc(x.sub || '')}</div>${x.k === 'exk' ? `<div class="sub">Kichik kassada yetmaydi: rahbar kassasidan ${som(x.need)} beriladi.</div>` : ''}${btns(x)}</section>`
+    : `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov cheki</div><span class="badge">${esc(x.method)}</span></div>
     <div class="h2">${esc(x.name)}</div><div style="font:600 22px Fraunces,serif;color:var(--navy)">${som(x.total)}</div>
     <div class="sub">${esc(x.month)} · ${esc(x.date)}</div>${x.items.map((i) => `<div class="row"><span style="font-size:14px">${esc(i.g)}</span><b style="font-size:14px">${som(i.a)}</b></div>`).join('')}
     ${x.shared ? `<div class="sub">${esc(x.shared)}</div>` : ''}
     ${x.receipt ? `<a href="${esc(x.receipt)}" target="_blank" rel="noopener"><img src="${esc(x.receipt)}" alt="Chek rasmi" loading="lazy" style="width:100%;max-height:360px;object-fit:contain;border-radius:14px;background:var(--soft)"></a>` : '<div class="sub">Chek rasmi yo‘q — rahbar tekshiradi.</div>'}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${TDBUSY ? 'disabled' : ''} onclick="decide(${x.p}, true)">Tasdiqlash</button><button class="btn" style="background:transparent;color:var(--navy)" ${TDBUSY ? 'disabled' : ''} onclick="decide(${x.p}, false)">Rad etish</button></div></section>`).join('');
+    ${btns(x)}</section>`).join('');
 }
 function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {

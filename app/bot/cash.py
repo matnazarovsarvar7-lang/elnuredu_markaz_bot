@@ -548,29 +548,38 @@ async def ho_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
         amt0 = h0.amount
     if await need_pin(c, state, amt0):
         return
+    r = await decide_handover(bot, c.from_user.id, int(hid), kind == "hoy")
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.message.edit_text(c.message.html_text + r["note"])
+
+
+async def decide_handover(bot: Bot, tg: int, hid: int, ok: bool) -> dict:
+    """Rahbar topshirilgan pulni qabul qiladi yoki rad etadi (bot ham, Mini App ham shuni chaqiradi; PINni chaqiruvchi tekshiradi)."""
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, tg)
         if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
-        h = await s.get(CashHandover, int(hid))
-        h.status, h.confirmed_by = ("tasdiq" if kind == "hoy" else "rad"), who.staff.id
+            return {"err": "Faqat rahbar."}
+        h = await s.get(CashHandover, hid)
+        if not h or h.status != "kutilmoqda":
+            return {"err": "Bu topshirish allaqachon hal qilingan."}
+        h.status, h.confirmed_by = ("tasdiq" if ok else "rad"), who.staff.id
         await S.audit(s, who.staff, "inkassatsiya_qaror", id=h.id, status=h.status)
         await s.commit()
         mol = await s.get(Staff, h.by_id) if h.by_id else None
         amt = h.amount
         from app.bot.vault import money_line
         line = await money_line(s)
-    if kind == "hoy":
+    if ok:
         async with Session() as s:
             await auto_close(s)
-    await c.message.edit_text(c.message.html_text + ("\n\n✅ Qabul qilindi" if kind == "hoy" else
-                                                     "\n\n❌ Olinmadi — pul moliyada qoldi")
-                              + (f"\n{line}" if kind == "hoy" and line else ""))
     if mol and mol.tg_id:
         await send(bot, mol.tg_id, f"💼 {S.fmt_som(amt)} topshirish: " +
-                   ("✅ rahbar qabul qildi." if kind == "hoy" else
+                   ("✅ rahbar qabul qildi." if ok else
                     "❌ rahbar «olmadim» dedi — bu pul sizda turibdi deb hisoblanadi. Sanab, qayta topshiring."))
+    return {"ok": True, "note": ("\n\n✅ Qabul qilindi" if ok else "\n\n❌ Olinmadi — pul moliyada qoldi")
+            + (f"\n{line}" if ok and line else "")}
 
 
 # ================= 💼 Kassa (rahbar) =================

@@ -246,57 +246,87 @@ async def exp_save(m: Message, state: FSMContext, bot: Bot) -> None:
             await send(bot, b, text + "\n(chek yo'q)", reply_markup=kb)
 
 
-@router.callback_query(F.data.startswith("xk:"))
-async def exp_topup(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
-    """Rahbar: kichik kassaga yetmagan pulni berib, moliyaning xarajatini tasdiqlaydi (pul rahbar kassasidan)."""
-    from app.bot.pin import need_pin
+async def expense_need(eid: int) -> tuple[int | None, str | None]:
+    """Kichik kassaga yetmagan summa (rahbar kassasidan beriladi) yoki xato matni."""
     from app.bot.vault import boss_balance, petty_balance
-    from app.db.models import KassaMove
-    eid = int(c.data.split(":")[1])
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
         e = await s.get(Expense, eid)
-        if e.status != "kutilmoqda":
-            await c.answer("Allaqachon hal qilingan.", show_alert=True)
-            return
+        if not e or e.status != "kutilmoqda":
+            return None, "Allaqachon hal qilingan."
         need = max(0, e.amount - (await petty_balance(s) or 0))
         bal = await boss_balance(s)
         if bal is None or need > bal:
-            await c.answer(f"Sizda pul yetarli emas. Bor: {S.fmt_som(bal or 0)}, kerak: {S.fmt_som(need)}.",
-                           show_alert=True)
-            return
-    if await need_pin(c, state, need):
-        return
+            return None, f"Sizda pul yetarli emas. Bor: {S.fmt_som(bal or 0)}, kerak: {S.fmt_som(need)}."
+    return need, None
+
+
+async def decide_expense(bot: Bot, tg: int, eid: int, ok: bool, topup: bool = False) -> dict:
+    """Rahbar xarajatni hal qiladi. topup=True: kichik kassaga yetmagan pulni rahbar beradi.
+    Bot ham, Mini App ham shuni chaqiradi; PINni chaqiruvchi tekshiradi."""
+    from app.bot.vault import boss_balance, boss_can_pay, money_line, petty_balance
+    from app.db.models import KassaMove
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            return {"err": "Faqat rahbar."}
         e = await s.get(Expense, eid)
-        if e.status != "kutilmoqda":
-            await c.answer("Allaqachon hal qilingan.", show_alert=True)
-            return
-        need = max(0, e.amount - (await petty_balance(s) or 0))
-        if need:
-            s.add(KassaMove(kassa="rahbar", amount=-need, kind="kichikka", note=f"Xarajat #{e.id} uchun", by_id=who.staff.id))
-            s.add(KassaMove(kassa="kichik", amount=need, kind="kirim", note="Rahbardan", by_id=who.staff.id))
-        e.status, e.approved_by = "tasdiq", who.staff.id
-        await S.audit(s, who.staff, "xarajat_qaror", expense=e.id, status="tasdiq", topup=need)
+        if not e or e.status != "kutilmoqda":
+            return {"err": "Allaqachon hal qilingan."}
+        need = 0
+        if ok and topup:
+            need = max(0, e.amount - (await petty_balance(s) or 0))
+            bal = await boss_balance(s)
+            if bal is None or need > bal:
+                return {"err": f"Sizda pul yetarli emas. Bor: {S.fmt_som(bal or 0)}, kerak: {S.fmt_som(need)}."}
+            if need:
+                s.add(KassaMove(kassa="rahbar", amount=-need, kind="kichikka", note=f"Xarajat #{e.id} uchun", by_id=who.staff.id))
+                s.add(KassaMove(kassa="kichik", amount=need, kind="kirim", note="Rahbardan", by_id=who.staff.id))
+        elif ok and e.source == "asosiy" and e.method == "naqd":
+            why = await boss_can_pay(s, e.amount)
+            if why:
+                return {"err": why}
+        e.status, e.approved_by = ("tasdiq" if ok else "rad"), who.staff.id
+        await S.audit(s, who.staff, "xarajat_qaror", expense=e.id, status=e.status, **({"topup": need} if topup else {}))
         await s.commit()
         by = await s.get(Staff, e.by_id) if e.by_id else None
         info = f"{e.category} · {S.fmt_som(e.amount)}"
-        pb, bal = await petty_balance(s), await boss_balance(s)
-    from app.bot.vault import money_line
-    async with Session() as s:
-        ml = await money_line(s)
-    note = f"✅ Moliyaga {S.fmt_som(need)} berildi, xarajat tasdiqlandi.\n{ml}"
+        pb = await petty_balance(s)
+        ml = await money_line(s) if ok else ""
+    if topup and ok:
+        note = f"✅ Moliyaga {S.fmt_som(need)} berildi, xarajat tasdiqlandi.\n{ml}"
+        msg = (f"🧾 Xarajat ({info}) tasdiqlandi. Rahbar {S.fmt_som(need)} berdi — "
+               f"pulni rahbardan oling. Xarajat pulingiz: {S.fmt_som(pb)}.")
+    else:
+        note = "✅ Tasdiqlandi" if ok else "❌ Rad etildi"
+        msg = f"🧾 Xarajat ({info}): {note.lower()}."
+    if by and by.tg_id:
+        await send(bot, by.tg_id, msg)
+    return {"ok": True, "note": note, "need": need}
+
+
+async def _edit_note(c: CallbackQuery, note: str) -> None:
     try:
         await c.message.edit_caption(caption=(c.message.caption or "") + f"\n\n{note}")
     except Exception:
         await c.message.edit_text(c.message.html_text + f"\n\n{note}")
-    if by and by.tg_id:
-        await send(bot, by.tg_id, f"🧾 Xarajat ({info}) tasdiqlandi. Rahbar {S.fmt_som(need)} berdi — "
-                                  f"pulni rahbardan oling. Xarajat pulingiz: {S.fmt_som(pb)}.")
+
+
+@router.callback_query(F.data.startswith("xk:"))
+async def exp_topup(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
+    """Rahbar: kichik kassaga yetmagan pulni berib, moliyaning xarajatini tasdiqlaydi (pul rahbar kassasidan)."""
+    from app.bot.pin import need_pin
+    eid = int(c.data.split(":")[1])
+    need, err = await expense_need(eid)
+    if err:
+        await c.answer(err, show_alert=True)
+        return
+    if await need_pin(c, state, need):
+        return
+    r = await decide_expense(bot, c.from_user.id, eid, True, topup=True)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await _edit_note(c, r["note"])
 
 
 @router.callback_query(F.data.startswith(("xy:", "xn:")))
@@ -305,33 +335,11 @@ async def exp_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     if c.data.startswith("xy:") and await need_pin(c, state):
         return
     kind, eid = c.data.split(":")
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
-        e = await s.get(Expense, int(eid))
-        if e.status != "kutilmoqda":
-            await c.answer("Allaqachon hal qilingan.", show_alert=True)
-            return
-        if kind == "xy" and e.source == "asosiy" and e.method == "naqd":
-            from app.bot.vault import boss_can_pay
-            why = await boss_can_pay(s, e.amount)
-            if why:
-                await c.answer(why, show_alert=True)
-                return
-        e.status, e.approved_by = ("tasdiq" if kind == "xy" else "rad"), who.staff.id
-        await S.audit(s, who.staff, "xarajat_qaror", expense=e.id, status=e.status)
-        await s.commit()
-        by = await s.get(Staff, e.by_id) if e.by_id else None
-        info = f"{e.category} · {S.fmt_som(e.amount)}"
-    note = "✅ Tasdiqlandi" if kind == "xy" else "❌ Rad etildi"
-    try:
-        await c.message.edit_caption(caption=(c.message.caption or "") + f"\n\n{note}")
-    except Exception:
-        await c.message.edit_text(c.message.html_text + f"\n\n{note}")
-    if by and by.tg_id:
-        await send(bot, by.tg_id, f"🧾 Xarajat ({info}): {note.lower()}.")
+    r = await decide_expense(bot, c.from_user.id, int(eid), kind == "xy")
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await _edit_note(c, r["note"])
 
 
 # ================= kichik kassa summasi (rahbar, 1–5-sana) =================

@@ -301,17 +301,29 @@ async def av_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
             return
         if await need_pin(c, state, p.amount if p else None):
             return
-    kind, pid = parts[0], parts[1]
+    r = await decide_advance(bot, c.from_user.id, int(parts[1]), parts[0] == "avy", method)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.message.edit_text(c.message.html_text + r["note"])
+
+
+async def decide_advance(bot: Bot, tg: int, pid: int, ok: bool, method: str = "naqd") -> dict:
+    """Rahbar avans so'rovini tasdiqlaydi (naqd/karta) yoki rad etadi (bot ham, Mini App ham; PINni chaqiruvchi tekshiradi)."""
+    from app.bot.vault import boss_can_pay, money_line
+    if method not in MNAME:
+        return {"err": "To'lov usuli noto'g'ri"}
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, tg)
         if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
-        p = await s.get(Payout, int(pid))
-        if p.status != "kutilmoqda":
-            await c.answer("Allaqachon hal qilingan.", show_alert=True)
-            return
-        if kind == "avy":
+            return {"err": "Faqat rahbar."}
+        p = await s.get(Payout, pid)
+        if not p or p.status != "kutilmoqda":
+            return {"err": "Allaqachon hal qilingan."}
+        if ok:
+            why = await boss_can_pay(s, p.amount, method)
+            if why:
+                return {"err": why}
             p.status, p.approved_by, p.given_at = "berildi", who.staff.id, now().replace(tzinfo=None)
             p.method = method
         else:
@@ -321,18 +333,17 @@ async def av_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
         st = await s.get(Staff, p.staff_id)
         amt = p.amount
     ml = ""
-    if kind == "avy":
-        from app.bot.vault import money_line
+    if ok:
         async with Session() as s:
             ml = await money_line(s)
-    await c.message.edit_text(c.message.html_text + (f"\n\n✅ Tasdiqlandi va {MNAME[method]} berildi\n{ml}" if kind == "avy"
-                                                     else "\n\n❌ Rad etildi"))
     if st.tg_id:
-        if kind == "avy":
+        if ok:
             await send(bot, st.tg_id, f"💸 Avans {S.fmt_som(amt)} {MNAME[method]} berildi. Olgach tasdiqlang:",
                        reply_markup=IM(inline_keyboard=[[IB(text="✅ Oldim", callback_data=f"got:{pid}")]]))
         else:
             await send(bot, st.tg_id, f"💸 Avans so'rovi ({S.fmt_som(amt)}) rad etildi.")
+    return {"ok": True, "amount": amt,
+            "note": (f"\n\n✅ Tasdiqlandi va {MNAME[method]} berildi\n{ml}" if ok else "\n\n❌ Rad etildi")}
 
 
 @router.callback_query(F.data.startswith("got:"))
