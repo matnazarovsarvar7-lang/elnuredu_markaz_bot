@@ -35,6 +35,12 @@ def result_url(zid: int, uname: str = "") -> str:
     return f"https://{settings.print_host}/o/r?z={zid}" + (f"&b={uname}" if uname else "")
 
 
+def cabinet_url(uname: str = "") -> str:
+    if not settings.print_host:
+        return ""
+    return f"https://{settings.print_host}/o/c" + (f"?b={uname}" if uname else "")
+
+
 async def _uname(bot: Bot) -> str:
     if "u" not in _UNAME:
         try:
@@ -79,13 +85,27 @@ async def owner_tg(s, c: Certificate) -> int | None:
     return None
 
 
+async def photo_start(m: Message, state: FSMContext) -> bool:
+    """Kabinet Profilidagi «Sertifikat uchun rasm» → /start cph: rasm so'rash oqimi (faqat o'rni borlar)."""
+    async with Session() as s:
+        has = (await s.execute(select(MocSeat.id).where(MocSeat.tg_id == m.from_user.id).limit(1))).first()
+    if not has:
+        return False
+    await state.set_state(Cab.photo)
+    await m.answer(_PHOTO_ASK)
+    return True
+
+
+_PHOTO_ASK = ("🖼 <b>Sertifikat uchun rasm</b>\n\nYuzingiz aniq ko'ringan, och fondagi rasmingizni yuboring "
+              "(pasport yoki hujjat rasmi kabi). Rasm barcha sertifikatlaringizga qo'yiladi.\n\n"
+              "Bekor qilish: /start")
+
+
 @router.callback_query(F.data == "cph")
 async def photo_ask(c: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Cab.photo)
     await c.answer()
-    await c.message.answer("🖼 <b>Sertifikat uchun rasm</b>\n\nYuzingiz aniq ko'ringan, och fondagi rasmingizni yuboring "
-                           "(pasport yoki hujjat rasmi kabi). Rasm barcha sertifikatlaringizga qo'yiladi.\n\n"
-                           "Bekor qilish: /start")
+    await c.message.answer(_PHOTO_ASK)
 
 
 @router.message(Cab.photo, F.photo)

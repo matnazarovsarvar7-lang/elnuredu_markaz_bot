@@ -11,6 +11,11 @@ GET  /o/r                   — natija sahifasi (mini-ilova)
 POST /o/api/result          — {init, z}: natija, bo'limlar, savollar xaritasi, taqsimot (faqat o'zi yoki ota-onasi)
 GET  /o/api/page?…          — yakunlangan imtihonda savol sahifalari ham ochiladi (ko'rib chiqish uchun)
 GET  /o/api/sol?m&z&t&p     — ustoz yuklagan yechimlar PDF sahifasi (faqat yakundan keyin)
+
+Qatnashchi kabineti (bosh sahifa, maqsad):
+GET  /o/c                   — kabinet sahifasi (mini-ilova)
+POST /o/api/home            — {init}: maqsad, Maqsad yo'li, yaqin imtihon, oxirgi natija, imtihonlar, natijalar, profil
+POST /o/api/goal            — {init, goal}: maqsadni saqlash (faqat o'zi uchun)
 """
 from __future__ import annotations
 
@@ -34,6 +39,7 @@ from app.logic import moc as M
 log = logging.getLogger("online")
 PAGE = Path(__file__).parent / "web" / "online.html"
 RPAGE = Path(__file__).parent / "web" / "result.html"
+CPAGE = Path(__file__).parent / "web" / "cabinet.html"
 CACHE = Path("/tmp/elnur-online")
 _LOCKS: dict[str, asyncio.Lock] = {}
 
@@ -314,6 +320,161 @@ async def sol(req: web.Request) -> web.Response:
     return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
 
 
+# ======================= qatnashchi kabineti: bosh sahifa va maqsad =======================
+async def cabinet_page(req: web.Request) -> web.Response:
+    return web.Response(text=CPAGE.read_text(encoding="utf-8"), content_type="text/html",
+                        headers={"Cache-Control": "no-store"})
+
+
+async def _my_rows(s, tg: int) -> list[tuple[MocSeat, Moc]]:
+    """Qatnashchining online imtihon o'rinlari (yangisi birinchi). Boshqa odamniki hech qachon kirmaydi."""
+    from sqlalchemy import select
+    from app.bot import online as O
+    rows = (await s.execute(select(MocSeat, Moc).join(Moc, Moc.id == MocSeat.moc_id)
+                            .where(MocSeat.tg_id == tg).order_by(Moc.date.desc(), MocSeat.id.desc()).limit(60))).all()
+    return [(z, m) for z, m in rows if O.is_online(m)]
+
+
+async def _cab_user(req: web.Request):
+    d = await _body(req)
+    user = check_init(str(d.get("init", "")), max_age=7 * 24 * 3600)
+    if not user:
+        return d, 0
+    return d, int(user.get("id", 0))
+
+
+def _exam_state(moc: Moc, z: MocSeat) -> str:
+    from app.bot import online as O
+    if moc.status == "yakun":
+        return "done" if z.result else "closed"
+    if O.zinfo(z).get("submitted"):
+        return "submitted"
+    st, end, _, _ = O.times(moc)
+    t = O.now()
+    return "soon" if t < st else "live" if t < end else "closed"
+
+
+async def home(req: web.Request) -> web.Response:
+    from sqlalchemy import func, select
+    from app.bot import online as O
+    from app.db.models import Certificate, Setting
+    from app.logic import attest as AT
+    from app.logic import goal as G
+    from app.logic import result_view as RV
+    _, tg = await _cab_user(req)
+    if not tg:
+        return _err("Telegram orqali oching", 403)
+    async with Session() as s:
+        rows = await _my_rows(s, tg)
+        if not rows:
+            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        grow = await s.get(Setting, f"goal:{tg}")
+        sub = await s.get(Setting, "subjects_active")
+        active = G.active_subjects(sub.value if sub else None)
+        ncert = (await s.execute(select(func.count()).select_from(Certificate)
+                                 .where(Certificate.seat_id.in_([z.id for z, _ in rows])))).scalar() or 0
+        photo = bool(await s.get(Setting, f"cphoto:{tg}"))
+        can_attest = any((m.meta or {}).get("attest") for _, m in rows)
+        goal = G.clean_goal((grow.value if grow else None) or {}, active, can_attest) if grow else None
+        # tugagan imtihonlar (maqsad fani bo'yicha), yangisi birinchi
+        fin = []
+        for z, m in rows:
+            if m.status != "yakun" or not z.result:
+                continue
+            sp = M.parse_spec(m.spec)
+            if sp.mode not in ("rasch", "shkala", "ball"):
+                continue
+            att = bool((m.meta or {}).get("attest"))
+            if goal and goal["exam"] == "attest" and not att:
+                continue
+            if goal and goal["exam"] == "milliy":
+                fan = G.subject_of(m.title, m.meta)
+                if att or fan not in (None, goal["fan"]):
+                    continue
+            fin.append((z, m, sp))
+        last = None
+        if fin:
+            z, m, sp = fin[0]
+            res = z.result or {}
+            n = (await s.execute(select(func.count()).select_from(MocSeat).where(
+                MocSeat.moc_id == m.id, MocSeat.result.is_not(None), MocSeat.absent.is_(False)))).scalar() or 0
+            weak, _ = RV.weak_topics(res)
+            secs = [{"name": x["name"], "pct": round(100 * (x.get("raw") or 0) / x["raw_max"])}
+                    for x in res.get("sections", []) if x.get("raw_max")]
+            last = {"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": res.get("total", 0),
+                    "total_max": res.get("total_max", 0), "level": res.get("level") or "", "rank": res.get("rank"),
+                    "n": n, "sections": secs, "weak": weak[0] if weak else None}
+    total = last["total"] if last else None
+    out_goal = None
+    pth = None
+    stage = None
+    if goal and goal["exam"] == "milliy":
+        pth = G.path(total, goal["level"])
+        pth["delta"] = G.month_delta([(m.date, (z.result or {}).get("total", 0)) for z, m, _ in fin])
+        out_goal = {**goal, "tip": None if goal["margin_declined"] else G.margin_tip(goal["level"])}
+    elif goal:
+        out_goal = goal
+        if last:
+            stage = {"t80": AT.to_stage1(last["total"], last["total_max"]), "max": AT.STAGE1,
+                     "cat": AT.CATS.get(goal["level"], "")}
+    # yaqin imtihon: faqat o'zi yozilganlardan eng yaqini
+    t = O.now()
+    best = None
+    for z, m in rows:
+        if m.status != "tayyor":
+            continue
+        st, end, minutes, _ = O.times(m)
+        if t >= end or O.zinfo(z).get("submitted"):
+            continue
+        if best is None or st < best[2]:
+            best = (z, m, st, minutes)
+    nxt = None
+    if best:
+        z, m, st, minutes = best
+        sp = M.parse_spec(m.spec)
+        nxt = {"m": m.id, "z": z.id, "title": m.title, "fan": G.subject_of(m.title, m.meta) or "",
+               "n_q": sp.n_questions, "minutes": minutes, "start": f"{st:%d.%m %H:%M}", "cd": G.countdown(st, t),
+               "pay": bool(m.price and z.paid < m.price), "state": _exam_state(m, z)}
+    exams = [{"m": m.id, "z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "state": _exam_state(m, z),
+              "total": (z.result or {}).get("total") if z.result else None,
+              "level": (z.result or {}).get("level") or ""} for z, m in rows]
+    history = [{"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": (z.result or {}).get("total", 0),
+                "max": (z.result or {}).get("total_max", 0), "level": (z.result or {}).get("level") or ""}
+               for z, m in rows if m.status == "yakun" and z.result]
+    name = next((z.name for z, _ in rows if z.name), "")
+    return web.json_response({
+        "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage,
+        "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
+        "meta": {"subjects": active, "can_attest": can_attest,
+                 "levels": [{"name": n, "need": a} for a, n in G.levels()],
+                 "cats": AT.CATS if can_attest else {}}})
+
+
+async def goal_save(req: web.Request) -> web.Response:
+    from app.db.models import Setting
+    from app.logic import goal as G
+    d, tg = await _cab_user(req)
+    if not tg:
+        return _err("Telegram orqali oching", 403)
+    async with Session() as s:
+        rows = await _my_rows(s, tg)
+        if not rows:
+            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        sub = await s.get(Setting, "subjects_active")
+        active = G.active_subjects(sub.value if sub else None)
+        can_attest = any((m.meta or {}).get("attest") for _, m in rows)
+        g = G.clean_goal(d.get("goal") or {}, active, can_attest)
+        if not g:
+            return _err("Maqsadni to'liq tanlang", 400)
+        row = await s.get(Setting, f"goal:{tg}")
+        if row:
+            row.value = g
+        else:
+            s.add(Setting(key=f"goal:{tg}", value=g))
+        await s.commit()
+    return web.json_response({"ok": True, "goal": g})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/app", app_page)
     app.router.add_post("/o/api/start", start)
@@ -323,3 +484,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/r", result_page)
     app.router.add_post("/o/api/result", result)
     app.router.add_get("/o/api/sol", sol)
+    app.router.add_get("/o/c", cabinet_page)
+    app.router.add_post("/o/api/home", home)
+    app.router.add_post("/o/api/goal", goal_save)

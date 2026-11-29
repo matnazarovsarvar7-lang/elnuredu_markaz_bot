@@ -67,6 +67,10 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
         from app.bot.online import register_start
         if await register_start(m, state, int(arg[1:])):
             return
+    if arg == "cph" and state:                               # kabinet Profili: sertifikat uchun rasm
+        from app.bot.cabinet import photo_start
+        if await photo_start(m, state):
+            return
     if arg.startswith("c") and "_" in arg:                   # sertifikat QR: haqiqiyligini tekshirish
         from app.bot.certs import verify
         if await verify(m, arg):

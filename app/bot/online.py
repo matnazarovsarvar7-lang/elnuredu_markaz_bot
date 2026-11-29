@@ -1093,8 +1093,14 @@ async def guest_home(m: Message) -> bool:
                  if any(t.get("tg") == m.from_user.id for t in ((p.meta or {}).get("olimp") or {}).get("teachers") or [])]
     if not rows and not teach:
         return False
-    kb = [[IB(text=f"{'✅' if moc.status == 'yakun' else '🎓'} {moc.title[:40]}", callback_data=f"onme:{z.id}")]
-          for z, moc in rows]
+    kb = []
+    if any(is_online(moc) for _, moc in rows):
+        from app.bot.cabinet import _uname, cabinet_url
+        url = cabinet_url(await _uname(m.bot))
+        if url:
+            kb.append([IB(text="🏠 Kabinetim", web_app=WebAppInfo(url=url))])
+    kb += [[IB(text=f"{'✅' if moc.status == 'yakun' else '🎓'} {moc.title[:40]}", callback_data=f"onme:{z.id}")]
+           for z, moc in rows]
     kb += [[IB(text=f"👩‍🏫 {p.title[:36]} — o'quvchilarim", callback_data=f"olmy:{p.id}")] for p in teach]
     if rows:
         kb.append([IB(text="🖼 Sertifikat uchun rasmim", callback_data="cph")])
