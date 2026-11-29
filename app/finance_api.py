@@ -129,8 +129,53 @@ async def debts(req: web.Request) -> web.Response:
                               "total": total if role != "admin" else None}, headers={"Cache-Control": "no-store"})
 
 
+async def exp_info(req: web.Request) -> web.Response:
+    from app.bot.finance import categories
+    from app.bot.vault import boss_balance, card_balance, petty_balance
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        cats = await categories(s)
+        pb = await petty_balance(s)
+        bb, cb = (await boss_balance(s), await card_balance(s)) if role == "rahbar" else (None, None)
+    return web.json_response({"ok": True, "role": role, "cats": cats, "petty": pb, "boss": bb, "card": cb},
+                             headers={"Cache-Control": "no-store"})
+
+
+async def exp_save(req: web.Request) -> web.Response:
+    """Xarajat kiritish: chek rasmi (token) yoki «chek yo'q» (nochek=true). `finance.enter_expense`."""
+    from app import upload_api as UP
+    from app.bot.finance import enter_expense
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    try:
+        amount = int(d.get("amount"))
+    except (TypeError, ValueError):
+        return OA._err("Summa noto'g'ri", 400)
+    note = str(d.get("note") or "").strip()
+    if len(note) < 3:
+        return OA._err("Izohni yozing (nima olindi, kimdan)", 400)
+    fid = None
+    token = str(d.get("token") or "")
+    if token:
+        got = UP.take(tg, token)
+        if not got:
+            return OA._err("Chek rasmi eskirgan. Qaytadan yuklang.", 410)
+        fid = got[0]
+    elif not d.get("nochek"):
+        return OA._err("Chek rasmini yuklang yoki «chek yo'q» ni belgilang", 400)
+    r = await enter_expense(req.app["bot"], tg, str(d.get("cat") or ""), amount, note, str(d.get("method") or "naqd"), fid)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "status": r["status"], "need": r["need"], "left": r["left"]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
     app.router.add_post("/o/api/fin/pay", pay)
     app.router.add_post("/o/api/fin/debts", debts)
+    app.router.add_post("/o/api/fin/exp/info", exp_info)
+    app.router.add_post("/o/api/fin/exp", exp_save)

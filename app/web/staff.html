@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'ld') { LD = null; LDMSG = ''; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'ld') { LD = null; LDMSG = ''; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -319,12 +319,65 @@ function vLd() {
     <button class="btn" style="background:transparent;color:var(--navy)" onclick="ldSet(${x.id}, 'rad')">Rad etildi</button></section>`).join('');
   return `<section class="hero"><div class="hk">Arizalar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${LD.items.length}</span><span class="mut">ta ochiq</span></div><div class="mut">Shu oy: ${LD.month_total} ta, o‘quvchi bo‘lgani: ${LD.month_conv} ta</div></section>${msg}${rows || '<div class="empty">Ochiq ariza yo‘q ✅</div>'}`;
 }
-function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
+
+let EX = null, EXS = {cat: '', amount: '', note: '', method: 'naqd', blob: null, fname: '', nochek: false, busy: false, msg: '', err: ''};
+async function loadEx() { const r = await api('/o/api/fin/exp/info', {}); EX = r.ok ? r : {err: r.error || 'Xatolik', cats: []}; if (tab === 'talk') render(); }
+function exSet(k, v) { EXS[k] = k === 'amount' ? v.replace(/\D/g, '') : v; if (k === 'cat' || k === 'method' || k === 'nochek') render(); else { const b = document.getElementById('exb'); if (b) b.disabled = !exReady(); const c = document.getElementById('exa'); if (c && k === 'amount') c.textContent = EXS.amount ? som(+EXS.amount) : ''; } }
+function exReady() { return !EXS.busy && EXS.cat && +EXS.amount > 0 && EXS.note.trim().length >= 3 && (EXS.blob || EXS.nochek); }
+async function exFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; EXS.err = ''; EXS.msg = '';
+  try { EXS.blob = f.type === 'application/pdf' ? f : await shrink(f); EXS.fname = f.name || 'chek'; EXS.nochek = false; } catch (e) { EXS.blob = null; EXS.err = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang yoki PDF yuboring.'; }
+  render();
+}
+function shrink(f) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { const m = 1600, s = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob((b) => b ? res(b) : rej(new Error('x')), 'image/jpeg', 0.85); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('x')); };
+    img.src = url;
+  });
+}
+function exSend() {
+  if (!exReady()) return;
+  ask(`${EXS.cat}: ${som(+EXS.amount)} xarajat kiritilsinmi?`, async () => {
+    EXS.busy = true; EXS.err = ''; render();
+    try {
+      let token = '';
+      if (EXS.blob) {
+        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': EXS.blob.type || 'image/jpeg'}, body: EXS.blob}).then((x) => x.json());
+        if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi'); token = up.token;
+      }
+      const r = await api('/o/api/fin/exp', {cat: EXS.cat, amount: +EXS.amount, note: EXS.note, method: EXS.method, token, nochek: !EXS.blob});
+      if (!r.ok) throw new Error(r.error || 'Xatolik');
+      const m = r.status === 'tasdiq' ? 'Xarajat saqlandi ✅' + (r.left !== null && r.left !== undefined ? ` Xarajat pulingizda qoldi: ${som(r.left - +EXS.amount)}.` : '') : `Xarajat pulingiz yetmaydi. Rahbardan ${som(r.need)} so‘raldi — rahbar pul bergach xarajat o‘tadi.`;
+      EXS = {cat: '', amount: '', note: '', method: 'naqd', blob: null, fname: '', nochek: false, busy: false, msg: m, err: ''}; EX = null;
+    } catch (e) { EXS.err = String(e.message || e).slice(0, 160); EXS.busy = false; }
+    render();
+  });
+}
+function vExp() {
+  if (EX === null) { loadEx(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (EX.err) return `<div class="priv" style="margin-top:14px"><span>${esc(EX.err)}</span></div>`;
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)', inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif';
+  const bal = EX.role === 'moliya' ? (EX.petty === null ? 'Xarajat puli hali yo‘q — rahbar bergach kiritiladi.' : `Xarajat pulingiz: ${som(EX.petty)}`) : (EX.boss === null ? '' : `Qo‘lingizda: ${som(EX.boss)} · Kartada: ${som(EX.card || 0)}`);
+  const blocked = EX.role === 'moliya' && EX.petty === null;
+  return `${EXS.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(EXS.msg)}</span></div>` : ''}${EXS.err ? `<div class="priv" style="margin-top:14px"><span>${esc(EXS.err)}</span></div>` : ''}
+  <section class="card"><div class="k">Xarajat kiritish</div><div class="sub">${esc(bal)}</div>
+    <select onchange="exSet('cat', this.value)" style="${inp}"><option value="">Xarajat turi…</option>${EX.cats.map((c) => `<option ${EXS.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <input inputmode="numeric" autocomplete="off" value="${esc(EXS.amount)}" oninput="exSet('amount', this.value)" placeholder="Summa, masalan 150000" style="${inp};font-weight:600;font-size:20px"><div class="sub" id="exa">${EXS.amount ? som(+EXS.amount) : ''}</div>
+    <input value="${esc(EXS.note)}" maxlength="280" oninput="exSet('note', this.value)" placeholder="Izoh: nima olindi, kimdan" style="${inp}">
+    ${EX.role === 'rahbar' ? `<select onchange="exSet('method', this.value)" style="${inp}"><option value="naqd" ${EXS.method === 'naqd' ? 'selected' : ''}>Naqd — qo‘limdagi puldan</option><option value="bank" ${EXS.method !== 'naqd' ? 'selected' : ''}>Bank / karta orqali</option></select>` : ''}
+    <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">${EXS.blob ? '✅ ' + esc(EXS.fname) + ' — boshqasi' : '📷 Chek rasmini tanlash'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="exFile(this)"></label>
+    ${EXS.blob ? '' : `<label class="sub" style="display:flex;gap:8px;align-items:center"><input type="checkbox" ${EXS.nochek ? 'checked' : ''} onchange="exSet('nochek', this.checked)"> Chek yo‘q (rahbar tekshiradi)</label>`}
+    <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
+}
+function vTalk() {
+  if (['moliya', 'rahbar'].includes(D.role)) return vExp() + `<div class="priv">${ic('shield')}<span>Boshqa amallar: botdagi menyu.</span></div>`; return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
   a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, talk: vTalk}[tab])());
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ...(['admin', 'rahbar'].includes(D.role) ? [['ld', 'users', 'Arizalar']] : []), ...(['moliya', 'rahbar'].includes(D.role) ? [['pay', 'wallet', 'To‘lov']] : []), ...(['moliya', 'rahbar'].includes(D.role) || (D.role === 'admin' && D.debts !== null) ? [['debt', 'doc', 'Qarz']] : []), ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ...(['admin', 'rahbar'].includes(D.role) ? [['ld', 'users', 'Arizalar']] : []), ...(['moliya', 'rahbar'].includes(D.role) ? [['pay', 'wallet', 'To‘lov']] : []), ...(['moliya', 'rahbar'].includes(D.role) || (D.role === 'admin' && D.debts !== null) ? [['debt', 'doc', 'Qarz']] : []), ['talk', 'chat', ['moliya', 'rahbar'].includes(D.role) ? 'Xarajat' : 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
 load();
 </script>

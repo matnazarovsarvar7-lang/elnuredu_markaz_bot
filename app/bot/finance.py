@@ -180,32 +180,61 @@ async def exp_save(m: Message, state: FSMContext, bot: Bot) -> None:
         await m.answer("Chekni rasm yoki PDF fayl qilib yuboring yoki «chek yo'q» deb yozing.")
         return
     await state.clear()
+    r = await enter_expense(bot, m.from_user.id, d["cat"], d["amount"], d["note"], d.get("method", "naqd"), fid,
+                            d.get("link"))
+    if r.get("err"):
+        await m.answer(f"❌ {r['err']}\nXarajat saqlanmadi.", reply_markup=AGAIN)
+        return
+    if r["boss"]:
+        await m.answer(f"✅ Xarajat saqlandi: {d['cat']} · {S.fmt_som(d['amount'])}" +
+                       (" (bank/karta)" if d.get("method", "naqd") != "naqd" else "") + "." + r["tail"], reply_markup=AGAIN)
+    elif r["status"] == "tasdiq":
+        await m.answer(f"✅ Xarajat: {d['cat']} · {S.fmt_som(d['amount'])}. "
+                       f"Xarajat pulingizda qoldi: {S.fmt_som(r['left'] - d['amount'])}.", reply_markup=AGAIN)
+    else:
+        await m.answer(f"⚠️ Xarajat pulingiz yetmaydi: bor {S.fmt_som(r['left'])}, kerak {S.fmt_som(d['amount'])}.\n"
+                       f"Rahbardan {S.fmt_som(r['need'])} so'raldi. Rahbar pul bergach xarajat o'tadi.",
+                       reply_markup=AGAIN)
+
+
+async def enter_expense(bot: Bot, tg: int, cat: str, amount: int, note: str, method: str, fid: str | None,
+                        link: dict | None = None) -> dict:
+    """Xarajat kiritish (moliya/rahbar). Rahbar — darhol (o'z kassasidan); moliya — kichik kassadan, yetmasa rahbarga so'rov.
+    Bot ham, Mini App ham shuni chaqiradi."""
+    from app.bot.vault import boss_balance, boss_can_pay, low_petty_alert, money_line, petty_balance
+    if not (0 < amount <= 200_000_000) or method not in ("naqd", "bank", "karta"):
+        return {"err": "Summa yoki usul noto'g'ri."}
     t = now().date()
-    from app.bot.vault import boss_balance, petty_balance
     async with Session() as s:
-        who = await S.who_by_tg(s, m.from_user.id)
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
+            return {"err": "Faqat moliya yoki rahbar."}
+        if cat not in await categories(s):
+            return {"err": "Xarajat turi noto'g'ri."}
         boss = who.staff.current_role == "rahbar"
-        method = d.get("method", "naqd")
-        e = Expense(date=t, category=d["cat"], amount=d["amount"], note=d["note"], receipt_file_id=fid,
+        if not boss:
+            method = "naqd"
+        e = Expense(date=t, category=cat, amount=amount, note=note[:300], receipt_file_id=fid,
                     by_id=who.staff.id, method=method)
         if boss:
-            from app.bot.vault import boss_can_pay
-            why = await boss_can_pay(s, d["amount"], method)
+            why = await boss_can_pay(s, amount, method)
             if why and "Avval" not in why:
-                await m.answer(f"❌ {why}\nXarajat saqlanmadi.", reply_markup=AGAIN)
-                return
+                return {"err": why}
             e.source, e.status, e.approved_by = "asosiy", "tasdiq", who.staff.id
             left = None
         else:
-            left = await petty_balance(s) or 0
+            pb = await petty_balance(s)
+            if pb is None:
+                return {"err": "Xarajat puli hali yo'q. Rahbar «Kassa → Moliyaga xarajat puli berish» orqali bergach kiritiladi."}
+            left = pb
             e.source = "kichik"
-            e.status = "tasdiq" if d["amount"] <= left else "kutilmoqda"
+            e.status = "tasdiq" if amount <= left else "kutilmoqda"
         s.add(e)
         await s.flush()
-        await S.audit(s, who.staff, "xarajat", category=d["cat"], amount=d["amount"], status=e.status)
+        await S.audit(s, who.staff, "xarajat", category=cat, amount=amount, status=e.status)
         await s.commit()
         eid, status = e.id, e.status
-        link = d.get("link") or {}
+        link = link or {}
         if link.get("moc"):
             from app.db.models import Moc
             mc = await s.get(Moc, link["moc"])
@@ -214,27 +243,14 @@ async def exp_save(m: Message, state: FSMContext, bot: Bot) -> None:
                 await s.commit()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         name = who.staff.full_name
-        bb = await boss_balance(s)
-        from app.bot.vault import money_line
         ml = await money_line(s)
     if boss:
-        from app.bot.vault import money_line
-        async with Session() as s2:
-            tail = "\n" + await money_line(s2)
-        await m.answer(f"✅ Xarajat saqlandi: {d['cat']} · {S.fmt_som(d['amount'])}" +
-                       (" (bank/karta)" if method != "naqd" else "") + "." + tail, reply_markup=AGAIN)
-        return
+        return {"ok": True, "boss": True, "status": status, "id": eid, "tail": "\n" + ml, "left": None, "need": 0}
     if status == "tasdiq":
-        from app.bot.vault import low_petty_alert
         await low_petty_alert(bot)
-        await m.answer(f"✅ Xarajat: {d['cat']} · {S.fmt_som(d['amount'])}. "
-                       f"Xarajat pulingizda qoldi: {S.fmt_som(left - d['amount'])}.", reply_markup=AGAIN)
-        return
-    need = d["amount"] - left
-    await m.answer(f"⚠️ Xarajat pulingiz yetmaydi: bor {S.fmt_som(left)}, kerak {S.fmt_som(d['amount'])}.\n"
-                   f"Rahbardan {S.fmt_som(need)} so'raldi. Rahbar pul bergach xarajat o'tadi.",
-                   reply_markup=AGAIN)
-    text = (f"🧾 <b>Moliyaning xarajat puli yetmayapti</b> ({name})\n{d['cat']}: <b>{S.fmt_som(d['amount'])}</b>\n{d['note']}\n"
+        return {"ok": True, "boss": False, "status": status, "id": eid, "left": left, "need": 0}
+    need = amount - left
+    text = (f"🧾 <b>Moliyaning xarajat puli yetmayapti</b> ({name})\n{cat}: <b>{S.fmt_som(amount)}</b>\n{note}\n"
             f"Xarajat pulida: {S.fmt_som(left)} · yetmayapti: <b>{S.fmt_som(need)}</b>\n"
             f"{ml}")
     kb = IM(inline_keyboard=[[IB(text=f"💳 {S.fmt_som(need)} berib tasdiqlash", callback_data=f"xk:{eid}")],
@@ -244,6 +260,7 @@ async def exp_save(m: Message, state: FSMContext, bot: Bot) -> None:
             await send_photo(bot, b, fid, text, reply_markup=kb)
         else:
             await send(bot, b, text + "\n(chek yo'q)", reply_markup=kb)
+    return {"ok": True, "boss": False, "status": status, "id": eid, "left": left, "need": need}
 
 
 async def expense_need(eid: int) -> tuple[int | None, str | None]:
