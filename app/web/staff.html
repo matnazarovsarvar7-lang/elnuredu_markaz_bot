@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -168,7 +168,8 @@ const cnt = (n) => `<span class="badge ${n ? '' : 'g'}">${n}</span>`;
 function vFin() {
   const hero = `<section class="hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 Fraunces,serif">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div></section>`;
   const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
-  return hero + list + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.</span></div>`;
+  const ho = `<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('ho')">💼 Kassani topshirish</button>`;
+  return hero + list + ho + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.</span></div>`;
 }
 function vBoss() {
   const hero = `<section class="hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
@@ -487,9 +488,55 @@ function vPl() {
     ${fx ? `<section class="card"><div class="k">Davomatni tuzatish</div>${fx}</section>` : ''}
     <section class="card"><div class="k">Darsni bekor qilish</div><div class="sub">Oyiga 1 tadan ortiq bekor qilish ball kamaytiradi.</div>${gr || '<div class="sub">Guruh yo‘q</div>'}</section>`;
 }
+
+let HO = null, HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''};
+async function loadHo() { const r = await api('/o/api/fin/ho/info', {}); HO = r.ok ? r : {err: r.error || 'Xatolik', pending: []}; if (tab === 'ho') render(); }
+function hoSet(k, v) { HOS[k] = k === 'amount' ? v.replace(/\D/g, '') : v; if (k === 'to') render(); else { const b = document.getElementById('hob'); if (b) b.disabled = !hoReady(); const c = document.getElementById('hoa'); if (c && k === 'amount') c.textContent = HOS.amount ? som(+HOS.amount) : ''; } }
+function hoReady() { return !HOS.busy && +HOS.amount > 0 && (HOS.to === 'rahbar' || HOS.blob); }
+async function hoFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; HOS.err = '';
+  try { HOS.blob = f.type === 'application/pdf' ? f : await shrink(f); HOS.fname = f.name || 'kvitansiya'; } catch (e) { HOS.blob = null; HOS.err = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang yoki PDF yuboring.'; }
+  render();
+}
+function hoSend() {
+  if (!hoReady()) return;
+  ask(`${som(+HOS.amount)} ${HOS.to === 'rahbar' ? 'rahbarga' : 'bankka'} topshirilsinmi?`, async () => {
+    HOS.busy = true; HOS.err = ''; render();
+    try {
+      let token = '';
+      if (HOS.to === 'bank') {
+        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': HOS.blob.type || 'image/jpeg'}, body: HOS.blob}).then((x) => x.json());
+        if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi'); token = up.token;
+      }
+      const r = await api('/o/api/fin/ho/send', {amount: +HOS.amount, to: HOS.to, token});
+      if (!r.ok) throw new Error(r.error || 'Xatolik');
+      HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: `Topshirildi ✅ Rahbar tasdiqlaydi. Sizda qoladi: ${som(r.left)}.`, err: ''}; HO = null;
+    } catch (e) { HOS.err = String(e.message || e).slice(0, 160); HOS.busy = false; }
+    render();
+  });
+}
+function hoCancel(id) {
+  ask('Bu topshirish bekor qilinsinmi?', async () => {
+    const r = await api('/o/api/fin/ho/cancel', {id});
+    HOS.msg = r.ok ? 'Bekor qilindi ↩️' : (r.error || 'Xatolik'); HO = null; render();
+  });
+}
+function vHo() {
+  if (HO === null) { loadHo(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (HO.err) return `<div class="priv" style="margin-top:14px"><span>${esc(HO.err)}</span></div>`;
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)', inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif';
+  const pend = HO.pending.length ? `<section class="card"><div class="k">Rahbar hali tasdiqlamagan</div>${HO.pending.map((h) => `<div class="row"><span style="font-size:15px">${som(h.amount)} · ${h.to === 'bank' ? 'bank' : 'rahbar'} · ${esc(h.at)}</span><button class="btn" style="width:auto;padding:8px 12px;background:transparent;color:var(--navy)" onclick="hoCancel(${h.id})">Bekor</button></div>`).join('')}</section>` : '';
+  return `${HOS.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(HOS.msg)}</span></div>` : ''}${HOS.err ? `<div class="priv" style="margin-top:14px"><span>${esc(HOS.err)}</span></div>` : ''}${pend}
+  <section class="card"><div class="k">Kassani topshirish</div><div class="sub">${HO.expected === null || HO.expected === undefined ? 'Kassa hali boshlanmagan' : 'Sizda o‘quvchilar puli: ' + som(HO.expected)}</div>
+    <input inputmode="numeric" autocomplete="off" value="${esc(HOS.amount)}" oninput="hoSet('amount', this.value)" placeholder="Summa" style="${inp};font-weight:600;font-size:20px"><div class="sub" id="hoa">${HOS.amount ? som(+HOS.amount) : ''}</div>
+    <select onchange="hoSet('to', this.value)" style="${inp}"><option value="rahbar" ${HOS.to === 'rahbar' ? 'selected' : ''}>Rahbarga (muhrlangan konvertda)</option><option value="bank" ${HOS.to === 'bank' ? 'selected' : ''}>Bankka</option></select>
+    ${HOS.to === 'bank' ? `<label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">${HOS.blob ? '✅ ' + esc(HOS.fname) + ' — boshqasi' : '📷 Bank kvitansiyasini tanlash'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="hoFile(this)"></label>` : ''}
+    <button class="btn" id="hob" style="${gold}" ${hoReady() ? '' : 'disabled'} onclick="hoSend()">${HOS.busy ? 'Yuborilmoqda…' : 'Topshirish'}</button></section>
+  <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('home')">Orqaga</button>`;
+}
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

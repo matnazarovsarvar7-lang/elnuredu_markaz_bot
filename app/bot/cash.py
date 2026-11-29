@@ -324,31 +324,37 @@ async def _pending(s) -> list[CashHandover]:
                                  .order_by(CashHandover.id))).scalars())
 
 
-@router.callback_query(F.data.startswith("hoc:"))
-async def ho_cancel(c: CallbackQuery, bot: Bot) -> None:
-    """Moliya: xato yuborilgan (rahbar hali tasdiqlamagan) topshirishni bekor qiladi."""
-    hid = int(c.data.split(":")[1])
+async def cancel_handover(bot: Bot, tg: int, hid: int) -> dict:
+    """Moliya: xato yuborilgan (rahbar hali tasdiqlamagan) topshirishni bekor qiladi (bot va Mini App uchun umumiy)."""
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, tg)
         h = await s.get(CashHandover, hid)
         if not (who.staff and h and h.by_id == who.staff.id):
-            await c.answer("Faqat o'zingiz yuborgan topshirishni bekor qila olasiz.", show_alert=True)
-            return
+            return {"err": "Faqat o'zingiz yuborgan topshirishni bekor qila olasiz."}
         if h.status != "kutilmoqda":
-            await c.answer("Rahbar allaqachon hal qilgan — endi rahbar o'zgartiradi.", show_alert=True)
-            return
+            return {"err": "Rahbar allaqachon hal qilgan — endi rahbar o'zgartiradi."}
         h.status = "rad"
         await S.audit(s, who.staff, "inkassatsiya_bekor", id=h.id, amount=h.amount)
         await s.commit()
         amt, name = h.amount, who.staff.full_name
         exp = await expected_cash(s)
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
-    await c.answer("Bekor qilindi")
-    await c.message.answer(f"↩️ {S.fmt_som(amt)} topshirish bekor qilindi. Sizda o'quvchilar puli: "
-                           f"<b>{S.fmt_som(exp or 0)}</b>.")
     for b in bosses:
         await send(bot, b, f"↩️ {name} {S.fmt_som(amt)} topshirishni bekor qildi (xato yuborilgan). "
                            "Bu pul hali moliyada.")
+    return {"ok": True, "amount": amt, "left": exp or 0}
+
+
+@router.callback_query(F.data.startswith("hoc:"))
+async def ho_cancel(c: CallbackQuery, bot: Bot) -> None:
+    """Moliya: xato yuborilgan topshirishni bekor qiladi."""
+    r = await cancel_handover(bot, c.from_user.id, int(c.data.split(":")[1]))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer("Bekor qilindi")
+    await c.message.answer(f"↩️ {S.fmt_som(r['amount'])} topshirish bekor qilindi. Sizda o'quvchilar puli: "
+                           f"<b>{S.fmt_som(r['left'])}</b>.")
 
 
 _HOQ: dict[int, float] = {}
@@ -437,29 +443,32 @@ async def ho_receipt(m: Message, state: FSMContext, bot: Bot) -> None:
     await _ho_save(m, state, bot, m.from_user.id, "bank", rc[0])
 
 
-async def _ho_save(msg: Message, state: FSMContext, bot: Bot, tg: int, to: str, fid: str | None) -> None:
-    d = await state.get_data()
-    await state.clear()
+async def send_handover(bot: Bot, tg: int, amount: int, to: str, fid: str | None) -> dict:
+    """Kassani topshirish (bot va Mini App uchun umumiy). Faqat moliya; bankka — kvitansiya shart."""
+    if to not in ("rahbar", "bank"):
+        return {"err": "Kimga topshirilishini tanlang."}
+    if to == "bank" and not fid:
+        return {"err": "Bank kvitansiyasini yuboring."}
+    if not isinstance(amount, int) or amount <= 0:
+        return {"err": "Summa noto'g'ri."}
     async with Session() as s:
         who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role == "moliya"):
+            return {"err": "Faqat moliya topshiradi."}
         exp = await expected_cash(s)
-        if exp is not None and d["amount"] > exp:      # oxirgi tekshiruv: ikki marta bosish, eski tugma
-            await msg.answer(f"⚠️ Topshirilmadi: sizda o'quvchilar puli {S.fmt_som(exp)} qolgan, "
-                             f"{S.fmt_som(d['amount'])} ko'p. «💼 Kassani topshirish» ni qayta oching.")
-            return
+        if exp is not None and amount > exp:      # oxirgi tekshiruv: ikki marta bosish, eski tugma
+            return {"err": f"Topshirilmadi: sizda o'quvchilar puli {S.fmt_som(exp)} qolgan, {S.fmt_som(amount)} ko'p."}
         others = await _pending(s)
-        h = CashHandover(amount=d["amount"], to_kind=to, receipt_file_id=fid, by_id=who.staff.id)
+        h = CashHandover(amount=amount, to_kind=to, receipt_file_id=fid, by_id=who.staff.id)
         s.add(h)
         await s.flush()
-        await S.audit(s, who.staff, "inkassatsiya", amount=d["amount"], to=to)
+        await S.audit(s, who.staff, "inkassatsiya", amount=amount, to=to)
         await s.commit()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         hid, name = h.id, who.staff.full_name
-    left = (exp or 0) - d["amount"]
-    await msg.answer(f"✅ {S.fmt_som(d['amount'])} topshirildi deb qayd etildi. Rahbar tasdiqlaydi.\n"
-                     f"Sizda qoladi: {S.fmt_som(left)}.\nXato bo'lsa: «💼 Kassani topshirish» → «↩️ bekor qilish».")
+    left = (exp or 0) - amount
     kb = _decide_kb(hid)
-    text = (f"💼 <b>Inkassatsiya</b>\n{name}: <b>{S.fmt_som(d['amount'])}</b> → "
+    text = (f"💼 <b>Inkassatsiya</b>\n{name}: <b>{S.fmt_som(amount)}</b> → "
             + ("sizga (konvertda)" if to == "rahbar" else "bankka (kvitansiya ilova)")
             + f"\nMoliyada shundan keyin qoladi: {S.fmt_som(left)}"
             + "\n\n🧮 Konvertni sanang va qo'lingizga kelgan summaga qarab tasdiqlang — bu kunlik kassa tekshiruvi.")
@@ -472,6 +481,18 @@ async def _ho_save(msg: Message, state: FSMContext, bot: Bot, tg: int, to: str, 
             from app.bot.notify import send_photo
             await send_photo(bot, b, fid, text)
         await send(bot, b, text if not fid else "Tasdiqlang:", reply_markup=kb)
+    return {"ok": True, "left": left, "id": hid}
+
+
+async def _ho_save(msg: Message, state: FSMContext, bot: Bot, tg: int, to: str, fid: str | None) -> None:
+    d = await state.get_data()
+    await state.clear()
+    r = await send_handover(bot, tg, d["amount"], to, fid)
+    if r.get("err"):
+        await msg.answer(f"⚠️ {r['err']} «💼 Kassani topshirish» ni qayta oching.")
+        return
+    await msg.answer(f"✅ {S.fmt_som(d['amount'])} topshirildi deb qayd etildi. Rahbar tasdiqlaydi.\n"
+                     f"Sizda qoladi: {S.fmt_som(r['left'])}.\nXato bo'lsa: «💼 Kassani topshirish» → «↩️ bekor qilish».")
 
 
 def _decide_kb(hid: int) -> IM:

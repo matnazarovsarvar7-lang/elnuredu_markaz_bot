@@ -172,6 +172,60 @@ async def exp_save(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "status": r["status"], "need": r["need"], "left": r["left"]})
 
 
+async def ho_info(req: web.Request) -> web.Response:
+    """Moliya: topshirish mumkin bo'lgan summa va rahbar hali tasdiqlamagan topshirishlar."""
+    from app.bot.cash import _pending, expected_cash
+    d, tg, role, err = await _staff(req, ("moliya",))
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        who = await S.who_by_tg(s, tg)
+        exp = await expected_cash(s)
+        pend = [h for h in await _pending(s) if h.by_id == who.staff.id]
+        return web.json_response({"ok": True, "expected": exp, "pending": [
+            {"id": h.id, "amount": h.amount, "to": h.to_kind, "at": f"{h.created_at:%d.%m %H:%M}"} for h in pend]},
+            headers={"Cache-Control": "no-store"})
+
+
+async def ho_send(req: web.Request) -> web.Response:
+    """Kassani topshirish: `cash.send_handover` (bankka — kvitansiya rasmi tokeni bilan)."""
+    from app import upload_api as UP
+    from app.bot.cash import send_handover
+    d, tg, role, err = await _staff(req, ("moliya",))
+    if err is not None:
+        return err
+    try:
+        amount = int(d.get("amount"))
+    except (TypeError, ValueError):
+        return OA._err("Summa noto'g'ri", 400)
+    to = str(d.get("to") or "")
+    fid = None
+    if to == "bank":
+        got = UP.take(tg, str(d.get("token") or ""))
+        if not got:
+            return OA._err("Kvitansiya rasmini yuklang (yoki eskirgan — qaytadan yuklang)", 410)
+        fid = got[0]
+    r = await send_handover(req.app["bot"], tg, amount, to, fid)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "left": r["left"]})
+
+
+async def ho_cancel(req: web.Request) -> web.Response:
+    from app.bot.cash import cancel_handover
+    d, tg, role, err = await _staff(req, ("moliya",))
+    if err is not None:
+        return err
+    try:
+        hid = int(d.get("id"))
+    except (TypeError, ValueError):
+        return OA._err("Topshirish topilmadi", 404)
+    r = await cancel_handover(req.app["bot"], tg, hid)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "left": r["left"]})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
@@ -179,3 +233,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/debts", debts)
     app.router.add_post("/o/api/fin/exp/info", exp_info)
     app.router.add_post("/o/api/fin/exp", exp_save)
+    app.router.add_post("/o/api/fin/ho/info", ho_info)
+    app.router.add_post("/o/api/fin/ho/send", ho_send)
+    app.router.add_post("/o/api/fin/ho/cancel", ho_cancel)
