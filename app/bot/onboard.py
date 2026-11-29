@@ -42,7 +42,7 @@ WELCOME = (f"✨ <b>{settings.center_name}</b>\n\n"
 CONSENT = ("🔒 <b>Ma'lumotlaringiz xavfsizligi</b>\n\n"
            "Faqat <b>ism-familiya</b> va <b>telefon raqamingiz</b> so'raladi.\n"
            "• Natijalaringiz faqat sizga ko'rinadi; boshqa qatnashchilar sizni ko'rmaydi.\n"
-           "• Ota-onangizga o'zingiz xohlasangiz yuborasiz — o'zi avtomatik ketmaydi.\n"
+           "• Natijangizni kimgadir yuborish — faqat sizning xohishingiz bilan.\n"
            "• Ma'lumotlaringizni istalgan vaqtda /ochir buyrug'i bilan o'chirasiz.\n\n"
            "Davom etish orqali shu shartlarga rozilik bildirasiz.")
 
