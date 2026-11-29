@@ -88,7 +88,7 @@ nav button.on{color:var(--gold);font-weight:600}
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#F6F1E7'); tg.setBackgroundColor('#F6F1E7'); } catch (e) {} }
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
-let D = null, tab = 'home', G = null, saving = false, exSub = 'moc', ARX = null, arxF = 'all', REJ = null, REJM = 'real';
+let D = null, tab = 'home', G = null, saving = false, exSub = 'moc', ARX = null, arxF = 'all', REJ = null, REJM = 'real', NURD = null, NURERR = '';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (x) => (Math.round(x * 10) / 10).toString();
 const ico = {
@@ -169,10 +169,10 @@ function render() {
   n.innerHTML = [['home', 'Asosiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalarim'], ['profile', 'Profil']]
     .map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''} onclick="go('${k}')">${svg(ico[k])}${t}</button>`).join('');
   if (tab === 'exams' && exSub === 'arx' && !ARX && !ARXL) loadArx();
-  a.innerHTML = {home: vHome, exams: vExams, results: vResults, profile: vProfile}[tab]();
+  a.innerHTML = (tab === 'home' && NURD) ? vNur() : {home: vHome, exams: vExams, results: vResults, profile: vProfile}[tab]();
   window.scrollTo(0, 0);
 }
-function go(k) { tab = k; REJ = null; render(); }
+function go(k) { tab = k; REJ = null; NURD = null; render(); }
 function openRes(z, share) { location.href = '/o/r?z=' + z + (share ? '&share=1' : '') + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function openBot(p) { if (tg && BOT) tg.openTelegramLink('https://t.me/' + BOT + '?start=' + p); else if (tg) tg.close(); }
 const stTxt = {soon: ['Boshlanmagan', 'n'], live: ['Davom etmoqda', 'w'], submitted: ['Topshirdingiz', ''], done: ['Natija tayyor', ''], closed: ['Yakunlangan', 'n']};
@@ -242,7 +242,49 @@ function vLast() {
     ${l.sections.length ? `<div style="margin-top:16px;display:flex;flex-direction:column;gap:10px">${l.sections.map((s) => `<div><div class="row" style="font-size:13px"><span>${esc(s.name)}</span><b>${s.pct}%</b></div><div class="track"><i style="width:${s.pct}%"></i></div></div>`).join('')}</div>` : ''}
     ${l.weak ? `<div class="tip">Eng ko‘p xato: <b>${esc(l.weak.name)}</b> — ${l.weak.n} savoldan ${l.weak.miss} tasi. Shu mavzuni takrorlang.</div>` : ''}</section>`;
 }
-function vHome() { return vHead() + vPath() + vNext() + vLast(); }
+function vNurCard() {
+  return `<section class="card" aria-label="Nur"><div class="row"><div class="k">Nur</div><button style="background:none;border:0;font-weight:600;font-size:13px;cursor:pointer;min-height:44px" onclick="openNur()">Batafsil</button></div>
+    <div style="display:flex;align-items:baseline;gap:8px"><b class="serif" style="font-size:34px;color:var(--navy)">${num(D.nur || 0)}</b><span style="font-size:13px;color:var(--muted)">Nur</span></div>
+    <div class="sub">Do‘stingiz birinchi imtihonini tugatsa, ikkalangiz bonus olasiz.</div>
+    <button class="btn d" style="margin-top:12px" onclick="openNur()">Do‘st taklif qilish</button></section>`;
+}
+async function openNur() {
+  NURERR = ''; NURD = {loading: true}; render();
+  const r = await api('/o/api/nur', {});
+  if (!r.ok) { NURD = null; NURERR = r.error || 'Yuklab bo‘lmadi'; render(); return; }
+  NURD = r; render();
+}
+function nurShare() {
+  const u = NURD.link; if (!u) return;
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(u) + '&text=' + encodeURIComponent('Men ELNUR EDU imtihonlarida tayyorlanyapman. Sen ham sinab ko‘r:');
+  if (tg) tg.openTelegramLink(url); else window.open(url);
+}
+async function nurCopy() {
+  try { await navigator.clipboard.writeText(NURD.link); NURD.copied = true; } catch (e) { NURD.copied = false; NURD.copyFail = true; }
+  render();
+}
+const frSt = {joined: ['Botga kirdi', 'n'], reg: ['Imtihonga yozildi', 'w'], bonus: ['Bonus berildi', ''], cap: ['Oylik chegaradan oshgan', 'n']};
+function vNur() {
+  const x = NURD, back = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+  const head = `<div class="head"><button style="width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer" onclick="NURD=null;render()" aria-label="Orqaga">${back}</button><div class="t"><small>Do‘st taklifi</small><b>Nur</b></div></div>`;
+  if (x.loading) return head + '<div class="empty">Yuklanmoqda…</div>';
+  const friends = x.friends.length ? x.friends.map((f) => `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft)"><b style="font-size:14px">${esc(f.name)}</b><span class="badge ${frSt[f.state][1]}">${frSt[f.state][0]}</span></div>`).join('')
+    : '<div class="sub">Hali do‘st taklif qilmagansiz.</div>';
+  const hist = x.history.length ? x.history.map((h) => `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div><b style="font-size:14px">${esc(h.reason)}</b><div style="font-size:12px;color:var(--muted)">${esc(h.date)}</div></div><b style="color:var(--green)">+${h.amount}</b></div>`).join('')
+    : '<div class="sub">Hali Nur yo‘q.</div>';
+  return head + `<section class="hero"><div class="k">Balans</div><div class="big">${num(x.balance)} <span>Nur</span></div>
+      <div class="foot"><div>Do‘st birinchi imtihonini tugatsa, ikkalangizga <b>+${x.bonus}</b> Nur</div></div></section>
+    <section class="card"><div class="k">Taklif havolasi</div>
+      ${x.link ? `<div style="margin-top:8px;padding:12px;border-radius:14px;background:var(--soft);font-size:13px;word-break:break-all">${esc(x.link)}</div>
+      <button class="btn d" style="margin-top:12px" onclick="nurShare()">Telegramda yuborish</button>
+      <button class="btn l" style="margin-top:8px" onclick="nurCopy()">${x.copied ? 'Nusxalandi ✓' : 'Havolani nusxalash'}</button>
+      ${x.copyFail ? '<div class="sub">Nusxalab bo‘lmadi. Havolani qo‘lda belgilab nusxalang.</div>' : ''}`
+      : '<div class="sub">Hozircha ishlamayapti, keyinroq urinib ko‘ring.</div>'}
+      <div class="sub">Do‘st yangi bo‘lishi kerak. Bonus imtihon natijasi e‘lon qilingach beriladi. Oyiga ${x.cap} tagacha do‘st uchun.</div></section>
+    <section class="card"><div class="k">Do‘stlarim</div><div style="margin-top:4px">${friends}</div></section>
+    <section class="card"><div class="k">Tarix</div><div style="margin-top:4px">${hist}</div></section>`;
+}
+function vHome() { return vHead() + vPath() + vNext() + vLast() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
 
 let ARXL = false;
 async function loadArx() {

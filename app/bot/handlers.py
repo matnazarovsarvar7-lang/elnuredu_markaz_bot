@@ -51,6 +51,9 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
     if state:
         await state.clear()   # boshlangan har qanday amal bekor bo'ladi
     arg = (m.text or "").split(maxsplit=1)[1] if len((m.text or "").split()) > 1 else ""
+    if arg.startswith("i") and arg[1:].isdigit():            # do'st taklifi (Nur): jim qayd qilinadi, oqim davom etadi
+        from app.bot.nur import register_invite
+        await register_invite(m.from_user.id, int(arg[1:]))
     if arg.startswith("r") and "_" in arg and bot:          # MOC chiptasi: natijani Telegramda olish
         from app.bot.moc import claim
         if await claim(m, arg, bot):

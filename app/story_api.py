@@ -55,7 +55,7 @@ async def _data(s, tg: int, zid: int, v: str, hs: int, hn: int, bot):
     uname = await _uname(bot)
     d = {"name": "Qatnashchi" if hn else (z.name or "Qatnashchi"), "title": moc.title, "date": f"{moc.date:%d.%m.%Y}",
          "level": level, "total": None if hs else total, "path": G.path(total, gl), "growth": gr,
-         "bot": uname, "url": f"https://t.me/{uname}" if uname else "https://t.me"}
+         "bot": uname, "url": f"https://t.me/{uname}?start=i{tg}" if uname else "https://t.me"}
     return d, bool(gr), 200
 
 

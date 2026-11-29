@@ -397,6 +397,8 @@ async def home(req: web.Request) -> web.Response:
         ncert = (await s.execute(select(func.count()).select_from(Certificate)
                                  .where(Certificate.seat_id.in_([z.id for z, _ in rows])))).scalar() or 0
         photo = bool(await s.get(Setting, f"cphoto:{tg}"))
+        from app.logic import nur as NU
+        nur_bal = await NU.balance(s, tg)
         can_attest = any((m.meta or {}).get("attest") for _, m in rows)
         my_cat = next((z.online["toifa"] for z, m in rows
                        if (m.meta or {}).get("attest") and (z.online or {}).get("toifa") in AT.CATS), "")
@@ -472,7 +474,7 @@ async def home(req: web.Request) -> web.Response:
     name = next((z.name for z, _ in rows if z.name), "")
     return web.json_response({
         "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage,
-        "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
+        "nur": nur_bal, "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
         "meta": {"subjects": active, "can_attest": can_attest, "kinds": AT.KINDS, "my_cat": my_cat,
                  "levels": [{"name": n, "need": a} for a, n in G.levels()],
                  "cats": AT.CATS if can_attest else {}}})
@@ -503,6 +505,19 @@ async def goal_save(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "goal": g})
 
 
+async def nur_view(req: web.Request) -> web.Response:
+    from app.bot.cabinet import _uname
+    from app.logic import nur as NU
+    d, tg = await _cab_user(req)
+    if not tg:
+        return _err("Telegram orqali oching", 403)
+    async with Session() as s:
+        if not await _my_rows(s, tg):
+            return _err("Kabinet imtihonga yozilgan qatnashchilar uchun", 403)
+        out = await NU.overview(s, tg, await _uname(req.app["bot"]))
+    return web.json_response({"ok": True, **out})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/app", app_page)
     app.router.add_post("/o/api/start", start)
@@ -520,3 +535,4 @@ def add_routes(app: web.Application) -> None:
     story_api.add_routes(app)
     app.router.add_post("/o/api/home", home)
     app.router.add_post("/o/api/goal", goal_save)
+    app.router.add_post("/o/api/nur", nur_view)

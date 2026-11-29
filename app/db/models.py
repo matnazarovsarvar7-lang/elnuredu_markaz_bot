@@ -186,6 +186,19 @@ class CoinTx(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class NurTx(Base):
+    """Nur daftari (tashqi qatnashchilar): balans = yozuvlar yig'indisi. (tg_id, kind, ref) takrorlanmaydi."""
+    __tablename__ = "nur_tx"
+    __table_args__ = (UniqueConstraint("tg_id", "kind", "ref", name="uq_nur_once"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(20))      # invite_by (taklif qiluvchi) | invite_to (taklif qilingan do'st)
+    ref: Mapped[str] = mapped_column(String(40))       # do'stning tg_id si
+    reason: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)

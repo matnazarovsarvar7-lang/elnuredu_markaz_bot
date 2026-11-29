@@ -937,6 +937,9 @@ async def finalize(bot: Bot, mid: int) -> None:
                                     caption=f"📊 Natijalar · {n_sent} ta manzilga yuborildi")
         except Exception:
             pass
+    if not olimp and not attest:                     # do'st taklifi bonusi (Nur)
+        from app.bot.nur import award_and_notify
+        await award_and_notify(bot, mid)
     if olimp:                                        # olimpiada: sovrinlar hamma toifa tugagach
         from app.bot.olymp import child_done
         return await child_done(bot, mid)

@@ -39,6 +39,7 @@ from app.bot.moc_ext import router as moc_ext_router
 from app.bot.analysis import router as analysis_router
 from app.bot.online import router as online_router
 from app.bot.cabinet import router as cabinet_router
+from app.bot.nur import router as nur_router
 from app.bot.olymp import router as olymp_router
 from app.config import settings
 from app.db.session import init_db
@@ -156,6 +157,7 @@ async def main() -> None:
     top.message.register(start_handler, CommandStart())
     dp.include_router(top)
     dp.include_router(cabinet_router)
+    dp.include_router(nur_router)
     dp.include_router(online_router)
     dp.include_router(olymp_router)
     dp.include_router(scan_router)
