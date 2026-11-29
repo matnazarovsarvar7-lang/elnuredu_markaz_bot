@@ -931,6 +931,9 @@ async def card(msg: Message, mid: int, tg: int, edit: bool = False) -> None:
         rows.append([IB(text="📊 Natijalar (Excel)", callback_data=f"mqxl:{mid}")])
         if moc.kind != "tashqi":
             rows.append([IB(text="📈 Savollar tahlili", callback_data=f"anm:{mid}")])
+    if r in MAKERS and moc.kind == "moc":
+        has = (moc.meta or {}).get("sol")
+        rows.append([IB(text="📘 Yechimlar" + (" ✅" if has else ""), callback_data=f"msol:{mid}")])
     if r in MAKERS and moc.status != "yakun":
         rows.append([IB(text="🖨 Varaqlarni qayta olish", callback_data=f"mqr:{mid}"),
                      IB(text="🗑 Bekor qilish", callback_data=f"mqdel:{mid}")])
@@ -1561,12 +1564,16 @@ async def _deliver(bot: Bot, moc: Moc, sp: M.Spec, z: MocSeat, n: int, tgs: list
         return 0
     png = _card_png(moc, sp, z, n)
     text = _res_text(moc, sp, z, n)
+    from app.bot.cabinet import result_kb
+    kb = await result_kb(bot, z, cert_photo=False) if moc.status == "yakun" else None
     k = 0
     for t in tgs:
         try:
-            await bot.send_photo(t, BufferedInputFile(png, "natija.png"), caption=text[:1024])
-            if len(text) > 1024:
-                await bot.send_message(t, text[1024:])
+            long = len(text) > 1024
+            await bot.send_photo(t, BufferedInputFile(png, "natija.png"), caption=text[:1024],
+                                 reply_markup=None if long else kb)
+            if long:
+                await bot.send_message(t, text[1024:], reply_markup=kb)
             k += 1
         except Exception:
             pass

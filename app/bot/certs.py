@@ -136,7 +136,7 @@ async def issue(s, kind: str, ref: str, who: str, name: str, data: dict, student
     return c
 
 
-def _cert_obj(c: Certificate, uname: str) -> C.Cert:
+def _cert_obj(c: Certificate, uname: str, photo: bytes | None = None) -> C.Cert:
     d = c.data or {}
     return C.Cert(kind=c.kind, name=c.name, category=d.get("category", ""), body=d.get("body", ""),
                   praise=d.get("praise", ""), tone=d.get("tone", "gold"), emblem_big=d.get("emblem_big", ""),
@@ -144,10 +144,21 @@ def _cert_obj(c: Certificate, uname: str) -> C.Cert:
                   score_small=d.get("score_small", "natija"), date_txt=d.get("date", ""),
                   number=f"ELN-{c.created_at.year if c.created_at else date.today().year}-{c.id:05d}",
                   signers=[tuple(x) for x in d.get("signers", [])],
-                  verify_url=f"https://t.me/{uname}?start=c{c.id}_{c.token}" if uname else "")
+                  verify_url=f"https://t.me/{uname}?start=c{c.id}_{c.token}" if uname else "", photo=photo)
 
 
-async def deliver(bot: Bot, ids: list[int], title: str, notify_staff: list[int]) -> int:
+async def _photo(bot: Bot, s, c: Certificate) -> bytes | None:
+    from app.bot.cabinet import owner_tg, photo_file_id
+    fid = await photo_file_id(s, await owner_tg(s, c))
+    if not fid:
+        return None
+    try:
+        return (await bot.download(fid)).read()
+    except Exception:
+        return None
+
+
+async def deliver(bot: Bot, ids: list[int], title: str, notify_staff: list[int], resend: bool = False) -> int:
     """Sertifikatlarni chizadi, egasiga (ota-ona / o'quvchi / qatnashchi) PNG + PDF yuboradi; rahbarga umumiy PDF."""
     if not ids:
         return 0
@@ -166,18 +177,23 @@ async def deliver(bot: Bot, ids: list[int], title: str, notify_staff: list[int])
                 tgs = [z.tg_id] if z and z.tg_id else []
             elif (c.data or {}).get("tg"):                   # olimpiada ustozi
                 tgs = [c.data["tg"]]
-            targets.append((c, tgs))
-    for c, tgs in targets:
-        im = C.render(_cert_obj(c, uname))
+            targets.append((c, tgs, await _photo(bot, s, c)))
+    for c, tgs, photo in targets:
+        im = C.render(_cert_obj(c, uname, photo))
         images.append(im)
         png, pdf = C.to_png(im), C.to_pdf([im])
         fname = f"Sertifikat_{c.name.replace(' ', '_')}.pdf"
         cap = (f"🏅 <b>Tabriklaymiz!</b>\n{c.name} — {C.uz((c.data or {}).get('category', ''))}.\n"
                "Chop etish uchun sertifikatning PDF nusxasi ham yuborildi.")
+        if resend:
+            cap = f"🏅 {c.name} — {C.uz((c.data or {}).get('category', ''))}: sertifikat rasmingiz bilan yangilandi."
+        ask = None
+        if not photo and not resend and c.seat_id and not c.student_id:
+            ask = IM(inline_keyboard=[[IB(text="🖼 Sertifikatga rasmimni qo'yish", callback_data="cph")]])
         fid = None
         for t in tgs:
             try:
-                await bot.send_photo(t, BufferedInputFile(png, "sertifikat.png"), caption=cap)
+                await bot.send_photo(t, BufferedInputFile(png, "sertifikat.png"), caption=cap, reply_markup=ask)
                 msg = await bot.send_document(t, BufferedInputFile(pdf, fname))
                 fid = fid or msg.document.file_id
                 sent += 1
@@ -190,7 +206,7 @@ async def deliver(bot: Bot, ids: list[int], title: str, notify_staff: list[int])
     staff = list(dict.fromkeys(notify_staff))
     if staff and images:
         allpdf = C.to_pdf(images)
-        lines = "\n".join(f"• {c.name} — {C.uz((c.data or {}).get('category', ''))}" for c, _ in targets)
+        lines = "\n".join(f"• {c.name} — {C.uz((c.data or {}).get('category', ''))}" for c, _, _ in targets)
         for i, t in enumerate(staff):
             try:
                 msg = await bot.send_document(
@@ -495,8 +511,26 @@ async def verify(m: Message, arg: str) -> bool:
         await m.answer("❌ Bunday sertifikat ELNUR EDU bazasida topilmadi.")
         return True
     d = c.data or {}
-    await m.answer(f"✅ <b>Haqiqiy sertifikat</b>\n№ ELN-{c.created_at.year}-{c.id:05d}\n{c.name}\n"
-                   f"{C.uz(d.get('category', ''))}\n{d.get('date', '')}\n\nELNUR EDU o'quv markazi tomonidan berilgan.")
+    lines = [f"✅ <b>Haqiqiy sertifikat</b>", f"№ ELN-{c.created_at.year}-{c.id:05d}", "",
+             f"👤 <b>{c.name}</b>", f"🏅 {C.uz(d.get('category', ''))}"]
+    if d.get("score_big"):
+        lines.append(f"📊 Natija: {d['score_big']} {C.uz(d.get('score_small', ''))}")
+    if c.place:
+        lines.append(f"🥇 O'rin: {c.place}")
+    if d.get("date"):
+        lines.append(f"📅 {d['date']}")
+    lines.append("\nELNUR EDU o'quv markazi tomonidan berilgan.")
+    if c.kind.startswith("moc"):
+        lines.append("<i>Bu markaz sinov imtihoni natijasi; rasmiy Milliy sertifikat faqat davlat tomonidan beriladi.</i>")
+    await m.answer("\n".join(lines))
+    async with Session() as s:
+        from app.bot.cabinet import owner_tg, photo_file_id
+        fid = await photo_file_id(s, await owner_tg(s, c))
+    if fid:
+        try:
+            await m.answer_photo(fid, caption=f"Sertifikat egasining rasmi: {c.name}")
+        except Exception:
+            pass
     return True
 
 

@@ -5,6 +5,12 @@ POST /o/api/start           — {init, m}: Telegram initData tekshiriladi → te
 GET  /o/api/page?m&p&t      — savollar PDF sahifasi (PNG) — faqat ochiq test davomida, token bilan
 POST /o/api/save            — {m, t, a}: javoblar har belgilashda saqlanadi
 POST /o/api/submit          — {m, t, a}: yakunlash (bir marta)
+
+Qatnashchi kabineti (imtihon yakunlangach):
+GET  /o/r                   — natija sahifasi (mini-ilova)
+POST /o/api/result          — {init, z}: natija, bo'limlar, savollar xaritasi, taqsimot (faqat o'zi yoki ota-onasi)
+GET  /o/api/page?…          — yakunlangan imtihonda savol sahifalari ham ochiladi (ko'rib chiqish uchun)
+GET  /o/api/sol?m&z&t&p     — ustoz yuklagan yechimlar PDF sahifasi (faqat yakundan keyin)
 """
 from __future__ import annotations
 
@@ -27,6 +33,7 @@ from app.logic import moc as M
 
 log = logging.getLogger("online")
 PAGE = Path(__file__).parent / "web" / "online.html"
+RPAGE = Path(__file__).parent / "web" / "result.html"
 CACHE = Path("/tmp/elnur-online")
 _LOCKS: dict[str, asyncio.Lock] = {}
 
@@ -193,22 +200,22 @@ async def submit(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "submitted": True})
 
 
-async def _render(mid: int, fid: str, p: int, bot) -> Path | None:
+async def _render(mid: int, fid: str, p: int, bot, kind: str = "q") -> Path | None:
     d = CACHE / str(mid)
-    out = d / f"p{p}.png"
+    out = d / f"{'p' if kind == 'q' else kind}{p}.png"
     if out.exists():
         return out
-    lock = _LOCKS.setdefault(f"{mid}", asyncio.Lock())
+    lock = _LOCKS.setdefault(f"{mid}:{kind}", asyncio.Lock())
     async with lock:
         if out.exists():
             return out
         d.mkdir(parents=True, exist_ok=True)
-        pdf = d / "q.pdf"
+        pdf = d / f"{kind}.pdf"
         if not pdf.exists():
             buf = await bot.download(fid)
             pdf.write_bytes(buf.read())
         proc = await asyncio.create_subprocess_exec("pdftoppm", "-r", "120", "-png", "-f", str(p), "-l", str(p),
-                                                    "-singlefile", str(pdf), str(d / f"p{p}"))
+                                                    "-singlefile", str(pdf), str(out.with_suffix("")))
         await proc.wait()
     return out if out.exists() else None
 
@@ -220,7 +227,8 @@ async def page(req: web.Request) -> web.Response:
     if not z:
         return _err("Ruxsat yo'q", 403)
     o = O.zinfo(z)
-    if not o.get("started") or o.get("submitted") or _remain(moc, z) <= 0:
+    review = moc.status == "yakun" and bool(z.result)          # yakundan keyin — o'z natijasini ko'rib chiqish
+    if not review and (not o.get("started") or o.get("submitted") or _remain(moc, z) <= 0):
         return _err("Sahifa faqat test davomida ochiladi", 403)
     try:
         p = int(q.get("p", "1"))
@@ -235,9 +243,83 @@ async def page(req: web.Request) -> web.Response:
     return web.FileResponse(path, headers={"Cache-Control": "private, no-store"})
 
 
+# ======================= qatnashchi kabineti: natija =======================
+async def result_page(req: web.Request) -> web.Response:
+    return web.Response(text=RPAGE.read_text(encoding="utf-8"), content_type="text/html",
+                        headers={"Cache-Control": "no-store"})
+
+
+async def _can_see(s, tg: int, z: MocSeat) -> bool:
+    """Natijani faqat qatnashchining o'zi, o'quvchining o'zi yoki ota-onasi ko'radi."""
+    if z.tg_id and z.tg_id == tg:
+        return True
+    if z.student_id:
+        from app.db.models import Student
+        from app import services as S
+        st = await s.get(Student, z.student_id)
+        if st and st.tg_id == tg:
+            return True
+        return tg in await S.parent_tg_ids(s, z.student_id)
+    return False
+
+
+async def result(req: web.Request) -> web.Response:
+    from sqlalchemy import select
+    from app.bot import online as O
+    from app.logic import result_view as RV
+    d = await _body(req)
+    user = check_init(str(d.get("init", "")), max_age=7 * 24 * 3600)
+    if not user:
+        return _err("Telegram orqali oching", 403)
+    tg = int(user.get("id", 0))
+    try:
+        zid = int(d.get("z"))
+    except (TypeError, ValueError):
+        return _err("Natija topilmadi", 404)
+    async with Session() as s:
+        z = await s.get(MocSeat, zid)
+        if not z or not await _can_see(s, tg, z):
+            return _err("Bu natija sizga tegishli emas", 403)
+        moc = await s.get(Moc, z.moc_id)
+        if not moc or moc.status != "yakun" or not z.result:
+            return _err("Natija hali e'lon qilinmagan", 425)
+        seats = list((await s.execute(select(MocSeat).where(MocSeat.moc_id == moc.id))).scalars())
+        mine = (await s.execute(select(MocSeat, Moc).join(Moc, Moc.id == MocSeat.moc_id)
+                                .where(MocSeat.tg_id == tg, Moc.status == "yakun")
+                                .order_by(Moc.date.desc()).limit(20))).all() if z.tg_id == tg else []
+    sp = M.parse_spec(moc.spec)
+    out = RV.detail(moc, sp, z, seats)
+    out["history"] = [{"z": x.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": (x.result or {}).get("total"),
+                       "level": (x.result or {}).get("level") or ""}
+                      for x, m in mine if x.result and m.kind != "olimp"]
+    out.update(ok=True, m=moc.id, z=z.id, t=O.token(z))
+    return web.json_response(out)
+
+
+async def sol(req: web.Request) -> web.Response:
+    q = req.query
+    moc, z = await _auth({"m": q.get("m"), "z": q.get("z"), "t": q.get("t")})
+    if not z or moc.status != "yakun":
+        return _err("Yechimlar imtihon yakunlangach ochiladi", 403)
+    sl = (moc.meta or {}).get("sol") or {}
+    try:
+        p = int(q.get("p", "1"))
+    except ValueError:
+        return _err("Sahifa raqami", 400)
+    if not sl.get("file_id") or not 1 <= p <= int(sl.get("pages") or 0):
+        return _err("Sahifa topilmadi", 404)
+    path = await _render(moc.id, sl["file_id"], p, req.app["bot"], kind="s")
+    if not path:
+        return _err("Sahifani tayyorlab bo'lmadi", 500)
+    return web.FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/app", app_page)
     app.router.add_post("/o/api/start", start)
     app.router.add_post("/o/api/save", save)
     app.router.add_post("/o/api/submit", submit)
     app.router.add_get("/o/api/page", page)
+    app.router.add_get("/o/r", result_page)
+    app.router.add_post("/o/api/result", result)
+    app.router.add_get("/o/api/sol", sol)

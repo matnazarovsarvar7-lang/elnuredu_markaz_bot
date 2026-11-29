@@ -66,6 +66,7 @@ class Cert:
     signers: list[tuple[str, str]] = field(default_factory=list)   # (ism, lavozim)
     verify_url: str = ""
     center: str = "ELNUR EDU"
+    photo: bytes | None = None   # egasining rasmi (bo'lsa — chapda ramkada, medal o'ngga o'tadi)
 
 
 # ---------------- yordamchi chizmalar ----------------
@@ -269,6 +270,43 @@ def _qr(d: ImageDraw.ImageDraw, x: int, y: int, size: int, data: str) -> None:
 
 
 # ---------------- asosiy ----------------
+PW, PH = 430, 560     # rasm ramkasi (3:4 ga yaqin)
+
+
+def _photo_img(data: bytes) -> Image.Image | None:
+    """Rasmni ramkaga moslab kesadi: markazdan, yuz odatda tepada bo'lgani uchun yuqoriroqdan."""
+    try:
+        src = Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception:
+        return None
+    w, h = src.size
+    if w < 80 or h < 80:
+        return None
+    r = PW / PH
+    if w / h > r:                      # keng — yon tomonlardan kesamiz
+        nw = int(h * r)
+        box = ((w - nw) // 2, 0, (w - nw) // 2 + nw, h)
+    else:                              # baland — tepadan 20%, pastdan 80% nisbatda
+        nh = int(w / r)
+        top = int((h - nh) * 0.2)
+        box = (0, top, w, top + nh)
+    return src.crop(box).resize((PW, PH), Image.LANCZOS)
+
+
+def _photo_frame(im: Image.Image, pic: Image.Image, cx: int, cy: int, tone: dict) -> None:
+    d = ImageDraw.Draw(im)
+    x0, y0 = cx - PW // 2, cy - PH // 2
+    sh = Image.new("RGBA", (PW + 120, PH + 120), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle([60, 70, PW + 60, PH + 70], fill=(14, 42, 71, 70))
+    sh = sh.filter(ImageFilter.GaussianBlur(22))
+    im.alpha_composite(sh, (x0 - 60, y0 - 60))
+    d.rectangle([x0 - 34, y0 - 34, x0 + PW + 34, y0 + PH + 34], fill=(255, 253, 248), outline=tone["base"], width=6)
+    d.rectangle([x0 - 18, y0 - 18, x0 + PW + 18, y0 + PH + 18], outline=tone["dark"], width=2)
+    im.paste(pic, (x0, y0))
+    for sx, sy in ((x0 - 34, y0 - 34), (x0 + PW + 34, y0 - 34), (x0 - 34, y0 + PH + 34), (x0 + PW + 34, y0 + PH + 34)):
+        d.polygon([(sx, sy - 22), (sx + 22, sy), (sx, sy + 22), (sx - 22, sy)], fill=tone["base"])
+
+
 def render(c: Cert) -> Image.Image:
     tone = PALETTE.get(c.tone, PALETTE["gold"])
     im = Image.new("RGBA", (W, H), (*IVORY, 255))
@@ -317,12 +355,19 @@ def render(c: Cert) -> Image.Image:
     for line in _wrap(uz(c.praise), fp, 1780):
         d.text((cx - fp.getlength(line) / 2, y), line, font=fp, fill=tone["dark"])
         y += 84
-    # medal va natija muhri
-    _medal(im, 560, 1350, 250 if c.kind != "month_place" else 232, tone, uz(c.emblem_big),
-           uz(c.emblem_small).upper(), laurel=c.kind == "month_place")
-    d = ImageDraw.Draw(im)
-    if c.score_big:
-        _seal(d, W - 540, 1350, 215, tone, c.score_big, uz(c.score_small).upper())
+    # medal va natija muhri (rasm bo'lsa: chapda rasm, o'ngda medal)
+    pic = _photo_img(c.photo) if c.photo else None
+    if pic is not None:
+        _photo_frame(im, pic, 560, 1350, tone)
+        _medal(im, W - 560, 1350, 232, tone, uz(c.emblem_big), uz(c.emblem_small).upper(),
+               laurel=c.kind == "month_place")
+        d = ImageDraw.Draw(im)
+    else:
+        _medal(im, 560, 1350, 250 if c.kind != "month_place" else 232, tone, uz(c.emblem_big),
+               uz(c.emblem_small).upper(), laurel=c.kind == "month_place")
+        d = ImageDraw.Draw(im)
+        if c.score_big:
+            _seal(d, W - 540, 1350, 215, tone, c.score_big, uz(c.score_small).upper())
     # imzolar
     fs_n = _font("Cormorant.ttf", 58, 700)
     fs_r = _font("Cinzel.ttf", 34, 600)

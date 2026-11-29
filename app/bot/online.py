@@ -372,6 +372,9 @@ async def online_card(msg: Message, moc: Moc, sp: M.Spec, seats: list[MocSeat], 
                      IB(text="📈 Savollar tahlili", callback_data=f"anm:{moc.id}")])
         if not (moc.meta or {}).get("attest"):
             rows.append([IB(text="🏆 TOP-10 ni kanalga", callback_data=f"ontop:{moc.id}")])
+    if r in MB.MAKERS:
+        rows.append([IB(text="📘 Yechimlar" + (" ✅" if (moc.meta or {}).get("sol") else ""),
+                        callback_data=f"msol:{moc.id}")])
     if r in PRICERS:
         rows += money_rows(moc)
     if moc.status == "tayyor" and r in MB.MAKERS and not done:
@@ -1093,6 +1096,8 @@ async def guest_home(m: Message) -> bool:
     kb = [[IB(text=f"{'✅' if moc.status == 'yakun' else '🎓'} {moc.title[:40]}", callback_data=f"onme:{z.id}")]
           for z, moc in rows]
     kb += [[IB(text=f"👩‍🏫 {p.title[:36]} — o'quvchilarim", callback_data=f"olmy:{p.id}")] for p in teach]
+    if rows:
+        kb.append([IB(text="🖼 Sertifikat uchun rasmim", callback_data="cph")])
     await m.answer("🎓 <b>Mening imtihonlarim</b>", reply_markup=IM(inline_keyboard=kb))
     return True
 
