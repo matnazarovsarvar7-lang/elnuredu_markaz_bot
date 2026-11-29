@@ -107,15 +107,17 @@ def histogram(totals: list[float], total_max: float, mine: float, bins: int = 10
 def detail(moc, sp: M.Spec, z, seats: list) -> dict:
     """Natija sahifasi uchun to'liq JSON."""
     res = z.result or {}
-    present = [x for x in seats if x.result and not x.absent]
+    private = bool((moc.meta or {}).get("attest"))        # attestatsiyada reyting, o'rin va o'rtacha ko'rsatilmaydi
+    present = [] if private else [x for x in seats if x.result and not x.absent]
     key = (moc.keys or {}).get(z.variant or "A") or ""
     same_var = [x.answers or "" for x in present if (x.variant or "A") == (z.variant or "A")]
     weak, strong = weak_topics(res)
     sol = (moc.meta or {}).get("sol") or {}
     return {
+        "private": private,
         "title": moc.title, "date": f"{moc.date:%d.%m.%Y}", "name": z.name or "",
         "total": res.get("total", 0), "total_txt": M.fmt_total(sp, res), "total_max": res.get("total_max", 0),
-        "percent": res.get("percent", 0), "level": res.get("level") or "", "rank": res.get("rank"),
+        "percent": res.get("percent", 0), "level": res.get("level") or "", "rank": None if private else res.get("rank"),
         "n": len(present), "mode": sp.mode,
         "gauge": gauge(sp, res.get("total", 0), res.get("total_max", 0)),
         "sections": sections(res, [x.result for x in present if x.id != z.id]),

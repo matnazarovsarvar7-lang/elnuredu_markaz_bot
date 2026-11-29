@@ -60,3 +60,36 @@ def text(total: float, total_max: float, cat: str | None) -> str:
                          "Tayyorgarlikni kuchaytirish tavsiya etiladi.")
     lines.append("<i>2-bosqich (pedagogik mahorat) — 20 ball. Chegaralar: VM 572-son qarori.</i>")
     return "\n".join(lines)
+
+
+KINDS = {"majburiy": "Navbatdagi (majburiy)", "tashqari": "Navbatdan tashqari"}
+KEEP_OUT = "Toifangiz tushirilmaydi (navbatdan tashqari attestatsiya)"
+
+
+def clean_kind(k) -> str:
+    return k if k in KINDS else "majburiy"
+
+
+def verdict(total: float, cat: str, kind: str = "majburiy") -> str:
+    """Jami ball (1+2-bosqich) bo'yicha natija. Navbatdan tashqarida o'ta olmasa toifa tushirilmaydi (VM 572, 44-band)."""
+    for need, label in RULES.get(cat, []):
+        if total >= need:
+            return label
+    return KEEP_OUT if clean_kind(kind) == "tashqari" else FALL.get(cat, "")
+
+
+def plan(t80: float | None, cat: str, kind: str = "majburiy") -> dict:
+    """Kabinet uchun: har imkoniyat (kerakli jami ball, 2-bosqichda kerakli ball, holat) va yiqilish natijasi.
+    t80 None bo'lsa (test hali yo'q) — faqat chegaralar."""
+    opts = []
+    for need, label in RULES.get(cat, []):
+        o = {"label": label, "need": need, "ask": None, "state": "plan"}
+        if t80 is not None:
+            k = round(need - t80, 1)
+            o["ask"] = max(k, 0)
+            o["state"] = "ok" if k <= 0 else "ask" if k <= STAGE2 else "no"
+        opts.append(o)
+    fall = KEEP_OUT if clean_kind(kind) == "tashqari" else FALL.get(cat, "")
+    lowest = RULES[cat][-1][0] if cat in RULES else 0
+    return {"opts": opts, "fall": fall, "warn": bool(t80 is not None and t80 + STAGE2 < lowest and clean_kind(kind) == "majburiy"),
+            "rules": [[n, l] for n, l in RULES.get(cat, [])]}

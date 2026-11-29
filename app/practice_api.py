@@ -86,7 +86,7 @@ async def _present(s, moc, exclude_id: int | None, key: str, sp):
 async def _finish(s, tg: int, moc, z, sp, key: str, cur: dict) -> dict:
     from app.bot import online as O
     res = PR.score(sp, key, cur.get("a", ""))
-    oks, _ = await _present(s, moc, z.id if z else None, key, sp)
+    oks = [] if (moc.meta or {}).get("attest") else (await _present(s, moc, z.id if z else None, key, sp))[0]
     res["place"] = PR.virtual_place(res["ok"], oks)
     sol = (moc.meta or {}).get("sol") or {}
     res["sol"] = {"pages": int(sol.get("pages") or 0), "video": sol.get("video") or ""}
@@ -131,7 +131,8 @@ async def arxiv(req: web.Request) -> web.Response:
             select(Setting).where(Setting.key.like(f"prac:{tg}:%")))).scalars()}
         items = []
         for m, sp, key in cand:
-            oks, pcts = await _present(s, m, None, key, sp)
+            priv = bool((m.meta or {}).get("attest"))               # attestatsiyada ommaviy reyting yo'q
+            oks, pcts = ([], []) if priv else await _present(s, m, None, key, sp)
             z = mine.get(m.id)
             st = states.get(PR.state_key(tg, m.id)) or {}
             avg = round(sum(pcts) / len(pcts)) if pcts else None
@@ -143,7 +144,7 @@ async def arxiv(req: web.Request) -> web.Response:
                 return None if not c else ("done" if c.get("done") else "going")
             items.append({
                 "m": m.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "n_q": sp.n_questions, "n_test": sp.n_test,
-                "minutes": minutes, "diff": PR.difficulty(avg), "crowd": len(oks), "avg": avg,
+                "minutes": minutes, "diff": PR.difficulty(avg), "crowd": len(oks), "avg": avg, "private": priv,
                 "mine": {"total": tots[0], "level": (z.result or {}).get("level") or ""} if tots else None,
                 "real": stat("real"), "learn": stat("learn"),
                 "learn_pct": ((st.get("learn") or {}).get("res") or {}).get("pct"),

@@ -398,6 +398,8 @@ async def home(req: web.Request) -> web.Response:
                                  .where(Certificate.seat_id.in_([z.id for z, _ in rows])))).scalar() or 0
         photo = bool(await s.get(Setting, f"cphoto:{tg}"))
         can_attest = any((m.meta or {}).get("attest") for _, m in rows)
+        my_cat = next((z.online["toifa"] for z, m in rows
+                       if (m.meta or {}).get("attest") and (z.online or {}).get("toifa") in AT.CATS), "")
         goal = G.clean_goal((grow.value if grow else None) or {}, active, can_attest) if grow else None
         # tugagan imtihonlar (maqsad fani bo'yicha), yangisi birinchi
         fin = []
@@ -424,9 +426,10 @@ async def home(req: web.Request) -> web.Response:
             weak, _ = RV.weak_topics(res)
             secs = [{"name": x["name"], "pct": round(100 * (x.get("raw") or 0) / x["raw_max"])}
                     for x in res.get("sections", []) if x.get("raw_max")]
+            priv = bool((m.meta or {}).get("attest"))         # attestatsiyada o'rin va qatnashchilar soni yashirin
             last = {"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": res.get("total", 0),
-                    "total_max": res.get("total_max", 0), "level": res.get("level") or "", "rank": res.get("rank"),
-                    "n": n, "sections": secs, "weak": weak[0] if weak else None}
+                    "total_max": res.get("total_max", 0), "level": res.get("level") or "",
+                    "rank": None if priv else res.get("rank"), "n": 0 if priv else n, "private": priv, "sections": secs, "weak": weak[0] if weak else None}
     total = last["total"] if last else None
     out_goal = None
     pth = None
@@ -437,9 +440,10 @@ async def home(req: web.Request) -> web.Response:
         out_goal = {**goal, "tip": None if goal["margin_declined"] else G.margin_tip(goal["level"])}
     elif goal:
         out_goal = goal
-        if last:
-            stage = {"t80": AT.to_stage1(last["total"], last["total_max"]), "max": AT.STAGE1,
-                     "cat": AT.CATS.get(goal["level"], "")}
+        t80 = AT.to_stage1(last["total"], last["total_max"]) if last else None
+        stage = {"t80": t80, "max": AT.STAGE1, "s2": AT.STAGE2, "cat": goal["level"],
+                 "name": AT.CATS.get(goal["level"], ""), "kind": goal.get("kind", "majburiy"),
+                 **AT.plan(t80, goal["level"], goal.get("kind", "majburiy"))}
     # yaqin imtihon: faqat o'zi yozilganlardan eng yaqini
     t = O.now()
     best = None
@@ -468,7 +472,7 @@ async def home(req: web.Request) -> web.Response:
     return web.json_response({
         "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage,
         "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
-        "meta": {"subjects": active, "can_attest": can_attest,
+        "meta": {"subjects": active, "can_attest": can_attest, "kinds": AT.KINDS, "my_cat": my_cat,
                  "levels": [{"name": n, "need": a} for a, n in G.levels()],
                  "cats": AT.CATS if can_attest else {}}})
 

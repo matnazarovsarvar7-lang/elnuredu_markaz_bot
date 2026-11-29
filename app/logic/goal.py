@@ -77,7 +77,7 @@ def clean_goal(d: dict, active: list[str], can_attest: bool) -> dict | None:
         cat = d.get("level")
         if cat not in AT.CATS:
             return None
-        return {"exam": "attest", "fan": "", "level": cat, "margin_declined": True}
+        return {"exam": "attest", "fan": "", "level": cat, "margin_declined": True, "kind": AT.clean_kind(d.get("kind"))}
     return None
 
 

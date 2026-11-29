@@ -119,10 +119,11 @@ function startGoal(edit) {
   const subj = D.meta.subjects;
   if (!subj.length) return fail('Fanlar tez orada', 'Hozircha faol fan yo‘q. Keyinroq qayta kiring.');
   const g = edit && D.goal ? D.goal : {};
-  G = {edit: !!(edit && D.goal), exam: g.exam || 'milliy', fan: g.fan || (subj.length === 1 ? subj[0] : ''), level: g.level || '', declined: !!g.margin_declined};
+  G = {edit: !!(edit && D.goal), exam: g.exam || 'milliy', fan: g.fan || (subj.length === 1 ? subj[0] : ''), level: g.level || '', declined: !!g.margin_declined, kind: g.kind || 'majburiy'};
+  if (G.exam === 'attest' && !G.level) G.level = D.meta.my_cat || '';
   renderGoal();
 }
-function gset(k, v) { G[k] = v; if (k === 'exam') { G.level = ''; G.declined = false; } renderGoal(); }
+function gset(k, v) { G[k] = v; if (k === 'exam') { G.level = v === 'attest' ? (D.meta.my_cat || '') : ''; G.declined = false; } renderGoal(); }
 function gdecline() { G.declined = true; renderGoal(); }
 function gok() { return G.exam === 'milliy' ? !!(G.fan && G.level) : !!G.level; }
 function renderGoal() {
@@ -144,7 +145,9 @@ function renderGoal() {
     if (i >= 0 && i <= 1 && !G.declined) h += `<div class="tip">Imtihonda kutilmagan holatlar bo‘ladi. Shuning uchun <b>${lv[i + 1].name}</b> ni maqsad qilish ham mumkin.
       <div style="display:flex;gap:8px;margin-top:10px"><button class="pill on" onclick="gset('level','${lv[i + 1].name}')">${lv[i + 1].name} ni tanlash</button><button class="pill" onclick="gdecline()">Yo‘q, rahmat</button></div></div>`;
   } else {
-    h += `<div class="k" style="margin-top:20px">Qaysi toifa kerak?</div>${Object.entries(m.cats).map(([k, v]) => opt(G.level === k, esc(v), '', `gset('level','${k}')`)).join('')}`;
+    h += `<div class="k" style="margin-top:20px">Hozirgi toifangiz</div>${Object.entries(m.cats).map(([k, v]) => opt(G.level === k, esc(v), k === m.my_cat ? 'Ro‘yxatdan o‘tishda tanlagansiz' : '', `gset('level','${k}')`)).join('')}
+    <div class="k" style="margin-top:20px">Attestatsiya turi</div><div class="pills">${Object.entries(m.kinds).map(([k, v]) => `<button class="pill ${G.kind === k ? 'on' : ''}" onclick="gset('kind','${k}')">${esc(v)}</button>`).join('')}</div>
+    <div class="sub" style="font-size:13px">${G.kind === 'tashqari' ? 'Navbatdan tashqarida o‘ta olmasangiz toifangiz tushirilmaydi.' : 'Navbatdagi attestatsiyada ball yetmasa toifa tushirilishi mumkin.'}</div>`;
   }
   h += `<div style="margin-top:24px"><button class="btn d" ${gok() && !saving ? '' : 'disabled'} onclick="gsave()">Davom etish</button>
     <div style="margin-top:10px;text-align:center;font-size:12px;color:var(--muted)">Maqsadni istalgan vaqtda Profildan o‘zgartirasiz</div></div></div>`;
@@ -153,7 +156,7 @@ function renderGoal() {
 async function gsave() {
   if (!gok() || saving) return;
   saving = true; renderGoal();
-  const r = await api('/o/api/goal', {goal: {exam: G.exam, fan: G.exam === 'milliy' ? G.fan : '', level: G.level, margin_declined: G.declined}});
+  const r = await api('/o/api/goal', {goal: {exam: G.exam, fan: G.exam === 'milliy' ? G.fan : '', level: G.level, margin_declined: G.declined, kind: G.exam === 'attest' ? G.kind : undefined}});
   saving = false;
   if (!r.ok) { renderGoal(); const t = document.querySelector('.step'); t.insertAdjacentHTML('beforeend', `<div class="tip">${esc(r.error || 'Saqlab bo‘lmadi')}. Qayta urinib ko‘ring.</div>`); return; }
   tab = 'home'; await load();
@@ -177,14 +180,38 @@ const stTxt = {soon: ['Boshlanmagan', 'n'], live: ['Davom etmoqda', 'w'], submit
 function vHead() {
   return `<div class="head"><div class="av">${esc(D.ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name || 'Qatnashchi')}</b></div></div>`;
 }
+let SIM = 10;
+function attVerdict(s, total) {
+  for (const [need, label] of s.rules) if (total >= need) return label;
+  return s.fall;
+}
+function simMove(v) {
+  SIM = +v; const s = D.stage, t = s.t80 + SIM;
+  document.getElementById('simv').textContent = SIM;
+  document.getElementById('simt').textContent = num(t);
+  document.getElementById('simr').textContent = attVerdict(s, t);
+}
+function vAtt() {
+  const s = D.stage, has = s.t80 !== null;
+  const hero = `<section class="hero" aria-label="Toifa yo‘li"><div class="k">Attestatsiya · ${esc(s.name)}</div>
+    <div class="big">${has ? num(s.t80) + ' <span>/ ' + s.max + ' (1-bosqich)</span>' : '—'}</div>
+    <div class="foot"><div>${has ? 'Tur: <b>' + esc(D.meta.kinds[s.kind]) + '</b>' : 'Tayyorlov testini ishlang, natijangiz shu yerda ko‘rinadi'}</div></div></section>`;
+  const rows = s.opts.map((o) => {
+    const t = o.state === 'ok' ? '<span class="badge">Test bali yetarli</span>' : o.state === 'ask' ? `<span class="badge w">2-bosqichda ${num(o.ask)} ball</span>` : o.state === 'no' ? '<span class="badge n">Erishib bo‘lmaydi</span>' : `<span class="badge n">Jami ${o.need}+</span>`;
+    return `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div><b style="font-size:14px">${esc(o.label)}</b><div style="font-size:12px;color:var(--muted);margin-top:2px">Jami kamida ${o.need} ball (100 dan)</div></div>${t}</div>`;
+  }).join('') + `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div><b style="font-size:14px">${esc(s.fall)}</b><div style="font-size:12px;color:var(--muted);margin-top:2px">Yuqoridagilarga yetmasa</div></div></div>`;
+  const path = `<section class="card" aria-label="Toifa yo‘li"><div class="k">Toifa yo‘li</div><div style="margin-top:6px">${rows}</div>
+    ${s.warn ? '<div class="tip">2-bosqichda to‘liq ball olsangiz ham eng quyi chegaraga yetmaydi. Tayyorgarlikni kuchaytirish tavsiya etiladi.</div>' : ''}</section>`;
+  const sim = has ? `<section class="card" aria-label="Simulyator"><div class="k">Ball simulyatori</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:6px">2-bosqichda (20 ball) necha ball olishingizni tanlang. Bu faqat hisob, hech qayerda saqlanmaydi.</div>
+    <div class="row" style="margin-top:14px;font-size:14px"><span>2-bosqich: <b id="simv">${SIM}</b> ball</span><span>Jami: <b id="simt">${num(s.t80 + SIM)}</b> / 100</span></div>
+    <input type="range" min="0" max="${s.s2}" step="1" value="${SIM}" aria-label="2-bosqich bali" style="width:100%;margin-top:10px;accent-color:var(--navy);min-height:44px" oninput="simMove(this.value)">
+    <div class="tip" style="background:var(--soft);color:var(--navy)"><b id="simr">${esc(attVerdict(s, s.t80 + SIM))}</b></div></section>` : '';
+  return hero + path + sim;
+}
 function vPath() {
   const g = D.goal, p = D.path;
-  if (g.exam === 'attest') {
-    const s = D.stage;
-    return `<section class="hero" aria-label="Maqsad yo‘li"><div class="k">Maqsad · Attestatsiya</div>
-      <div class="big">${s ? num(s.t80) + ' <span>/ ' + s.max + ' (1-bosqich)</span>' : '—'}</div>
-      <div class="foot"><div>${s ? 'Maqsad: <b>' + esc(s.cat) + '</b>' : 'Tayyorlov testini ishlang — natijangiz shu yerda ko‘rinadi'}</div></div></section>`;
-  }
+  if (g.exam === 'attest') return vAtt();
   const gi = p.names.indexOf(p.goal), ci = p.current ? p.names.indexOf(p.current) : -1;
   const bars = p.fill.map((f, i) => `<i class="${i === gi ? 'g' : ''}"><b style="width:${Math.round(f * 100)}%"></b></i>`).join('');
   const names = p.names.map((n, i) => `<span class="${i === gi ? 'g' : (i === ci ? 'c' : '')}">${n}</span>`).join('');
@@ -256,7 +283,7 @@ function vArxiv() {
     const mine = x.mine ? `Siz: ${num(x.mine.total)}${x.mine.level ? ' · ' + esc(x.mine.level) : ''}` : 'Ishlanmagan';
     const pr = x.learn === 'done' || x.real === 'done' ? ` · mashq ${x.real === 'done' ? x.real_pct : x.learn_pct}%` : (x.real === 'going' || x.learn === 'going' ? ' · davom etmoqda' : '');
     return `<button class="arx" onclick="openRej(${x.m})"><div class="row" style="align-items:flex-start"><div><b style="font-size:15px">${esc(x.title)}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(x.date)} · ${x.n_q} savol · ${x.minutes} daqiqa</div></div><div class="bars3" aria-label="Qiyinlik: ${L[x.diff]}">${bars}</div></div>
-      <div class="ft"><span style="color:var(--muted)">${x.crowd ? x.crowd + ' kishi' + (x.avg !== null ? ' · o‘rtacha ' + x.avg + '%' : '') : 'Qatnashchilar yo‘q'}</span><b style="color:${x.mine ? 'var(--navy)' : 'var(--gold-d)'}">${mine}${pr}</b></div></button>`;
+      <div class="ft"><span style="color:var(--muted)">${x.private ? 'Natijangiz faqat sizga ko‘rinadi' : x.crowd ? x.crowd + ' kishi' + (x.avg !== null ? ' · o‘rtacha ' + x.avg + '%' : '') : 'Qatnashchilar yo‘q'}</span><b style="color:${x.mine ? 'var(--navy)' : 'var(--gold-d)'}">${mine}${pr}</b></div></button>`;
   }).join('');
   return `<div class="chips">${chips}</div>` + (cards || '<div class="empty">' + (ARX.length ? 'Bu bo‘limda imtihon yo‘q.' : 'Arxivda hali imtihon yo‘q.') + '</div>');
 }

@@ -8,3 +8,24 @@ def test_outlook_by_category():
     assert o["Birinchi toifa saqlanadi"] == "2-bosqichda kamida 8 ball"
     assert "erishib bo'lmaydi" in dict(A.outlook(50, "oliy"))["Oliy toifa saqlanadi"]
     assert "lavozimiga muvofiq emas" in A.text(30, 80, "mutaxassis").lower()
+
+
+def test_verdict_and_kind():
+    assert A.verdict(75, "birinchi") == "Birinchi toifa saqlanadi"
+    assert A.verdict(81, "birinchi") == "Oliy toifa beriladi"
+    assert A.verdict(65, "birinchi") == "Ikkinchi toifaga tushiriladi"
+    assert A.verdict(65, "birinchi", "tashqari") == A.KEEP_OUT          # navbatdan tashqarida tushirilmaydi
+    assert A.verdict(50, "oliy", "tashqari") == A.KEEP_OUT
+    assert A.clean_kind("x") == "majburiy"
+
+
+def test_plan_states():
+    p = A.plan(62, "birinchi")
+    assert [(o["need"], o["ask"], o["state"]) for o in p["opts"]] == [(80, 18, "ask"), (70, 8, "ask")]
+    assert p["fall"] == "Ikkinchi toifaga tushiriladi" and not p["warn"]
+    p = A.plan(50, "oliy")
+    assert p["opts"][0]["state"] == "no" and p["warn"]
+    assert not A.plan(50, "oliy", "tashqari")["warn"]                      # navbatdan tashqarida ogohlantirish yo'q
+    p = A.plan(None, "ikkinchi")
+    assert p["opts"][0]["ask"] is None and p["opts"][0]["state"] == "plan"
+    assert A.plan(75, "birinchi")["opts"][1]["state"] == "ok"
