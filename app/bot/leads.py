@@ -90,6 +90,30 @@ async def apply_phone(m: Message, state: FSMContext, bot: Bot) -> None:
                            "Bog'lanib, holatini belgilang.", reply_markup=_lead_kb(lead.id))
 
 
+async def add_lead(bot: Bot, tg: int, name: str, phone_raw: str, subject: str | None) -> dict:
+    """Admin/rahbar telefon orqali kelgan qiziquvchini ro'yxatga oladi (Mini App). Shu raqamdan ochiq ariza bo'lsa — takror qo'shilmaydi."""
+    name = " ".join((name or "").split())
+    if len(name) < 3 or len(name) > 120:
+        return {"err": "Ism-familiyani to'liq yozing."}
+    phone = S.norm_phone(phone_raw)
+    if not phone:
+        return {"err": "Telefon raqam noto'g'ri. Masalan: +998901234567"}
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.staff or who.staff.current_role not in ("admin", "rahbar"):
+            return {"err": "Faqat admin va rahbar ariza qo'sha oladi."}
+        dup = (await s.execute(select(Lead.id).where(Lead.phone == phone, Lead.status.in_(("yangi", "boglanildi"))))).first()
+        if dup:
+            return {"err": "Bu raqamdan ochiq ariza allaqachon bor."}
+        lead = Lead(tg_id=None, phone=phone, child_name=name, subject=(subject or None), handled_by=who.staff.id)
+        s.add(lead)
+        await s.flush()
+        await S.audit(s, who.staff, "ariza_qoshildi", name=name)
+        await s.commit()
+        lid = lead.id
+    return {"ok": True, "id": lid}
+
+
 def _lead_kb(lid: int) -> IM:
     return IM(inline_keyboard=[[IB(text="📞 Bog'lanildi", callback_data=f"ld:{lid}:boglanildi"),
                                 IB(text="✅ O'quvchi bo'ldi", callback_data=f"ld:{lid}:oquvchi")],

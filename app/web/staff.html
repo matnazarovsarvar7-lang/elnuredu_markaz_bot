@@ -338,6 +338,31 @@ function ldSet(id, st) {
     render();
   });
 }
+
+let LN = {open: false, name: '', phone: '+998', subject: '', subs: null, busy: false};
+async function lnOpen() { LN.open = !LN.open; if (LN.open && LN.subs === null) { const r = await api('/o/api/off/lead/subjects', {}); LN.subs = r.ok ? r.subjects : []; } render(); }
+function lnSet(k, v) { LN[k] = v; const b = document.getElementById('lnb'); if (b) b.disabled = !lnReady(); }
+function lnReady() { return !LN.busy && LN.name.trim().length >= 3 && LN.phone.replace(/\D/g, '').length >= 9; }
+function lnSave() {
+  if (!lnReady()) return;
+  ask(`${LN.name.trim()} arizasi qo‘shilsinmi?`, async () => {
+    LN.busy = true; render();
+    const r = await api('/o/api/off/lead/new', {name: LN.name, phone: LN.phone, subject: LN.subject});
+    LN.busy = false;
+    if (r.ok) { LN = {open: false, name: '', phone: '+998', subject: '', subs: LN.subs, busy: false}; LDMSG = 'Ariza qo‘shildi ✅'; LD = null; } else { LDMSG = r.error || 'Xatolik'; }
+    render();
+  });
+}
+function vLn() {
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif;margin-top:8px';
+  if (!LN.open) return `<button class="btn" style="margin-top:14px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="lnOpen()">➕ Yangi ariza qo‘shish</button>`;
+  return `<section class="card"><div class="k">Yangi ariza</div><div class="sub">Telefon orqali kelgan qiziquvchini kiriting.</div>
+    <input value="${esc(LN.name)}" maxlength="120" oninput="lnSet('name', this.value)" placeholder="O‘quvchi ism-familiyasi" style="${inp}">
+    <input type="tel" inputmode="tel" value="${esc(LN.phone)}" oninput="lnSet('phone', this.value)" placeholder="+998901234567" style="${inp}">
+    <select onchange="lnSet('subject', this.value)" style="${inp}"><option value="">Fan (ixtiyoriy)</option>${(LN.subs || []).map((s) => `<option ${LN.subject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    <button class="btn" id="lnb" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${lnReady() ? '' : 'disabled'} onclick="lnSave()">${LN.busy ? 'Saqlanmoqda…' : 'Saqlash'}</button>
+    <button class="btn" style="background:transparent;color:var(--navy)" onclick="lnOpen()">Bekor</button></section>`;
+}
 function vLd() {
   if (LD === null) { loadLd(); return '<div class="empty">Yuklanmoqda…</div>'; }
   const msg = (LDMSG || LD.err) ? `<div class="priv" style="margin-top:14px"><span>${esc(LDMSG || LD.err)}</span></div>` : '';
@@ -347,7 +372,7 @@ function vLd() {
     ${x.phone ? `<a href="tel:${esc(x.phone.replace(/[^+\d]/g, ''))}" style="font:600 16px Inter;color:var(--navy)">☎ ${esc(x.phone)}</a>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${x.st === 'yangi' ? `<button class="btn" style="${gold}" onclick="ldSet(${x.id}, 'boglanildi')">Bog‘lanildi</button>` : '<span></span>'}<button class="btn" onclick="ldSet(${x.id}, 'oquvchi')">O‘quvchi bo‘ldi</button></div>
     <button class="btn" style="background:transparent;color:var(--navy)" onclick="ldSet(${x.id}, 'rad')">Rad etildi</button></section>`).join('');
-  return `<section class="hero"><div class="hk">Arizalar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${LD.items.length}</span><span class="mut">ta ochiq</span></div><div class="mut">Shu oy: ${LD.month_total} ta, o‘quvchi bo‘lgani: ${LD.month_conv} ta</div></section>${msg}${rows || '<div class="empty">Ochiq ariza yo‘q ✅</div>'}`;
+  return vLn() + `<section class="hero"><div class="hk">Arizalar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${LD.items.length}</span><span class="mut">ta ochiq</span></div><div class="mut">Shu oy: ${LD.month_total} ta, o‘quvchi bo‘lgani: ${LD.month_conv} ta</div></section>${msg}${rows || '<div class="empty">Ochiq ariza yo‘q ✅</div>'}`;
 }
 
 let EX = null, EXS = {cat: '', amount: '', note: '', method: 'naqd', blob: null, fname: '', nochek: false, busy: false, msg: '', err: ''};

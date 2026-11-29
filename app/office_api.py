@@ -3,6 +3,7 @@
 POST /o/api/off/leads — {init}: ochiq arizalar (yangi, bog'lanildi) + shu oy statistikasi
 POST /o/api/off/find  — {init, q}: o'quvchi qidirish (ism + guruh; telefon yo'q)
 POST /o/api/off/stu   — {init, sid}: o'quvchi kartasi (guruhlar, davomat, baho, coin); pul ma'lumoti faqat ruxsat bilan
+POST /o/api/off/lead/new — {init, name, phone, subject?}: yangi ariza qo'shish (`leads.add_lead`)
 POST /o/api/off/lead  — {init, id, st}: `leads.set_lead_status` (botdagi tugmalar bilan bir xil)
 
 Telefon faqat admin/rahbarga, bosilsa qo'ng'iroq qilinadigan havola sifatida ko'rinadi.
@@ -97,6 +98,28 @@ async def stu_card(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, **v}, headers={"Cache-Control": "no-store"})
 
 
+async def lead_new(req: web.Request) -> web.Response:
+    from app.bot.leads import add_lead
+    d, tg, err = await _office(req)
+    if err is not None:
+        return err
+    r = await add_lead(req.app.get("bot"), tg, str(d.get("name") or ""), str(d.get("phone") or ""),
+                       str(d.get("subject") or "") or None)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "id": r["id"]})
+
+
+async def lead_subjects(req: web.Request) -> web.Response:
+    from app.db.models import Group
+    d, tg, err = await _office(req)
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        subs = sorted({g.subject for g in (await s.execute(select(Group).where(Group.active))).scalars() if g.subject})
+    return web.json_response({"ok": True, "subjects": subs}, headers={"Cache-Control": "no-store"})
+
+
 async def lead(req: web.Request) -> web.Response:
     from app.bot.leads import set_lead_status
     d, tg, err = await _office(req)
@@ -168,6 +191,8 @@ async def mj_answer(req: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/off/leads", leads)
     app.router.add_post("/o/api/off/lead", lead)
+    app.router.add_post("/o/api/off/lead/new", lead_new)
+    app.router.add_post("/o/api/off/lead/subjects", lead_subjects)
     app.router.add_post("/o/api/off/find", stu_find)
     app.router.add_post("/o/api/off/stu", stu_card)
     app.router.add_post("/o/api/off/mj", mj_list)

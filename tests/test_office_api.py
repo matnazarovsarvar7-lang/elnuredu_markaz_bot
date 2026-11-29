@@ -60,3 +60,17 @@ async def test_status_flow_and_validation(cli):
     assert (await _p(cli, "/o/api/off/lead", 42, id=lid, st="oquvchi"))["ok"]
     r = await _p(cli, "/o/api/off/leads", 41)
     assert r["items"] == [] and r["month_conv"] == 1
+
+
+async def test_add_lead(cli):
+    p = "/o/api/off/lead/new"
+    assert not (await _p(cli, p, 43, name="Yangi Bola Ikki", phone="+998901112299"))["ok"]      # moliya qo'sha olmaydi
+    assert not (await _p(cli, p, 41, name="X", phone="+998901112299"))["ok"]                     # qisqa ism
+    assert not (await _p(cli, p, 41, name="Yangi Bola Ikki", phone="123"))["ok"]                 # noto'g'ri raqam
+    assert not (await _p(cli, p, 41, name="Takror Bola", phone="+998901112233"))["ok"]           # ochiq ariza bor
+    r = await _p(cli, p, 41, name="Yangi Bola Ikki", phone="+998 90 111 22 99", subject="Fizika")
+    assert r["ok"]
+    items = (await _p(cli, "/o/api/off/leads", 42))["items"]
+    assert "Yangi Bola Ikki" in [x["name"] for x in items]
+    assert not (await _p(cli, p, 42, name="Yana Bola", phone="+998901112299"))["ok"]            # endi bu raqam ham ochiq
+    assert (await _p(cli, "/o/api/off/lead/subjects", 41))["ok"]
