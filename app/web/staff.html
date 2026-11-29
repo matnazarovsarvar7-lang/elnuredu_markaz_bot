@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -235,12 +235,73 @@ function vTd() {
     ${x.receipt ? `<a href="${esc(x.receipt)}" target="_blank" rel="noopener"><img src="${esc(x.receipt)}" alt="Chek rasmi" loading="lazy" style="width:100%;max-height:360px;object-fit:contain;border-radius:14px;background:var(--soft)"></a>` : '<div class="sub">Chek rasmi yo‘q — rahbar tekshiradi.</div>'}
     ${btns(x)}</section>`).join('');
 }
+
+let PY = {q: '', items: null, sel: null, amount: '', busy: false, msg: '', err: ''}, DB = null;
+let pyTimer = 0;
+function pyType(v) { PY.q = v; clearTimeout(pyTimer); pyTimer = setTimeout(pyFind, 350); }
+async function pyFind() {
+  if (PY.q.trim().length < 2) { PY.items = null; renderKeep(); return; }
+  const r = await api('/o/api/fin/find', {q: PY.q}); PY.items = r.ok ? r.items : []; PY.err = r.ok ? '' : (r.error || 'Xatolik'); renderKeep();
+}
+function renderKeep() { const el = document.getElementById('pq'), pos = el ? el.selectionStart : 0, had = el && document.activeElement === el; render(); const n = document.getElementById('pq'); if (had && n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
+async function pyOpen(sid) {
+  PY.err = ''; PY.msg = ''; const r = await api('/o/api/fin/student', {sid});
+  if (!r.ok) { PY.err = r.error || 'Xatolik'; render(); return; }
+  const lo = !r.parts.length && r.old.length ? r.old[0] : null;
+  PY.sel = {...r, sid, eid: lo ? lo.e : null, amount: lo ? String(lo.debt) : r.debt ? String(r.debt) : ''}; render();
+}
+function pyPick(eid, amount) { PY.sel.eid = eid; PY.sel.amount = String(amount); render(); }
+function pyAmt(v) { PY.sel.amount = v.replace(/\D/g, ''); const b = document.getElementById('pyc'); if (b) b.textContent = PY.sel.amount ? som(+PY.sel.amount) + ' — qanday to‘landi?' : 'Summani yozing'; }
+function pyBack() { PY.sel = null; PY.err = ''; render(); }
+function pyPay(method) {
+  const s = PY.sel, a = +s.amount; if (!a || PY.busy) { PY.err = 'Summani yozing'; render(); return; }
+  const m = method === 'naqd' ? 'naqd' : 'kartaga o‘tkazma';
+  const note = method === 'karta' && D.role !== 'rahbar' ? ' Rahbar tasdiqlagach hisobga olinadi.' : '';
+  ask(`${s.name}: ${som(a)} (${m}) kiritilsinmi?${note}`, async () => {
+    PY.busy = true; render();
+    const r = await api('/o/api/fin/pay', {sid: s.sid, eid: s.eid, amount: a, method});
+    PY.busy = false;
+    if (r.ok) { PY.msg = `Saqlandi ✅ ${s.name} · ${som(a)}.` + (r.pending ? ' Rahbar tasdig‘i kutilmoqda.' : '') + (r.debt ? ` Qolgan qarz: ${som(r.debt)}.` : ' Qarz yo‘q ✅'); PY.sel = null; PY.q = ''; PY.items = null; PY.err = ''; DB = null; }
+    else PY.err = r.error || 'Xatolik';
+    render();
+  });
+}
+function vPay() {
+  const msg = PY.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.msg)}</span></div>` : '';
+  const err = PY.err ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.err)}</span></div>` : '';
+  if (PY.sel) {
+    const s = PY.sel, d = PY.busy ? 'disabled' : '', gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
+    const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px">${p.debt ? 'qoldi ' + som(p.debt) : 'to‘langan ✅'}</b></div>`).join('');
+    const quick = (s.parts.length > 1 ? s.parts.filter((p) => p.debt).map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.debt})">Faqat ${esc(p.g)}</button>`).join('') : '')
+      + s.old.map((o) => `<button class="chip ${s.eid === o.e ? 'on' : ''}" onclick="pyPick(${o.e}, ${o.debt})">🚪 Eski qarz · ${esc(o.g)}</button>`).join('');
+    return `${err}<section class="card"><div class="k">To‘lov kiritish · ${esc(s.month)}</div><div class="h2">${esc(s.name)}</div>${s.tail ? `<div class="sub">ota-ona ☎ ${esc(s.tail)}</div>` : ''}${parts}
+      ${s.old.map((o) => `<div class="sub">🚪 ${esc(o.g)} (ketgan ${esc(o.left)}): eski qarz ${som(o.debt)}</div>`).join('')}
+      <div style="font:600 13px Inter;color:var(--muted)">Jami qarz: ${som(s.debt)}</div>
+      ${quick ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${s.debt && s.parts.length > 1 ? `<button class="chip ${s.eid === null ? 'on' : ''}" onclick="pyPick(null, ${s.debt})">Hammasi</button>` : ''}${quick}</div>` : ''}
+      <input id="pya" inputmode="numeric" autocomplete="off" value="${esc(s.amount)}" oninput="pyAmt(this.value)" placeholder="Summa, masalan 300000" style="width:100%;font:600 22px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff">
+      <div class="sub" id="pyc">${s.amount ? som(+s.amount) + ' — qanday to‘landi?' : 'Summani yozing'}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="${gold}" ${d} onclick="pyPay('naqd')">Naqd · bugun</button><button class="btn" ${d} onclick="pyPay('karta')">Karta · bugun</button></div>
+      <div class="sub">Boshqa sana yoki chek rasmi kerak bo‘lsa — botda.</div></section>
+      <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="pyBack()">Orqaga</button>`;
+  }
+  const list = PY.items === null ? '' : PY.items.length ? `<section class="card">${PY.items.map((x) => `<div class="row" onclick="pyOpen(${x.sid})" style="cursor:pointer"><span style="font-size:14px">${esc(x.label)}</span><span class="badge n">Ochish</span></div>`).join('')}</section>` : '<div class="empty">Topilmadi. Boshqacha yozib ko‘ring.</div>';
+  return `${msg}${err}<section class="card"><div class="k">To‘lov kiritish</div><div class="h2">O‘quvchini toping</div><input id="pq" value="${esc(PY.q)}" oninput="pyType(this.value)" autocomplete="off" placeholder="Ism yoki familiya (kamida 2 harf)" style="width:100%;font:16px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff"></section>${list}`;
+}
+async function loadDb() { const r = await api('/o/api/fin/debts', {}); DB = r.ok ? r : {items: [], old: [], total: null, err: r.error || 'Xatolik'}; if (tab === 'debt') render(); }
+function vDebt() {
+  if (DB === null) { loadDb(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (DB.err) return `<div class="priv" style="margin-top:14px"><span>${esc(DB.err)}</span></div>`;
+  const rows = DB.items.map((x) => `<div class="row"><div><div style="font-size:14px;font-weight:600">${esc(x.name)}</div><div class="sub">${esc(x.g)}</div></div><b style="font-size:14px">${som(x.debt)}</b></div>`).join('');
+  const old = DB.old.length ? `<div class="k" style="margin-top:6px">🚪 Guruhdan ketganlar</div>` + DB.old.map((x) => `<div class="row"><div><div style="font-size:14px;font-weight:600">${esc(x.name)}</div><div class="sub">${esc(x.g)}, ketgan ${esc(x.left)}</div></div><b style="font-size:14px">${som(x.debt)}</b></div>`).join('') : '';
+  if (!DB.items.length && !DB.old.length) return `<div class="empty">${esc(DB.month)}: qarzdor yo‘q ✅</div>`;
+  return `<section class="hero"><div class="hk">Qarzdorlar · ${esc(DB.month)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${DB.items.length + DB.old.length}</span><span class="mut">ta</span></div>${DB.total !== null ? `<div class="mut">Jami: ${som(DB.total)}</div>` : ''}</section><section class="card">${rows}${old}</section>`;
+}
 function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, talk: vTalk}[tab])());
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ...(D.role === 'rahbar' ? [['td', 'shield', 'Tasdiqlar']] : []), ...(['moliya', 'rahbar'].includes(D.role) ? [['pay', 'wallet', 'To‘lov']] : []), ...(['moliya', 'rahbar'].includes(D.role) || (D.role === 'admin' && D.debts !== null) ? [['debt', 'doc', 'Qarz']] : []), ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
 load();
 </script>

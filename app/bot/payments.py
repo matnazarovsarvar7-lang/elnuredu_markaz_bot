@@ -414,34 +414,68 @@ def _breakdown(items: list[tuple[str, int]]) -> str:
     return "\n" + "\n".join(f"  • {g}: {S.fmt_som(a)}" for g, a in items)
 
 
-async def _save(msg: Message, state: FSMContext, bot: Bot, tg_id: int) -> None:
-    d = await state.get_data()
+async def enter_payment(bot: Bot, tg: int, d: dict, dedupe: bool = False) -> dict:
+    """Xodim to'lov kiritadi (moliya/rahbar). Naqd va rahbarning kartasi — darhol tasdiq; moliyaning kartasi —
+    rahbar tasdig'iga (chek rasmisiz) ketadi. Bot ham, Mini App ham shuni chaqiradi.
+    d: mode(all|one), sid, eid, amount, method, paid(iso), month, name."""
+    from datetime import datetime, timedelta
+    from sqlalchemy import select
+    if d["method"] not in ("naqd", "karta") or not (0 < d["amount"] <= 200_000_000):
+        return {"err": "Summa yoki usul noto'g'ri."}
     async with Session() as s:
-        who = await S.who_by_tg(s, tg_id)
-        res = await _record(s, d, who, "tasdiq")
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
+            return {"err": "Faqat moliya yoki rahbar."}
+        if dedupe:                       # ikki marta bosishdan himoya: 60 soniyada xuddi shunday to'lov
+            enrs = list((await s.execute(select(Enrollment.id).where(Enrollment.student_id == d["sid"]))).scalars())
+            dup = (await s.execute(select(Payment.id).where(
+                Payment.enrollment_id.in_(enrs or [0]), Payment.entered_by == who.staff.id,
+                Payment.method == d["method"], Payment.void_of.is_(None), Payment.voided_at.is_(None),
+                Payment.created_at >= datetime.utcnow() - timedelta(seconds=60)))).first()
+            if dup:
+                return {"err": "Shu o'quvchiga hozirgina to'lov kiritilgan. Qayta kiritishdan oldin 1 daqiqa kuting."}
+        direct = d["method"] == "naqd" or who.staff.current_role == "rahbar"
+        res = await _record(s, d, who, "tasdiq" if direct else "kutilmoqda")
         await s.flush()
-        closed = await S.settle_left_debts(s, d["sid"])
+        closed = await S.settle_left_debts(s, d["sid"]) if direct else []
         y, m = map(int, d["month"].split("-"))
         sd = await S.student_debt(s, d["sid"], y, m)
-        parents = await S.parent_tg_ids(s, d["sid"])
+        parents = await S.parent_tg_ids(s, d["sid"]) if direct else []
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         items = [(e.group.name, p.amount) for e, p in res]
         coins = sum(p.coins_given for _, p in res)
+        first = res[0][1] if res else None
         await s.commit()
-        pid = res[0][1].id if res else None
+        pid = first.id if first else None
+        by_name = who.staff.full_name
     paid = date.fromisoformat(d["paid"])
+    if direct:
+        await _send_receipt(bot, parents, d["name"], d["amount"], d["method"], d["month"], items, sd.debt, coins)
+        for b in bosses:
+            if b != tg:
+                await send(bot, b, f"💵 {METHOD[d['method']]}: {d['name']} · {S.fmt_som(d['amount'])} ({by_name})")
+    elif first:
+        caption = _pending_caption(d["name"], d["amount"], paid, items) + "\n(chek rasmi yo'q)"
+        for b in bosses:
+            await send(bot, b, caption, reply_markup=_confirm_kb(first.id))
+    return {"ok": True, "pid": pid, "items": items, "closed": closed, "debt": sd.debt, "coins": coins,
+            "pending": not direct, "paid": paid}
+
+
+async def _save(msg: Message, state: FSMContext, bot: Bot, tg_id: int) -> None:
+    d = await state.get_data()
+    r = await enter_payment(bot, tg_id, d)
+    if r.get("err"):
+        await msg.answer(r["err"])
+        return
     await _next_series(state, d)
+    pid, items, closed, paid = r["pid"], r["items"], r["closed"], r["paid"]
     await msg.answer(f"✅ Saqlandi: {d['name']} · {S.fmt_som(d['amount'])} "
                      f"({METHOD[d['method']].lower()}, {paid:%d.%m}).{_breakdown(items)}\n"
                      + (f"🚪 Ketgan o'quvchi qarzi yopildi: {', '.join(closed)} ✅\n" if closed else "") + "\n"
                      "➡️ <b>Keyingi o'quvchi ismini yozing</b> (tugatish — menyudagi istalgan tugma).",
                      reply_markup=IM(inline_keyboard=[[IB(text=f"↩️ Xato kiritildi — bekor qilish ({UNDO_MIN} daqiqa)",
                                                           callback_data=f"pxu:{pid}")]]) if pid else None)
-    await _send_receipt(bot, parents, d["name"], d["amount"], d["method"], d["month"], items, sd.debt, coins)
-    for b in bosses:
-        if b != tg_id:
-            await send(bot, b, f"💵 {METHOD[d['method']]}: {d['name']} · {S.fmt_som(d['amount'])} "
-                               f"({who.staff.full_name})")
 
 
 UNDO_MIN = 15

@@ -1,0 +1,122 @@
+"""Moliya/rahbar: to'lovni Mini App'da kiritish va qarzdorlar. Bot bilan bir xil servis, takroriy bosishdan himoya."""
+from datetime import date, time
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app import family_api as F
+from app import online_api as API
+from app.bot import payments as PM
+from app.db.models import Base, Enrollment, Group, Parent, Payment, Setting, Staff, Student, StudentParent
+from tests.test_goal import _init
+
+
+class Bot:
+    def __init__(self): self.sent = []
+    async def send_message(self, chat_id, text, **kw): self.sent.append((chat_id, text))
+    async def send_photo(self, chat_id, *a, **kw): self.sent.append((chat_id, "photo"))
+
+
+@pytest.fixture
+async def cli(monkeypatch):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    monkeypatch.setattr(API, "Session", sess)
+    monkeypatch.setattr(PM, "Session", sess)
+    from app.db import session as DS
+    monkeypatch.setattr(DS, "Session", sess)
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 1))
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 1))
+    async with sess() as s:
+        fin = Staff(full_name="Moliya", tg_id=31, roles="moliya", current_role="moliya", phone="+998900000031")
+        boss = Staff(full_name="Rahbar", tg_id=32, roles="rahbar", current_role="rahbar", phone="+998900000032")
+        adm = Staff(full_name="Admin", tg_id=33, roles="admin", current_role="admin", phone="+998900000033")
+        tea = Staff(full_name="Ustoz", tg_id=34, roles="oqituvchi", current_role="oqituvchi", phone="+998900000034")
+        g = Group(name="9-sinf", days="har", start_time=time(16, 0))
+        a, b = Student(full_name="Ali Valiyev"), Student(full_name="Bobur Karimov")
+        par = Parent(full_name="Ota", phone="+998900001234", tg_id=77)
+        s.add_all([fin, boss, adm, tea, g, a, b, par]); await s.flush()
+        s.add(StudentParent(student_id=a.id, parent_id=par.id))
+        for st in (a, b):
+            s.add(Enrollment(student_id=st.id, group_id=g.id, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1)))
+        await s.commit()
+        ids = (a.id, b.id)
+    app = web.Application()
+    app["bot"] = Bot()
+    API.add_routes(app)
+    async with TestClient(TestServer(app)) as c:
+        c.sess, c.bot, c.ids = sess, app["bot"], ids
+        yield c
+    await eng.dispose()
+
+
+async def _p(cli, path, tg, **kw):
+    return await (await cli.post(path, json={"init": _init(tg), **kw})).json()
+
+
+async def test_only_finance_and_boss(cli):
+    for tg in (33, 34, 999):
+        assert not (await _p(cli, "/o/api/fin/find", tg, q="Ali"))["ok"]
+        assert not (await _p(cli, "/o/api/fin/pay", tg, sid=cli.ids[0], amount=1000, method="naqd"))["ok"]
+    assert (await cli.post("/o/api/fin/find", json={"q": "Ali"})).status == 403
+
+
+async def test_find_and_student_no_full_phone(cli):
+    r = await _p(cli, "/o/api/fin/find", 31, q="vali")
+    assert [x["name"] for x in r["items"]] == ["Ali Valiyev"] and "+998" not in str(r)
+    assert not (await _p(cli, "/o/api/fin/find", 31, q="a"))["items"]            # 2 harfdan kam
+    st = await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0])
+    assert st["ok"] and st["name"] == "Ali Valiyev" and st["debt"] > 0 and "+998" not in str(st)
+    assert st["parts"][0]["g"] == "9-sinf"
+
+
+async def test_cash_payment_confirms_notifies_and_dedupes(cli):
+    sid = cli.ids[0]
+    st = await _p(cli, "/o/api/fin/student", 31, sid=sid)
+    r = await _p(cli, "/o/api/fin/pay", 31, sid=sid, amount=100000, method="naqd")
+    assert r["ok"] and not r["pending"] and r["debt"] == st["debt"] - 100000
+    assert any(c == 77 for c, _ in cli.bot.sent) and any(c == 32 for c, _ in cli.bot.sent)   # ota-ona va rahbar
+    again = await _p(cli, "/o/api/fin/pay", 31, sid=sid, amount=100000, method="naqd")
+    assert not again["ok"] and "hozirgina" in again["error"]                  # qo'sh bosish
+    async with cli.sess() as s:
+        rows = (await s.execute(select(Payment))).scalars().all()
+        assert len(rows) == 1 and rows[0].status == "tasdiq" and rows[0].method == "naqd"
+
+
+async def test_card_by_finance_goes_to_boss_but_boss_confirms_directly(cli):
+    a, b = cli.ids
+    r = await _p(cli, "/o/api/fin/pay", 31, sid=a, amount=50000, method="karta")
+    assert r["ok"] and r["pending"]
+    assert any(c == 32 and "tasdiq kutilmoqda" in t for c, t in cli.bot.sent)
+    assert not any(c == 77 for c, _ in cli.bot.sent)                          # tasdiqlanmaguncha ota-onaga chek bormaydi
+    r2 = await _p(cli, "/o/api/fin/pay", 32, sid=b, amount=50000, method="karta")
+    assert r2["ok"] and not r2["pending"]
+    async with cli.sess() as s:
+        got = {p.status for p in (await s.execute(select(Payment))).scalars()}
+        assert got == {"kutilmoqda", "tasdiq"}
+
+
+async def test_bad_input(cli):
+    sid = cli.ids[0]
+    for body in ({"amount": 0}, {"amount": -5}, {"amount": "x"}, {"amount": 300_000_000}, {"amount": 1000, "method": "ijtimoiy"}):
+        r = await _p(cli, "/o/api/fin/pay", 31, sid=sid, **{"method": "naqd", **body})
+        assert not r["ok"], body
+    assert not (await _p(cli, "/o/api/fin/pay", 31, sid=999999, amount=1000, method="naqd"))["ok"]
+    assert not (await _p(cli, "/o/api/fin/pay", 31, sid=sid, eid=999999, amount=1000, method="naqd"))["ok"]
+
+
+async def test_debts_permissions(cli):
+    r = await _p(cli, "/o/api/fin/debts", 31)
+    assert r["ok"] and len(r["items"]) == 2 and r["total"] > 0 and "+998" not in str(r)
+    assert not (await _p(cli, "/o/api/fin/debts", 33))["ok"]                  # admin — ruxsatsiz yo'q
+    assert not (await _p(cli, "/o/api/fin/debts", 34))["ok"]
+    async with cli.sess() as s:
+        s.add(Setting(key="admin_sees_debts", value={"on": True})); await s.commit()
+    r = await _p(cli, "/o/api/fin/debts", 33)
+    assert r["ok"] and r["total"] is None                                     # admin ko'radi, lekin jami summa yo'q
