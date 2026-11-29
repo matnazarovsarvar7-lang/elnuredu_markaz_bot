@@ -63,7 +63,7 @@ window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).s
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function pick(i) { kid = i; render(); }
 function go(t) { tab = t; render(); }
-function head() {
+function hdr() {
   const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
 }
@@ -92,8 +92,8 @@ function vTalk() {
 function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  if (!k) { a.innerHTML = head() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
-  a.innerHTML = head() + chips() + ({home: vHome, att: vAtt, pay: vPay, talk: vTalk}[tab])(k);
+  if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
+  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, pay: vPay, talk: vTalk}[tab])(k);
   n.classList.remove('hidden');
   n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['pay', 'wallet', 'To‘lov'], ['talk', 'chat', 'Aloqa']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

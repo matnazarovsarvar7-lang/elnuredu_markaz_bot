@@ -59,7 +59,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function go(t) { tab = t; render(); }
-function head() {
+function hdr() {
   const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name)}</b></div><span class="badge">${esc(D.title)}</span></div>`;
 }
@@ -97,7 +97,7 @@ function vBoss() {
 function vTalk() { return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = head() + ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, talk: vTalk}[tab])();
+  a.innerHTML = hdr() + ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, talk: vTalk}[tab])();
   n.classList.remove('hidden');
   n.innerHTML = [['home', 'home', 'Asosiy'], ['talk', 'chat', 'Amallar']].map(([t, i, l]) => `<button class="${tab === t ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }
