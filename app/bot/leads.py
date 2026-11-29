@@ -96,17 +96,30 @@ def _lead_kb(lid: int) -> IM:
                                [IB(text="❌ Rad etildi", callback_data=f"ld:{lid}:rad")]])
 
 
-@router.callback_query(F.data.startswith("ld:"))
-async def lead_status(c: CallbackQuery) -> None:
-    _, lid, st = c.data.split(":")
+async def set_lead_status(tg: int, lid: int, st: str) -> dict:
+    """Ariza holatini o'zgartiradi (admin/rahbar). Bot ham, Mini App ham shuni chaqiradi."""
+    if st not in STATUS or st == "yangi":
+        return {"err": "Holat noto'g'ri."}
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        if not who.staff:
-            return
-        lead = await s.get(Lead, int(lid))
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role in ("admin", "rahbar")):
+            return {"err": "Faqat admin yoki rahbar."}
+        lead = await s.get(Lead, lid)
+        if not lead:
+            return {"err": "Ariza topilmadi."}
         lead.status, lead.handled_by = st, who.staff.id
         await S.audit(s, who.staff, "ariza", name=lead.child_name, status=st)
         await s.commit()
+    return {"ok": True}
+
+
+@router.callback_query(F.data.startswith("ld:"))
+async def lead_status(c: CallbackQuery) -> None:
+    _, lid, st = c.data.split(":")
+    r = await set_lead_status(c.from_user.id, int(lid), st)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
     await c.answer(STATUS[st])
     if st == "oquvchi":
         await c.message.edit_text(f"{c.message.html_text}\n\nHolat: <b>{STATUS[st]}</b>",
