@@ -130,6 +130,7 @@ function render() {
     html += `<section class="card"><div class="k">${D.n} qatnashchi orasida</div><div class="hist">${h.bars.map((c, i) => `<i class="${i === h.mine ? 'me' : ''}" style="height:${c / mx * 100}%"></i>`).join('')}</div>
     <div class="row" style="font-size:11px;color:var(--muted);margin-top:6px"><span>0</span><span>${num(D.total_max / 2)}</span><span>${num(D.total_max)}</span></div>
     <div style="margin-top:12px;font-size:14px">Siz qatnashchilarning <b>${h.better} foizidan</b> yuqori natija ko'rsatdingiz.</div></section>`; }
+  if (D.sol.video) html += `<section class="acts" style="margin-bottom:8px">${vbtn(0, '🎬 Video yechim', 'width:100%')}</section>`;
   html += `<section class="acts"><button class="btn d" onclick="openSol(1)" ${D.sol.pages || D.sol.video ? '' : 'disabled'}>📘 Yechimlar</button>
     <button class="btn g" onclick="share()">📤 Ulashish</button></section>
     ${D.share ? '<button class="btn d" style="width:100%;margin-top:10px" onclick="parentSheet()">👪 Ota-onamga yuborish</button>' : ''}
@@ -137,6 +138,17 @@ function render() {
   a.innerHTML = html;
 }
 
+function vlink(sec) {            // YouTube havolasiga ?t=soniya qo'shadi (boshqa havolalar o'zgarmaydi)
+  const u = D.sol.video;
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(www|m)\./, '');
+    if (sec && (h === 'youtu.be' || h === 'youtube.com')) { x.searchParams.set('t', sec + 's'); return x.toString(); }
+  } catch (e) { /* havola noto'g'ri — o'zini qaytaramiz */ }
+  return u;
+}
+function vbtn(sec, text, style) {
+  return `<a class="btn d" style="${style || ''}" href="${esc(vlink(sec))}" onclick="if(tg){tg.openLink(this.href);return false}">${text}</a>`;
+}
 function pageUrl(kind, p) { return `/o/api/${kind}?m=${D.m}&z=${D.z}&t=${D.t}&p=${p}`; }
 function sheet(html) { const s = document.getElementById('sheet'); document.getElementById('sheetIn').innerHTML = html; s.classList.remove('hidden'); s.scrollTo(0, 0); if (tg) { tg.BackButton.show(); } }
 function closeSheet() { document.getElementById('sheet').classList.add('hidden'); if (tg) tg.BackButton.hide(); }
@@ -162,6 +174,7 @@ function openQ(i) {
     <span style="font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:${q.st === 'ok' ? '#E6F2EB' : 'var(--warm)'};color:${q.st === 'ok' ? 'var(--green)' : '#8A4A0E'}">${label}</span></div>
     ${body}
     <section class="acts"><button class="btn l" onclick="openQ(${Math.max(0, i - 1)})" ${i ? '' : 'disabled'}>← Oldingi</button><button class="btn l" onclick="openQ(${Math.min(D.questions.length - 1, i + 1)})" ${i < D.questions.length - 1 ? '' : 'disabled'}>Keyingi →</button></section>
+    ${D.sol.video && D.sol.vmap && D.sol.vmap[q.n] !== undefined ? vbtn(D.sol.vmap[q.n], '🎬 Shu savol yechimi', 'width:100%;margin-top:10px') : ''}
     ${D.sol.pages || D.sol.video ? `<button class="btn d" style="width:100%;margin-top:10px" onclick="openSol(1)">📘 Ustoz yechimlari</button>` : ''}
     ${pages.length ? `<section class="card"><div class="k">Savollar sahifalari</div>${pages.map((p) => `<img class="pg" loading="lazy" src="${pageUrl('page', p)}" alt="${p}-sahifa">`).join('')}</section>` : ''}`);
 }
@@ -170,7 +183,7 @@ function openSol() {
   const s = D.sol, pages = Array.from({length: s.pages}, (_, k) => k + 1);
   sheet(`<div class="head"><button class="ib" onclick="closeSheet()" aria-label="Orqaga">${back}</button>
     <div class="t"><small>${esc(D.title)}</small><b>Ustoz yechimlari</b></div></div>
-    ${s.video ? `<a class="btn d" style="margin-top:16px" href="${esc(s.video)}" onclick="if(tg){tg.openLink(this.href);return false}">▶️ Video yechim</a>` : ''}
+    ${s.video ? vbtn(0, '▶️ Video yechim', 'margin-top:16px') : ''}
     ${pages.map((p) => `<img class="pg" loading="lazy" src="${pageUrl('sol', p)}" alt="Yechim ${p}-sahifa">`).join('')}`);
 }
 

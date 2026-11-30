@@ -104,6 +104,23 @@ def histogram(totals: list[float], total_max: float, mine: float, bins: int = 10
             "better": round(100 * lower / others) if len(totals) > 1 else 0}
 
 
+def parse_vmap(raw, n_questions: int = 100) -> tuple[dict[str, int] | None, str]:
+    """Video yechim xaritasi: {"q": {"1": 6, "2": 95, …}} (savol raqami → soniya). Qaytaradi: (xarita, xato)."""
+    q = raw.get("q") if isinstance(raw, dict) else None
+    if not isinstance(q, dict) or not q:
+        return None, "Fayl noto'g'ri: {\"q\": {\"1\": 6, …}} ko'rinishida bo'lishi kerak"
+    out: dict[str, int] = {}
+    for k, v in q.items():
+        try:
+            n, sec = int(k), int(v)
+        except (TypeError, ValueError):
+            return None, f"«{k}: {v}» — savol raqami va soniya butun son bo'lishi kerak"
+        if not 1 <= n <= n_questions or not 0 <= sec <= 6 * 3600:
+            return None, f"«{k}: {v}» — savol raqami 1–{n_questions}, soniya 0–21600 bo'lishi kerak"
+        out[str(n)] = sec
+    return out, ""
+
+
 def detail(moc, sp: M.Spec, z, seats: list) -> dict:
     """Natija sahifasi uchun to'liq JSON."""
     res = z.result or {}
@@ -124,6 +141,7 @@ def detail(moc, sp: M.Spec, z, seats: list) -> dict:
         "questions": questions(sp, key, z.answers or "", same_var) if key else [],
         "weak": weak, "strong": strong,
         "hist": histogram([x.result.get("total", 0) for x in present], res.get("total_max", 0), res.get("total", 0)),
-        "sol": {"pages": int(sol.get("pages") or 0), "video": sol.get("video") or ""},
+        "sol": {"pages": int(sol.get("pages") or 0), "video": sol.get("video") or "",
+                "vmap": {str(k): int(v) for k, v in (sol.get("vmap") or {}).items()} if sol.get("video") else {}},
         "q_pages": int(((moc.booklets or {}).get(z.variant or "A") or (moc.booklets or {}).get("A") or {}).get("pages") or 0),
     }

@@ -18,6 +18,7 @@ from sqlalchemy import or_, select
 from app.config import settings
 from app.db.models import Certificate, Moc, MocSeat, Setting, Student
 from app.db.session import Session
+from app.logic import moc as M
 
 router = Router(name="cabinet")
 log = logging.getLogger(__name__)
@@ -161,9 +162,12 @@ async def sol_ask(c: CallbackQuery, state: FSMContext) -> None:
         now.append(f"PDF: {sl['pages']} sahifa")
     if sl.get("video"):
         now.append("video havola bor")
+    if sl.get("vmap"):
+        now.append(f"video vaqtlari: {len(sl['vmap'])} savol")
     await c.message.answer(
         f"📘 <b>{moc.title} — yechimlar</b>\n" + (f"Hozir: {', '.join(now)}\n" if now else "")
-        + "\nYechimlar <b>PDF faylini</b> yuboring va/yoki <b>video havolasini</b> (YouTube, yopiq kanal) yozing.\n"
+        + "\nYechimlar <b>PDF faylini</b> yuboring va/yoki <b>video havolasini</b> (YouTube) yozing. Savol-savol havola uchun make_video.py bergan "
+        "<b>savol_xaritasi.json</b> faylini ham yuboring.\n"
         "Qatnashchilar ularni faqat imtihon yakunlangach, natija sahifasida ko'radi.\n\n"
         "Tugatish: «tayyor» deb yozing. O'chirish: «o'chir».")
 
@@ -171,14 +175,37 @@ async def sol_ask(c: CallbackQuery, state: FSMContext) -> None:
 @router.message(Cab.sol, F.document)
 async def sol_pdf(m: Message, state: FSMContext, bot: Bot) -> None:
     doc = m.document
+    if (doc.file_name or "").lower().endswith(".json"):
+        return await sol_vmap(m, state, bot)
     if not (doc.mime_type == "application/pdf" or (doc.file_name or "").lower().endswith(".pdf")):
-        return await m.answer("Faqat PDF fayl qabul qilinadi.")
+        return await m.answer("Faqat PDF (yechim) yoki savol_xaritasi.json (video vaqtlari) qabul qilinadi.")
     from app.logic.printing import pdf_pages
     buf = await bot.download(doc.file_id)
     pages = pdf_pages(buf.read())
     if not pages:
         return await m.answer("PDF faylni o'qib bo'lmadi. Boshqa fayl yuboring.")
     await _save_sol(m, state, bot, {"file_id": doc.file_id, "pages": pages})
+
+
+async def sol_vmap(m: Message, state: FSMContext, bot: Bot) -> None:
+    """make_video.py yozgan savol_xaritasi.json: savol raqami → videodagi soniya."""
+    import json
+    from app.logic import result_view as RV
+    if (m.document.file_size or 0) > 50_000:
+        return await m.answer("Fayl juda katta — bu savol_xaritasi.json bo'lishi kerak.")
+    mid = (await state.get_data()).get("mid")
+    async with Session() as s:
+        moc = await s.get(Moc, mid)
+        n_q = M.parse_spec(moc.spec).n_questions if moc else 0
+    buf = await bot.download(m.document.file_id)
+    try:
+        raw = json.loads(buf.read().decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError):
+        return await m.answer("Faylni o'qib bo'lmadi (JSON emas).")
+    vmap, err = RV.parse_vmap(raw, n_q or 100)
+    if vmap is None:
+        return await m.answer("⚠️ " + err)
+    await _save_sol(m, state, bot, {"vmap": vmap})
 
 
 @router.message(Cab.sol, F.text, ~F.text.startswith("/"))
