@@ -1,0 +1,13 @@
+{"api": {
+ "fam/home": {"ok": true, "role": "parent", "name": "Karimova Dilnoza", "kids": [
+  {"id": 1, "name": "Karimov Aziz", "today": [{"group": "Matematika toq", "time": "16:00", "cancelled": false, "mark": "k"}], "att_pct": 88, "debt": 300000, "debt_months": ["2026-12"],
+   "grades": [{"g": "Nazorat 4 · 85%", "d": "28.11"}, {"g": "Uy vazifasi · bajardi", "d": "27.11"}], "coins": 120,
+   "att": [{"d": "28.11", "mark": "k", "t": "Keldi"}, {"d": "26.11", "mark": "y", "t": "Kelmadi"}, {"d": "24.11", "mark": "l", "t": "Kechikdi"}],
+   "groups": [{"e": 5, "name": "Matematika toq", "days": "Du-Chor-Ju", "time": "16:00", "payable": 300000, "debt": 300000}]},
+  {"id": 2, "name": "Karimova Zarina", "today": [], "att_pct": null, "debt": 0, "debt_months": [], "grades": [], "coins": 40, "att": [], "groups": []}]},
+ "fam/hw": {"ok": true, "items": [{"kid": 1, "group": "Matematika toq", "date": "28.11", "part": "", "text": "35-bet, 12–18-mashqlar", "files": 1}]},
+ "fam/mj/info": {"ok": true, "cats": {"ustoz": "Ustozga", "rahbar": "Rahbariyatga"}, "kids": [{"id": 1, "teachers": [{"id": 3, "name": "Ustoz Bir", "g": "Matematika toq"}]}], "mine": []},
+ "fam/rate": {"ok": true, "items": [{"kid": 1, "ready": true, "group": "Matematika toq", "rank": 3, "n": 14, "score": 78.5, "level": "B", "trend": 2, "ex": 82, "hw": 90, "n_hw": 12, "avg": 70.2, "partial": false}]},
+ "fam/shop": {"ok": true, "items": [{"kid": 1, "kid_": 1, "name": "Karimov Aziz", "free": 100, "coins": 120, "products": [{"id": 1, "name": "Daftar", "coins": 50, "ok": true}, {"id": 2, "name": "Ryukzak", "coins": 400, "ok": false}], "orders": [], "block": ""}]}
+ },
+ "views": {"home": "", "pay": "go('pay')", "att": "go('att')", "hw": "go('hw')", "rate": "go('rate')", "talk": "go('talk')"}}

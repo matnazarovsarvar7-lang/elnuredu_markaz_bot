@@ -1,7 +1,9 @@
-"""Dizayn tekshiruvi: sahifani 360/390/430 px da, yorug' va qorong'i mavzuda, bezak yoqilgan/o'chiq holda skrinshot qiladi.
-Ishlatish:  python tools/design/shots.py [sahifa.html] [chiqish_papkasi]
-  sahifa:  tools/design/gallery.html (standart) yoki app/web/*.html (API so'rovlari mock qilinadi: tools/design/mock.json)
-Brauzerda /o/theme.css va /o/theme.js ham mahalliy fayldan beriladi."""
+"""Dizayn tekshiruvi (Playwright). Sahifani 360/390/430 px da, yorug'/qorong'i mavzuda, bezak yoqilgan/o'chiq holda suratga oladi.
+Ishlatish:  python tools/design/shots.py [sahifa] [chiqish_papkasi]
+  sahifa: tools/design/gallery.html (standart) yoki app/web/<nom>.html.
+  API javoblari: tools/design/mock/<nom>.json = {"api": {"home": {...}}, "views": {"home": "", "exams": "go('exams')"}}
+  views: nom -> sahifada bajariladigan JS (ko'rinishni almashtirish). Telegram WebApp soxta (initData='mock').
+Brauzerda /o/theme.css va /o/theme.js mahalliy fayldan beriladi."""
 import functools
 import http.server
 import json
@@ -13,6 +15,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WIDTHS = (360, 390, 430)
+TG_STUB = """window.Telegram={WebApp:{initData:'mock',ready(){},expand(){},close(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},
+setBottomBarColor(){},showConfirm(m,cb){cb(true)},openTelegramLink(){},HapticFeedback:{impactOccurred(){}},
+colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',themeParams:{}}};"""
 
 
 def serve() -> http.server.ThreadingHTTPServer:
@@ -28,9 +33,15 @@ def main() -> None:
     page_arg = sys.argv[1] if len(sys.argv) > 1 else "tools/design/gallery.html"
     out = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/shots"); out.mkdir(parents=True, exist_ok=True)
     page_path = (ROOT / page_arg).resolve(); stem = page_path.stem
-    mock_file = ROOT / "tools/design/mock.json"
-    mock = json.loads(mock_file.read_text(encoding="utf-8")) if mock_file.exists() else {}
+    mf = ROOT / f"tools/design/mock/{stem}.json"
+    spec = json.loads(mf.read_text(encoding="utf-8")) if mf.exists() else {}
+    api, views = spec.get("api", {}), spec.get("views", {"": ""})
     css = (ROOT / "app/web/theme.css").read_text(encoding="utf-8"); js = (ROOT / "app/web/theme.js").read_text(encoding="utf-8")
+
+    def reply(route):
+        key = route.request.url.split("/o/api/")[1].split("?")[0]
+        route.fulfill(body=json.dumps(api.get(key, {"ok": False, "error": "mock yo'q: " + key})), content_type="application/json")
+
     with sync_playwright() as p:
         b = p.chromium.launch()
         for theme in ("light", "dark"):
@@ -39,17 +50,22 @@ def main() -> None:
                     ctx = b.new_context(viewport={"width": w, "height": 780}, device_scale_factor=2, color_scheme=theme)
                     pg = ctx.new_page(); errs = []
                     pg.on("pageerror", lambda e: errs.append(str(e)))
-                    pg.route("**/o/theme.css", lambda r: r.fulfill(body=css, content_type="text/css"))
+                    pg.route("**/o/theme.css", lambda r, q=None: r.fulfill(body=css, content_type="text/css"))
                     body_js = f"window.ELNUR_SEASON={str(season).lower()};\n" + js
                     pg.route("**/o/theme.js", lambda r, q=None, b=body_js: r.fulfill(body=b, content_type="application/javascript"))
-                    pg.route("**/telegram.org/**", lambda r: r.fulfill(body="", content_type="application/javascript"))
-                    pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
-                    pg.route("**/o/api/**", lambda r: r.fulfill(body=json.dumps(mock.get(r.request.url.split("/o/api/")[1].split("?")[0], {"ok": False, "error": "mock yo'q"})), content_type="application/json"))
-                    pg.goto(base + str(page_path.relative_to(ROOT))); pg.wait_for_timeout(400)
-                    name = f"{stem}_{theme}_{'ny' if season else 'plain'}_{w}.png"
-                    pg.screenshot(path=str(out / name), full_page=(w == 390))
+                    pg.route("**/telegram.org/**", lambda r, q=None: r.fulfill(body=TG_STUB, content_type="application/javascript"))
+                    pg.route("**/fonts.googleapis.com/**", lambda r, q=None: r.abort())
+                    pg.route("**/o/api/**", lambda r, q=None: reply(r))
+                    pg.goto(base + str(page_path.relative_to(ROOT)) + spec.get("query", "")); pg.wait_for_timeout(500)
+                    for vname, code in views.items():
+                        if (w != 390 or not season) and vname not in ("", next(iter(views))):
+                            continue                      # qo'shimcha ko'rinishlar faqat 390 px + bezak bilan
+                        if code:
+                            pg.evaluate(code); pg.wait_for_timeout(300)
+                        name = f"{stem}{'_' + vname if vname else ''}_{theme}_{'ny' if season else 'plain'}_{w}.png"
+                        pg.screenshot(path=str(out / name), full_page=(w == 390))
                     if errs:
-                        print("JS xato:", name, errs[:2])
+                        print("JS xato:", stem, theme, w, errs[:2])
                     ctx.close()
         b.close()
     srv.shutdown()

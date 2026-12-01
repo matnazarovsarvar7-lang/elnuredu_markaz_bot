@@ -94,7 +94,7 @@ body.e,.e-body{margin:0;background:var(--e-bg);color:var(--e-ink);font:var(--e-f
   background:var(--e-navy);box-shadow:0 10px 30px rgba(14,42,71,.35)}
 :root[data-theme="dark"] .e-nav{background:#16395E}
 .e-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:var(--e-tap);min-width:0;padding:0 2px;
-  background:none;border:0;border-radius:18px;color:#B9C6D6;font:600 11px/1.1 var(--e-font);cursor:pointer}
+  background:none;border:0;border-radius:18px;color:#B9C6D6;font:600 12px/1.1 var(--e-font);cursor:pointer}
 .e-nav button span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .e-nav button svg{flex:none}
 .e-nav button.on{color:var(--e-gold);background:rgba(233,162,59,.14)}

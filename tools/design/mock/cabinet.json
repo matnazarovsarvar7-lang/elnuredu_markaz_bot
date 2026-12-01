@@ -1,0 +1,15 @@
+{"api": {
+ "home": {"ok": true, "ini": "AV", "name": "Aliyev Vali", "nur": 50, "certs": 0, "photo": false,
+  "goal": {"exam": "milliy", "fan": "Matematika", "level": "B"},
+  "meta": {"subjects": ["Matematika", "Fizika"], "levels": [{"name": "C", "need": 46}, {"name": "C+", "need": 52}, {"name": "B", "need": 60}, {"name": "B+", "need": 66}, {"name": "A", "need": 70}, {"name": "A+", "need": 76}], "can_attest": false, "cats": {}, "kinds": {}, "my_cat": ""},
+  "path": {"names": ["C", "C+", "B", "B+", "A", "A+"], "goal": "B", "current": "NC", "fill": [0.9, 0.2, 0, 0, 0, 0], "total": 39.9, "reached": false, "goal_at": 60, "left": 20.1, "delta": null},
+  "next": {"m": 7, "state": "soon", "title": "Milliy sertifikat · 05.12 · 1-smena", "fan": "Matematika", "n_q": 45, "minutes": 150, "start": "05.12 10:00", "pay": false, "cd": {"days": 3, "hours": 14, "minutes": 20}},
+  "last": {"z": 3, "title": "Milliy sertifikat · 29.11 · 1-smena", "date": "29.11", "total": 39.87, "level": "NC", "rank": 12, "n": 41, "sections": [{"name": "Algebra", "pct": 61}, {"name": "Geometriya", "pct": 38}], "weak": {"name": "Geometriya", "n": 10, "miss": 7}},
+  "exams": [{"m": 7, "z": 0, "state": "soon", "title": "Milliy sertifikat · 05.12", "date": "05.12 10:00", "total": null}, {"m": 3, "z": 3, "state": "done", "title": "Milliy sertifikat · 29.11", "date": "29.11", "total": 39.87, "level": "NC"}],
+  "history": [{"z": 3, "title": "Milliy sertifikat · 29.11", "date": "29.11.2026", "total": 39.87, "max": 100, "level": "NC"}, {"z": 2, "title": "Milliy sertifikat · 22.11", "date": "22.11.2026", "total": 31.2, "max": 100, "level": ""}]},
+ "open": {"ok": true, "items": [{"m": 8, "title": "Milliy sertifikat · 12.12", "date": "12.12 10:00", "n_q": 45, "minutes": 150, "price": 0}]},
+ "arxiv": {"ok": true, "items": [{"m": 3, "title": "Milliy sertifikat · 29.11 · 1-smena", "date": "29.11", "n_q": 45, "minutes": 150, "diff": 3, "mine": {"total": 39.9, "level": "NC"}, "crowd": 41, "avg": 52, "private": false, "real": "done", "learn": "none", "real_pct": 15, "learn_pct": 0, "n_test": 35, "place_ok": true}, {"m": 2, "title": "Milliy sertifikat · 22.11", "date": "22.11", "n_q": 45, "minutes": 150, "diff": 1, "mine": null, "crowd": 0, "avg": null, "private": false, "real": "none", "learn": "none", "n_test": 35, "place_ok": false}]},
+ "me/data": {"ok": true, "name": "Aliyev Vali", "has_profile": true, "phone_tail": "11", "photo": false, "practice": 2, "consent": "01.12.2026"},
+ "nur": {"ok": true, "balance": 50, "bonus": 30, "cap": 10, "link": "https://t.me/bot?start=x", "friends": [], "history": [{"reason": "Xush kelibsiz", "date": "01.12", "amount": 50}]}
+ },
+ "views": {"home": "", "exams": "go('exams')", "arxiv": "exSub='arx';go('exams')", "results": "go('results')", "profile": "go('profile')", "goal": "startGoal(true)"}}
