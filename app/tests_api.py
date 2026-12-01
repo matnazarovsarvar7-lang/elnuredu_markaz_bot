@@ -1,0 +1,266 @@
+"""Testlar Mini App'da — botdagi «📝 Nazoratlar» → testlar bilan bir xil ishlar, bir xil xizmatlar (`tests_flow`):
+so'rov yuborish (rasm/PDF bilan), rahbar test faylini yuklashi, ko'rib chiqish/tasdiq/qaytarish, so'rovni bekor qilish,
+natijalarni qo'lda kiritish va yakunlash.
+
+POST /o/api/st/t/list     — {init}: mening guruhlarim, testlar (holati + tugmalar), kutayotgan so'rovlar (rahbar)
+POST /o/api/st/t/roster   — {init, gid, eid?}: shu nazoratga ochiq nazoratlar va o'quvchilar (kimga test bor)
+POST /o/api/st/t/request  — {init, gid, eid?, students?, topic, n, tokens[], planned?}: test so'rash (`request_test`)
+POST /o/api/st/t/upload   — {init, tid | gid+eid+students, text}: test faylini (.txt matni) yuklash (`ingest_test_file`)
+POST /o/api/st/t/review   — {init, tid}: ko'rib chiqish uchun savollar (to'g'ri javob bilan)
+POST /o/api/st/t/approve  — {init, tid} · /t/return — {init, tid, note} · /t/cancel — {init, tid}
+POST /o/api/st/t/papers   — {init, tid}: o'quvchilar varaqlari holati (natija kiritish uchun)
+POST /o/api/st/t/ans      — {init, pid, text}: bitta o'quvchi javoblari (`enter_manual_answers` + `store_paper_answers`)
+POST /o/api/st/t/absent   — {init, pid}: qatnashmadi · /t/finish — {init, tid, force?, skip?}: natijalarni yakunlash
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+
+from aiohttp import web
+from sqlalchemy import select
+
+from app import online_api as OA
+from app import services as S
+from app import upload_api as UP
+from app.bot import tests_flow as TF
+from app.db.models import Enrollment, Exam, Group, Student, Test, TestPaper, TestQuestion
+from app.staff_api import role_of
+
+WHO = ("oqituvchi", "yordamchi", "rahbar")
+
+
+async def _me(req: web.Request):
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return d, 0, None, OA._err("Telegram orqali oching", 403)
+    async with OA.Session() as s:
+        st = (await S.who_by_tg(s, tg)).staff
+        role = role_of(st) if st else None
+    if not st or role not in WHO:
+        return d, tg, None, OA._err("Bu bo'lim o'qituvchi, yordamchi va rahbar uchun", 403)
+    return d, tg, role, None
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"</?(b|i|code|u)>", "", text or "")
+
+
+def _ok(**kw) -> web.Response:
+    return web.json_response({"ok": True, **kw}, headers={"Cache-Control": "no-store"})
+
+
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+async def tlist(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    boss = role == "rahbar"
+    async with OA.Session() as s:
+        st = await TF._staff(s, tg)
+        groups = [{"g": g.id, "name": g.name} for g in await TF._groups_for(s, st)]
+        q = select(Test, Group.name).join(Group, Group.id == Test.group_id).where(Group.active).order_by(Test.id.desc()).limit(30)
+        if not boss:
+            q = q.where(Test.group_id.in_([g["g"] for g in groups] or [0]))
+        rows = (await s.execute(q)).all()
+        out = []
+        for t, gname in rows:
+            ps = list((await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars())
+            ex = await s.get(Exam, t.exam_id) if t.exam_id else None
+            fin = bool(ex and ex.status == "otdi")
+            can_review = t.status == "korib" and await TF._can_review(s, st, t)
+            out.append({"id": t.id, "group": gname, "topic": (t.topic or "")[:80], "status": t.status,
+                        "status_t": TF.ST.get(t.status, t.status), "n": t.n_questions,
+                        "scope": "butun guruh" if t.students is None else f"{len(t.students)} o'quvchi",
+                        "when": TF._exam_label(ex) if ex else ((t.meta or {}).get("sana") or ""),
+                        "note": t.review_note if t.status == "qaytarildi" else "",
+                        "files": len(t.photos or []),
+                        "can_upload": boss and t.status in ("sorov", "qaytarildi"),
+                        "can_cancel": t.status in ("sorov", "qaytarildi") and (boss or t.requested_by == st.id),
+                        "can_review": can_review,
+                        "papers": {"done": sum(1 for p in ps if p.answers or p.absent), "total": len(ps)} if ps else None,
+                        "finished": fin})
+    return _ok(role=role, groups=groups, tests=out)
+
+
+async def roster(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    gid, eid = _int(d.get("gid")), _int(d.get("eid"))
+    async with OA.Session() as s:
+        st = await TF._staff(s, tg)
+        if gid not in {g.id for g in await TF._groups_for(s, st)}:
+            return OA._err("Bu guruh sizniki emas", 403)
+        exams = [{"eid": e.id, "label": TF._exam_label(e), "taken": k, "total": n} for e, k, n in await TF._open_exams(s, gid)]
+        ex = await s.get(Exam, eid) if eid else None
+        if ex and ex.group_id != gid:
+            return OA._err("Nazorat topilmadi", 404)
+        enrs = await TF._exam_roster(s, ex, gid)
+        whole, taken = await TF._taken(s, eid) if eid else (False, set())
+        students = [{"id": e.id, "name": e.student.full_name, "taken": e.id in taken} for e in enrs]
+    return _ok(exams=exams, students=students, whole=whole)
+
+
+async def request(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    gid, n = _int(d.get("gid")), _int(d.get("n"))
+    if gid is None or n is None:
+        return OA._err("So'rov to'liq emas", 400)
+    files, taken_tokens = [], []
+    for tok in (d.get("tokens") or [])[:12]:
+        got = UP.take(tg, str(tok))
+        if not got:
+            for fid, uid, tk in taken_tokens:          # xato — olingan tokenlarni qaytaramiz
+                UP.give_back(tg, tk, fid, uid)
+            return OA._err("Fayl eskirgan. Qaytadan yuklang.", 410)
+        files.append(got[0])
+        taken_tokens.append((got[0], got[1], str(tok)))
+    students = d.get("students")
+    planned = None
+    if d.get("planned") and not _int(d.get("eid")):
+        try:
+            planned = date.fromisoformat(str(d["planned"])[:10]).isoformat()
+        except ValueError:
+            return OA._err("Sana noto'g'ri", 400)
+    r = await TF.request_test(req.app["bot"], tg, gid, _int(d.get("eid")) or None,
+                              None if students is None else [_int(x) for x in students], str(d.get("topic") or ""), n,
+                              files, planned)
+    if r.get("err"):
+        for fid, uid, tk in taken_tokens:
+            UP.give_back(tg, tk, fid, uid)
+        return OA._err(r["err"], 409)
+    return _ok(tid=r["tid"], left=r["left"])
+
+
+async def upload(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    text = str(d.get("text") or "")
+    if len(text) < 20 or len(text) > 600_000:
+        return OA._err("Fayl bo'sh yoki juda katta", 400)
+    students = d.get("students")
+    data = {"tid": _int(d.get("tid")), "gid": _int(d.get("gid")), "eid": _int(d.get("eid")) or None,
+            "students": None if students is None else [_int(x) for x in students], "planned": d.get("planned") or None}
+    r = await TF.ingest_test_file(req.app["bot"], tg, text, data, tg)
+    if r.get("errors"):
+        return web.json_response({"ok": False, "error": "Faylda xatolar bor", "errors": r["errors"][:20]})
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return _ok(tid=r["tid"], summary=_plain(r["summary"]), own=r["own"], names=r["names"], n_review=r["n_review"])
+
+
+async def review(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    tid = _int(d.get("tid"))
+    async with OA.Session() as s:
+        t = await s.get(Test, tid) if tid else None
+        st = await TF._staff(s, tg)
+        if not t or not await TF._can_review(s, st, t):
+            return OA._err("Test topilmadi", 404)
+        qs = (await s.execute(select(TestQuestion).where(TestQuestion.test_id == t.id)
+                              .order_by(TestQuestion.variant, TestQuestion.qid).limit(400))).scalars().all()
+        g = await s.get(Group, t.group_id)
+        items = [{"qid": q.qid, "v": q.variant, "level": q.level, "text": q.text, "options": q.options, "answer": q.answer,
+                  "fig": bool(q.figure)} for q in qs]
+    return _ok(id=t.id, group=g.name, topic=t.topic, version=t.version, status=t.status, questions=items)
+
+
+async def approve(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TF.approve_test(req.app["bot"], tg, _int(d.get("tid")) or 0)
+    return _ok() if not r.get("err") else OA._err(r["err"], 409)
+
+
+async def tret(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TF.return_test(req.app["bot"], tg, _int(d.get("tid")) or 0, str(d.get("note") or ""))
+    return _ok() if not r.get("err") else OA._err(r["err"], 409)
+
+
+async def cancel(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TF.cancel_test_request(req.app["bot"], tg, _int(d.get("tid")) or 0)
+    return _ok() if not r.get("err") else OA._err(r["err"], 409)
+
+
+async def papers(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    tid = _int(d.get("tid"))
+    async with OA.Session() as s:
+        t = await s.get(Test, tid) if tid else None
+        st = await TF._staff(s, tg)
+        if not t or not await TF._can_review(s, st, t):
+            return OA._err("Test topilmadi", 404)
+        ts = await TF.scope_tests(s, tid)
+        ps = await TF.scope_papers(s, tid)
+        names = {}
+        for p in ps:
+            e = await s.get(Enrollment, p.enrollment_id)
+            stu = await s.get(Student, e.student_id) if e else None
+            names[p.id] = stu.full_name if stu else "?"
+        ps.sort(key=lambda p: names[p.id])
+        ex = await s.get(Exam, t.exam_id) if t.exam_id else None
+        items = [{"pid": p.id, "name": names[p.id], "code": p.code, "n": len(p.key or ""), "answers": p.answers or "",
+                  "absent": p.absent, "correct": p.correct, "unsure": len(TF._uns(p))} for p in ps]
+        with_papers = {p.test_id for p in ps}
+        not_ready = [f"#{x.id} {x.topic[:30]}" for x in ts if x.id not in with_papers]
+    return _ok(tid=tid, topic=t.topic, items=items, finished=bool(ex and ex.status == "otdi"), not_ready=not_ready)
+
+
+async def ans(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    pid = _int(d.get("pid"))
+    r = await TF.enter_manual_answers(tg, pid or 0, str(d.get("text") or ""))
+    if r.get("err"):
+        return OA._err(r["err"], 400)
+    res = await TF.store_paper_answers(tg, pid, r["answers"], r["scanned"], r["unsure"])
+    return _ok(name=res["name"], correct=res["correct"], n=res["n"], answers=res["answers"], dbl=res["dbl"])
+
+
+async def absent(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TF.mark_absent(tg, _int(d.get("pid")) or 0)
+    return _ok() if not r.get("err") else OA._err(r["err"], 403)
+
+
+async def finish(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TF.finish_exam(req.app["bot"], tg, _int(d.get("tid")) or 0, bool(d.get("force")), bool(d.get("skip")))
+    if r.get("err"):
+        return OA._err(r["err"], 403)
+    if r.get("warn"):
+        return web.json_response({"ok": True, "warn": r["warn"], "n": r.get("n"), "text": r.get("text")})
+    return _ok(sent=r["sent"])
+
+
+def add_routes(app: web.Application) -> None:
+    for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review),
+                     ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
+                     ("absent", absent), ("finish", finish)):
+        app.router.add_post(f"/o/api/st/t/{path}", fn)

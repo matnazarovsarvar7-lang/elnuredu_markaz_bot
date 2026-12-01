@@ -60,7 +60,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -513,7 +513,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['exm', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['exm', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -885,7 +885,171 @@ function vExm() {
     <section class="card"><div class="k">Shu haftadagi nazoratlar</div>${plan || '<div class="sub">Hozircha reja bo‘yicha nazorat yo‘q. Reja har yakshanba kechqurun tuziladi.</div>'}
       <div class="sub">Yordamchisiz guruhda haftada 1 marta, yordamchi bor guruhda 2 marta; oyning oxirgi darsida oylik nazorat majburiy. Kunni shu hafta ichida o‘zgartirsa bo‘ladi, bugunga qo‘yib bo‘lmaydi.</div></section>
     <section class="card"><div class="k">Testlar holati</div>${tests || '<div class="sub">Hozircha test yo‘q.</div>'}</section>
-    <div class="priv">${ic('shield')}<span>Test so‘rash, fayl yuklash va natija kiritish botda: «📝 Nazoratlar».</span></div>`;
+    <button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('tst')">📝 Testlar: so‘rash, yuklash, natija kiritish</button>`;
+}
+
+
+// ---- Testlar: so'rash, yuklash, ko'rib chiqish, natija (botdagi «📝 Nazoratlar» bilan bir xil) ----
+let TS = {data: null, view: 'list', msg: '', err: '', busy: false};
+let TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', files: [], ro: null, pick: null, msg: ''};
+let TSU = {tid: 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null};
+let TSV = {tid: 0, data: null, note: '', ask: false};
+let TSE = {tid: 0, data: null, vals: {}, warn: null};
+async function loadTs() { const r = await api('/o/api/st/t/list', {}); TS.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'tst') render(); }
+function tsGo(v) { TS.view = v; TS.msg = ''; TS.err = ''; if (v === 'list') TS.data = null; render(); }
+function tsNote(m, e) { TS.msg = m || ''; TS.err = e || ''; render(); }
+async function tsReq(gid) {
+  TSR.gid = +gid; TSR.eid = 0; TSR.ro = null; TSR.pick = null; render(); if (!TSR.gid) return;
+  const r = await api('/o/api/st/t/roster', {gid: TSR.gid}); TSR.ro = r.ok ? r : {err: r.error || 'Xatolik'}; render();
+}
+async function tsExam(eid) {
+  TSR.eid = +eid; TSR.pick = null; if (!TSR.eid) { render(); return; }
+  const r = await api('/o/api/st/t/roster', {gid: TSR.gid, eid: TSR.eid}); if (r.ok) { r.exams = TSR.ro.exams; TSR.ro = r; } else TS.err = r.error || 'Xatolik'; render();
+}
+function tsPick(id, on) { if (!TSR.pick) TSR.pick = new Set(TSR.ro.students.filter((x) => !x.taken).map((x) => x.id)); on ? TSR.pick.add(id) : TSR.pick.delete(id); }
+async function tsFiles(inp) {
+  for (const f of Array.from(inp.files || [])) {
+    if (TSR.files.length >= 6) break;
+    try { TSR.files.push({name: f.name || 'fayl', blob: f.type === 'application/pdf' ? f : await shrink(f)}); } catch (e) { TS.err = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm yoki PDF tanlang.'; }
+  }
+  render();
+}
+function tsRm(i) { TSR.files.splice(i, 1); render(); }
+async function tsSend() {
+  const R = TSR; if (TS.busy) return;
+  if (!R.gid || R.topic.trim().length < 3 || !(+R.n >= 5 && +R.n <= 60)) { tsNote('', 'Guruh, mavzu (kamida 3 harf) va savollar soni (5–60) kerak.'); return; }
+  const avail = R.ro && R.ro.students ? R.ro.students.filter((x) => !x.taken).map((x) => x.id) : [];
+  const chosen = R.pick ? [...R.pick] : avail;
+  if (R.eid && !chosen.length) { tsNote('', 'Hech bir o‘quvchi tanlanmagan.'); return; }
+  const students = R.eid && chosen.length !== (R.ro.students || []).length ? chosen : null;
+  ask('Test so‘rovi rahbarga yuborilsinmi?', async () => {
+    TS.busy = true; TS.err = ''; render();
+    try {
+      const tokens = [];
+      for (const f of R.files) {
+        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
+        if (!up.ok) throw new Error(up.error || 'Faylni yuklab bo‘lmadi'); tokens.push(up.token);
+      }
+      const r = await api('/o/api/st/t/request', {gid: R.gid, eid: R.eid || null, students, topic: R.topic, n: +R.n, tokens, planned: R.eid ? null : (R.planned || null)});
+      if (!r.ok) throw new Error(r.error || 'Xatolik');
+      TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', files: [], ro: null, pick: null, msg: ''}; TS.data = null; TS.view = 'list';
+      TS.msg = 'So‘rov rahbarga yuborildi ✅' + (r.left ? ` Hali testi yo‘q o‘quvchilar: ${r.left}.` : '');
+    } catch (e) { TS.err = String(e.message || e).slice(0, 200); }
+    TS.busy = false; render();
+  });
+}
+function tsUp(x) { TSU = {tid: x.id || 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null}; TS.view = 'up'; TS.msg = ''; TS.err = ''; render(); }
+async function tsTxt(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  try { TSU.text = await f.text(); TSU.name = f.name; TSU.res = null; } catch (e) { TSU.text = ''; TS.err = 'Faylni o‘qib bo‘lmadi'; } render();
+}
+async function tsUpSend() {
+  if (TS.busy || !TSU.text) return; TS.busy = true; TS.err = ''; render();
+  const r = await api('/o/api/st/t/upload', {tid: TSU.tid, text: TSU.text});
+  TS.busy = false;
+  if (r.ok) { TSU.res = r; TSU.text = ''; TSU.name = ''; TS.data = null; } else { TSU.res = null; TS.err = r.error || 'Xatolik'; TSU.errs = r.errors || []; }
+  render();
+}
+async function tsRev(tid) {
+  TSV = {tid, data: null, note: '', ask: false}; TS.view = 'rev'; TS.msg = ''; TS.err = ''; render();
+  const r = await api('/o/api/st/t/review', {tid}); TSV.data = r.ok ? r : {err: r.error || 'Xatolik'}; render();
+}
+function tsApprove() {
+  ask('Test tasdiqlansinmi? Varaqlar tayyorlanadi.', async () => {
+    TS.busy = true; render(); const r = await api('/o/api/st/t/approve', {tid: TSV.tid}); TS.busy = false;
+    if (r.ok) { TS.data = null; TS.view = 'list'; TS.msg = 'Test tasdiqlandi ✅'; } else TS.err = r.error || 'Xatolik'; render();
+  });
+}
+async function tsReturn() {
+  if (!TSV.ask) { TSV.ask = true; render(); return; }
+  if (TSV.note.trim().length < 3) { TS.err = 'Nima to‘g‘rilanishini yozing.'; render(); return; }
+  TS.busy = true; render(); const r = await api('/o/api/st/t/return', {tid: TSV.tid, note: TSV.note}); TS.busy = false;
+  if (r.ok) { TS.data = null; TS.view = 'list'; TS.msg = 'Rahbarga qaytarildi ↩️'; TS.err = ''; } else TS.err = r.error || 'Xatolik'; render();
+}
+function tsCancel(tid) {
+  ask('So‘rov bekor qilinsinmi?', async () => {
+    const r = await api('/o/api/st/t/cancel', {tid}); TS.data = null; TS.msg = r.ok ? 'So‘rov bekor qilindi' : ''; TS.err = r.ok ? '' : (r.error || 'Xatolik'); render();
+  });
+}
+async function tsEnt(tid) {
+  TSE = {tid, data: null, vals: {}, warn: null}; TS.view = 'ent'; TS.msg = ''; TS.err = ''; render();
+  const r = await api('/o/api/st/t/papers', {tid}); TSE.data = r.ok ? r : {err: r.error || 'Xatolik'}; render();
+}
+async function tsAns(pid) {
+  const v = (TSE.vals[pid] || '').trim(); if (!v || TS.busy) return; TS.busy = true; TS.err = ''; render();
+  const r = await api('/o/api/st/t/ans', {pid, text: v}); TS.busy = false;
+  if (r.ok) { const p = TSE.data.items.find((x) => x.pid === pid); p.answers = r.answers; p.correct = r.correct; p.absent = false; p.unsure = 0; delete TSE.vals[pid]; TS.msg = `${r.name}: ${r.correct}/${r.n} ✅` + (r.dbl && r.dbl.length ? ' (ikki belgi: ' + r.dbl.join(', ') + ')' : ''); } else TS.err = r.error || 'Xatolik';
+  render();
+}
+async function tsAbs(pid) {
+  const r = await api('/o/api/st/t/absent', {pid}); if (r.ok) { const p = TSE.data.items.find((x) => x.pid === pid); p.absent = true; p.answers = ''; p.correct = null; TS.msg = 'Kelmadi deb belgilandi'; TS.err = ''; } else TS.err = r.error || 'Xatolik'; render();
+}
+async function tsFin(force, skip) {
+  const go = async () => {
+    TS.busy = true; render(); const r = await api('/o/api/st/t/finish', {tid: TSE.tid, force: !!force, skip: !!skip}); TS.busy = false;
+    if (!r.ok) TS.err = r.error || 'Xatolik';
+    else if (r.warn) { TSE.warn = r; TS.err = ''; }
+    else { TSE.warn = null; TS.data = null; TS.view = 'list'; TS.msg = `Natijalar yakunlandi ✅ Ota-onalarga yuborildi: ${r.sent}.`; }
+    render();
+  };
+  if (force || skip) go(); else ask('Natijalar yakunlansin va ota-onalarga yuborilsinmi?', go);
+}
+function vTst() {
+  if (TS.data === null) { loadTs(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (TS.data.err) return `<div class="priv" style="margin-top:14px"><span>${esc(TS.data.err)}</span></div>`;
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:600 16px Inter,sans-serif;margin-top:8px';
+  const note = (TS.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(TS.msg)}</span></div>` : '') + (TS.err ? `<div class="priv" style="margin-top:14px;background:#F6DDD8"><span>${esc(TS.err)}</span></div>` : '');
+  const bk = '<button class="btn" style="margin-top:14px;background:transparent;color:var(--navy)" onclick="tsGo(\'list\')">← Testlar</button>';
+  const d = TS.busy ? 'disabled' : '';
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
+  if (TS.view === 'req') {
+    const R = TSR, ro = R.ro && !R.ro.err ? R.ro : null;
+    const gsel = `<select onchange="tsReq(this.value)" style="${inp}"><option value="">Guruhni tanlang…</option>${TS.data.groups.map((g) => `<option value="${g.g}" ${R.gid === g.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
+    const esel = ro ? `<select onchange="tsExam(this.value)" style="${inp}"><option value="">Nazoratsiz (sanani o‘zim yozaman)</option>${ro.exams.map((e) => `<option value="${e.eid}" ${R.eid === e.eid ? 'selected' : ''}>${esc(e.label)} · testi bor: ${e.taken}/${e.total}</option>`).join('')}</select>` : '';
+    const stu = ro && R.eid ? `<div class="k" style="margin-top:12px">Kimga${ro.whole ? ' (butun guruhga test so‘ralgan)' : ''}</div>${ro.students.map((x) => `<label class="row" style="${x.taken ? 'opacity:.5' : ''}"><span>${esc(x.name)}${x.taken ? ' · testi bor' : ''}</span><input type="checkbox" ${x.taken ? 'disabled' : (!R.pick || R.pick.has(x.id) ? 'checked' : '')} onchange="tsPick(${x.id}, this.checked)"></label>`).join('')}` : '';
+    const fl = R.files.map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" onclick="tsRm(${i})">Olib tashlash</button></div>`).join('');
+    return `${note}${bk}<section class="card"><div class="k">Test so‘rash</div>${gsel}${esel}${stu}
+      <input value="${esc(R.topic)}" oninput="TSR.topic=this.value" placeholder="Mavzu (masalan: Kvadrat tenglamalar)" style="${inp}">
+      <input value="${R.n}" inputmode="numeric" oninput="TSR.n=this.value.replace(/\\D/g,'')" placeholder="Savollar soni (5–60)" style="${inp}">
+      ${R.eid ? '' : `<input type="date" value="${esc(R.planned)}" oninput="TSR.planned=this.value" style="${inp}"><div class="sub">Nazorat sanasi (ixtiyoriy)</div>`}
+      <div class="sub" style="margin-top:8px">Mavzu rasmi yoki PDF (kitob sahifalari) — ixtiyoriy, 6 tagacha.</div>${fl}
+      <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer;margin-top:8px">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="tsFiles(this)"></label>
+      <button class="btn" style="margin-top:12px;${gold}" ${d} onclick="tsSend()">Rahbarga yuborish</button></section>`;
+  }
+  if (TS.view === 'up') {
+    const U = TSU, r = U.res;
+    const errs = U.errs && U.errs.length ? `<section class="card"><div class="k">Fayldagi xatolar</div>${U.errs.map((e) => `<div class="sub">• ${esc(e)}</div>`).join('')}</section>` : '';
+    const res = r ? `<section class="card"><div class="k">Yuklandi ✅</div><div class="sub" style="white-space:pre-wrap">${esc(r.summary)}</div>${r.own ? '<div class="sub">O‘z testingiz — tasdiqlandi, varaqlar tayyor.</div>' : `<div class="sub">O‘qituvchiga ko‘rib chiqish uchun yuborildi${r.names && r.names.length ? ': ' + esc(r.names.join(', ')) : ''}.</div>`}</section>` : '';
+    return `${note}${bk}<section class="card"><div class="k">Test faylini yuklash${U.tid ? ' · #' + U.tid : ''}</div><div class="sub">.txt formatdagi test fayli (savollar, variantlar, to‘g‘ri javoblar).</div>
+      <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer;margin-top:10px">${U.name ? '✅ ' + esc(U.name) + ' — boshqasi' : '📄 .txt faylni tanlash'}<input type="file" accept=".txt,text/plain" style="display:none" onchange="tsTxt(this)"></label>
+      <button class="btn" style="margin-top:10px;${gold}" ${d || !U.text ? 'disabled' : ''} onclick="tsUpSend()">Yuklash</button></section>${errs}${res}`;
+  }
+  if (TS.view === 'rev') {
+    const V = TSV.data; if (!V) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
+    if (V.err) return `${note}${bk}<div class="priv"><span>${esc(V.err)}</span></div>`;
+    const qs = V.questions.map((q) => `<div class="row" style="display:block"><div style="font-size:14px"><b>${q.v ? q.v + '-' : ''}${q.qid}.</b> ${esc(q.text)}${q.fig ? ' 🖼' : ''}</div>${(q.options || []).map((o, i) => `<div class="mut" style="font-size:13px;padding-left:10px;${'ABCDE'[i] === q.answer ? 'color:var(--navy);font-weight:700' : ''}">${'ABCDE'[i]}) ${esc(o)}</div>`).join('')}</div>`).join('');
+    const act = V.status === 'korib' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn" style="${gold}" ${d} onclick="tsApprove()">✅ Tasdiqlash</button><button class="btn" style="background:transparent;color:var(--navy)" ${d} onclick="tsReturn()">↩️ Qaytarish</button></div>
+      ${TSV.ask ? `<input value="${esc(TSV.note)}" oninput="TSV.note=this.value" placeholder="Nima to‘g‘rilansin?" style="${inp}"><button class="btn" style="margin-top:8px" ${d} onclick="tsReturn()">Qaytarishni yuborish</button>` : ''}` : '';
+    return `${note}${bk}<section class="card"><div class="k">#${V.id} · ${esc(V.group)} · ${esc(V.topic)}</div><div class="sub">To‘g‘ri javob qalin ko‘rsatilgan. ${V.questions.length} ta savol.</div>${act}</section><section class="card">${qs}</section>`;
+  }
+  if (TS.view === 'ent') {
+    const E = TSE.data; if (!E) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
+    if (E.err) return `${note}${bk}<div class="priv"><span>${esc(E.err)}</span></div>`;
+    const done = E.items.filter((p) => p.answers || p.absent).length;
+    const rows = E.items.map((p) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(p.name)} <span class="mut" style="font-size:12px">${esc(p.code)}</span></span><span class="badge ${p.absent ? '' : p.answers ? 'g' : ''}">${p.absent ? 'Kelmadi' : p.answers ? p.correct + '/' + p.n : '—'}</span></div>
+      ${E.finished ? '' : `<div style="display:flex;gap:6px;margin-top:6px"><input value="${esc(TSE.vals[p.pid] || '')}" oninput="TSE.vals[${p.pid}]=this.value" placeholder="${p.n} ta javob: ABCD… yoki «25 B»" style="${inp};margin-top:0;font-size:14px;flex:1;text-transform:uppercase"><button class="chip" ${d} onclick="tsAns(${p.pid})">Saqlash</button><button class="chip" ${d} onclick="tsAbs(${p.pid})">Kelmadi</button></div>`}
+      ${p.unsure ? `<div class="sub" style="color:#B3261E">Aniqlanmagan javoblar: ${p.unsure} ta — qo‘lda tekshiring</div>` : ''}</div>`).join('');
+    const w = TSE.warn ? `<div class="priv" style="margin-top:14px;background:#FBEBC8"><span>${TSE.warn.warn === 'not_ready' ? 'Hali tayyor emas: ' + esc(TSE.warn.text || '') : TSE.warn.warn === 'unsure' ? `${TSE.warn.n} ta varaqda aniqlanmagan javob bor.` : `${TSE.warn.n} ta o‘quvchi natijasi kiritilmagan.`}</span></div>
+      ${TSE.warn.warn !== 'not_ready' ? `<button class="btn" style="margin-top:8px" ${d} onclick="tsFin(true, true)">Baribir yakunlash</button>` : ''}` : '';
+    return `${note}${bk}<section class="card"><div class="k">Natijalar · ${esc(E.topic)}</div><div class="sub">Kiritilgan: ${done}/${E.items.length}${E.finished ? ' · yakunlangan' : ''}</div>${E.not_ready.length ? `<div class="sub">Varaqsiz testlar: ${esc(E.not_ready.join(', '))}</div>` : ''}${rows}</section>${w}
+      ${E.finished ? '' : `<button class="btn" style="margin-top:6px;${gold}" ${d} onclick="tsFin(false)">Yakunlash va ota-onalarga yuborish</button>`}`;
+  }
+  const rows = TS.data.tests.map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
+    ${x.note ? `<div class="sub" style="color:#B3261E">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
+  return `${note}<section class="hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
+    <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
+    <section class="card"><div class="k">Oxirgi testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>`;
 }
 
 // ---- O'quvchi davomat tarixi + tahrirlash ----
@@ -929,7 +1093,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

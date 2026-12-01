@@ -201,6 +201,9 @@ async def test_full_clean_is_one_step_and_safe_to_rerun(sess, monkeypatch):
         assert not (await s.execute(select(Murojaat))).first()
         assert len((await s.execute(select(Student))).scalars().all()) == 3                           # haqiqiy o'quvchilar qoladi
         assert (await s.get(Student, sid)).coins == 7                                                  # faqat yangi coin
+        gs = {g.name: g for g in (await s.execute(select(Group))).scalars()}
+        toq = [g for n, g in gs.items() if g.subject != "Sinov" and "fizika" in n.lower() and g.days == "toq"]
+        assert all(not g.active for g in toq)                                                          # Fizika toq yopilgan
     async with sess() as s:
         await dec1.full_clean(s, True)                             # qayta ishga tushirish — hech narsani buzmaydi
     async with sess() as s:
