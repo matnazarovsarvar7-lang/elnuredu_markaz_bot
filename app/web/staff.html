@@ -237,6 +237,10 @@ function hdr() {
   const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name)}</b></div><span class="badge">${esc(D.title)}</span></div>`;
 }
+function vGrace() {
+  const G = D.grace; if (!G || !G.on || tab !== 'home' || D.role === 'rahbar') return '';
+  return `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(G.until)} gacha jarima ballari hisoblanmaydi</b> — hamma xodimda faqat bonus ballari yig‘iladi. Shundan keyin odatdagi tartib.</span></div>`;
+}
 function vLaunch() {
   const L = D.launch; if (!L || tab !== 'home') return '';
   return `<section class="hero" style="background:linear-gradient(160deg,#8A5A0B,#E9A23B);color:#fff"><div class="hk">🎉 ${esc(L.title)}</div><div style="font:500 14px/1.45 Inter">${esc(L.text)}</div>
@@ -852,6 +856,8 @@ function vMy() {
   const hist = MY.history.length ? `<section class="card"><div class="k">Oldingi oylar</div>${MY.history.map((h) => `<div class="row"><span>${esc(h.month)}</span><b>${som(h.net)}</b></div>`).join('')}</section>` : '';
   return `${note}<section class="hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 Fraunces,serif">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
     <section class="card"><div class="k">Avanslarim</div>${avs || '<div class="sub">Hali avans olinmagan</div>'}</section>${form}${slip}${hist}
+    ${MY.grace && MY.grace.on ? `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(MY.grace.until)} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig‘iladi.</span></div>` : ''}
+    <section class="card"><div class="k">Bonus ballarim · shu oy</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>
     <div class="priv">${ic('shield')}<span>Kunlik ishlagan summa ko‘rsatilmaydi — u faqat so‘rov yuborganingizda tekshiriladi.</span></div>`;
 }
 
@@ -923,7 +929,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

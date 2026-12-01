@@ -19,6 +19,7 @@ from app.db.models import (Attendance, CoinTx, Enrollment, ExamResult, Exam, Gro
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app import services as S
+from app import payroll as PR
 
 router = Router()
 TZ = ZoneInfo(settings.timezone)
@@ -250,8 +251,10 @@ async def _approve(bot: Bot, lid: int, by: int) -> None:
         n = (await s.execute(select(func.count(Lesson.id)).join(Group, Group.id == Lesson.group_id).where(
             Group.teacher_id == g.teacher_id, Lesson.cancel_status == "tasdiq", Lesson.date >= first))).scalar()
         if n > 1 and g.teacher_id:
-            s.add(StaffPoint(staff_id=g.teacher_id, points=-2, role="oqituvchi", date=today(),
-                             reason=f"Oyiga 1 dan ortiq dars bekor qilindi: {g.name} {les.date:%d.%m}"))
+            pr = PR.penalty_row(g.teacher_id, -2, "oqituvchi", today(),
+                                f"Oyiga 1 dan ortiq dars bekor qilindi: {g.name} {les.date:%d.%m}")
+            if pr:
+                s.add(pr)
         await S.audit(s, await s.get(Staff, by), "dars_bekor", group=g.name, date=les.date.isoformat())
         await s.commit()
         fam = set()
@@ -373,10 +376,12 @@ async def makeup_job(bot: Bot) -> None:
             g = await s.get(Group, l.group_id)
             l.makeup_penalized = True
             if g.teacher_id:
-                s.add(StaffPoint(staff_id=g.teacher_id, points=-3, role="oqituvchi", date=t,
-                                 reason=f"Bekor dars o'rniga qo'shimcha dars o'tilmadi: {g.name} {l.date:%d.%m}"))
+                pr = PR.penalty_row(g.teacher_id, -3, "oqituvchi", t,
+                                    f"Bekor dars o'rniga qo'shimcha dars o'tilmadi: {g.name} {l.date:%d.%m}")
+                if pr:
+                    s.add(pr)
                 tch = await s.get(Staff, g.teacher_id)
-                if tch.tg_id:
+                if tch.tg_id and pr:
                     msgs.append((tch.tg_id, f"⚠️ «{g.name}» {l.date:%d.%m} darsi o'rniga 14 kunda dars o'tilmadi: −3 ball."))
         await s.commit()
     for x, text in msgs:

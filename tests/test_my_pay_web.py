@@ -109,3 +109,27 @@ async def test_launch_banner_72h(env):
         await s.commit()
     async with sess() as s:
         assert await GL.banner_for(s, "oqituvchi") is None
+
+
+def test_penalty_grace_rules():
+    from datetime import date
+    from app import payroll as PR
+    assert PR.penalty_row(1, -2, "oqituvchi", date(2026, 12, 10), "x") is None
+    assert PR.penalty_row(1, -2, "oqituvchi", date(2026, 12, 11), "x") is not None
+    assert PR.penalty_row(1, +3, "oqituvchi", date(2026, 12, 5), "bonus") is not None      # bonus doim yoziladi
+    assert PR.grace_info(date(2026, 12, 10))["on"] and not PR.grace_info(date(2026, 12, 11))["on"]
+
+
+async def test_old_penalties_ignored_in_grace(env):
+    from datetime import date
+    from app import payroll as PR
+    from app.db.models import StaffPoint
+    sess, _ = env
+    async with sess() as s:
+        s.add(StaffPoint(staff_id=2, points=-5, role="oqituvchi", reason="a", date=date(2026, 12, 3)))
+        s.add(StaffPoint(staff_id=2, points=-2, role="oqituvchi", reason="b", date=date(2026, 12, 12)))
+        await s.commit()
+        st = await s.get(Staff, 2)
+        assert await PR.penalties(s, st, "oqituvchi", date(2026, 12, 1), date(2026, 12, 31)) == -2   # faqat 11-dekabrdan keyingisi
+        v = await SAL.pay_view(s, st, datetime(2026, 12, 5, 12, 0))
+        assert v["grace"]["on"] is True and isinstance(v["points"], list)

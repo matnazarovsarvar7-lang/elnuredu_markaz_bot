@@ -637,11 +637,15 @@ async def leave_penalty(c: CallbackQuery) -> None:
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
         e = await s.get(Enrollment, int(eid), options=[selectinload(Enrollment.student), selectinload(Enrollment.group)])
-        s.add(StaffPoint(staff_id=int(sid), points=-5, role="oqituvchi", date=today(),
-                         reason=f"O'quvchi norozilik bilan ketdi: {e.student.full_name} ({e.group.name})"))
+        from app import payroll as _PR
+        pr = _PR.penalty_row(int(sid), -5, "oqituvchi", today(),
+                             f"O'quvchi norozilik bilan ketdi: {e.student.full_name} ({e.group.name})")
+        if pr:
+            s.add(pr)
         await S.audit(s, who.staff, "ketish_jarima", student=e.student.full_name)
         await s.commit()
-    await c.message.edit_text(c.message.html_text + "\n\n−5 ball yozildi.")
+    await c.message.edit_text(c.message.html_text + ("\n\n−5 ball yozildi." if pr else
+                              f"\n\n{_PR.PENALTY_FREE_UNTIL:%d.%m} gacha jarima ball hisoblanmaydi — yozilmadi."))
 
 
 # ================= ⏸ guruhni to'xtatish (yoz, uzrli sabab) — faqat rahbar =================

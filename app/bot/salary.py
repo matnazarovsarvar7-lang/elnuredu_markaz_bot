@@ -66,7 +66,13 @@ async def pay_view(s, st: Staff, n: datetime) -> dict:
         slip = {"month": pr.month, "lines": [list(x) for x in pr.lines], "gross": pr.gross, "avans": pr.avans, "bonus": pr.bonus,
                 "penalty": pr.penalty, "net": pr.net, "paid": bool(paid or given), "asked": bool(asked),
                 "can_ask": bool(pr.net > 0 and not (paid or given) and not asked)}
-    return {"month": month, "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
+    pts = []
+    for r in (st.roles or "").split(","):
+        if r and r != "rahbar":
+            p_, why_ = await PR.kpi_points(s, st, r, month)
+            pts.append({"role": S.ROLE_TITLES.get(r, r), "pts": p_, "why": why_})
+    return {"points": pts, "grace": PR.grace_info(n.date() if hasattr(n, "date") else n),
+            "month": month, "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
                                        "date": f"{a.created_at:%d.%m}"} for a in avs],
             "taken": taken, "can_avans": can > 0, "slip": slip,
             "history": [{"month": p.month, "net": p.net} for p in prs[1:]]}
@@ -88,6 +94,7 @@ async def my_salary(m: Message) -> None:
                 pts_lines.append(f"{S.ROLE_TITLES.get(r, r)}: <b>{p}</b> ball" + (f" ({'; '.join(why)})" if why else ""))
         monthly = await PR._pref_monthly(s, st.id)
     out = [f"💰 <b>Oyligim · {v['month']}</b>", "",
+           *([f"🎁 <b>{v['grace']['until']} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig'iladi."] if v["grace"]["on"] else []), "",
            "Oylik hisobi oyning <b>so'nggi kuni 14:00</b> da chiqadi — shunda to'liq ko'rasiz. Oy davomida ishlagan summa ko'rsatilmaydi."]
     out += ["", "<b>💸 Shu oy olgan avanslarim</b>"]
     out += [f"• {a['date']} — {S.fmt_som(a['amount'])} · {a['stl']}" for a in v["avans"]] or ["• hali avans olinmagan"]

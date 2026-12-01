@@ -113,8 +113,9 @@ async def home(req: web.Request) -> web.Response:
                   "rahbar": "Rahbar"}
         from app.bot.golive import banner_for
         launch = await banner_for(s, role)
+        from app import payroll as _PR
         return web.json_response({"ok": True, "role": role, "title": titles[role], "name": st.full_name,
-                                  "today": f"{t:%d.%m.%Y}", "launch": launch, **data}, headers={"Cache-Control": "no-store"})
+                                  "today": f"{t:%d.%m.%Y}", "launch": launch, "grace": _PR.grace_info(t), **data}, headers={"Cache-Control": "no-store"})
 
 
 async def page(req: web.Request) -> web.Response:

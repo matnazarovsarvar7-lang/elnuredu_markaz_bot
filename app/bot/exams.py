@@ -173,12 +173,16 @@ async def missed_job(bot: Bot) -> None:
             st = await s.get(Staff, ex.conductor_id) if ex.conductor_id else None
             ex.status = "otkazilmadi"
             if st and not await on_leave(s, st.id, ex.date):
-                s.add(StaffPoint(staff_id=st.id, points=MISSED_POINTS, role="yordamchi" if g.assistant_id else "oqituvchi",
-                                 reason=f"Nazorat o'tkazilmadi: {g.name} {ex.date:%d.%m}", date=t))
+                from app import payroll as PRL
+                pr = PRL.penalty_row(st.id, MISSED_POINTS, "yordamchi" if g.assistant_id else "oqituvchi", t,
+                                     f"Nazorat o'tkazilmadi: {g.name} {ex.date:%d.%m}")
+                if pr:
+                    s.add(pr)
                 if st.tg_id:
                     staff_msgs.append((st.tg_id, f"❌ «{g.name}» guruhida {ex.date:%d.%m} dagi nazorat o'tkazilmadi: "
-                                                 f"{MISSED_POINTS} ball."))
-                lines.append(f"• {g.name} · {ex.date:%d.%m} · {st.full_name} ({MISSED_POINTS})")
+                                                 + (f"{MISSED_POINTS} ball." if pr else
+                                                    f"{PRL.PENALTY_FREE_UNTIL:%d.%m} gacha jarima ball yo'q, keyingi safar o'tkazing.")))
+                lines.append(f"• {g.name} · {ex.date:%d.%m} · {st.full_name} (" + (f"{MISSED_POINTS}" if pr else "jarimasiz — imtiyoz muddati") + ")")
             else:
                 lines.append(f"• {g.name} · {ex.date:%d.%m} · ruxsatda (jarimasiz)")
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]

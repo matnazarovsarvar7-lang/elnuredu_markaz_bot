@@ -270,9 +270,11 @@ async def close_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
         cl = await s.get(CashClose, int(cid))
         mol = await s.get(Staff, cl.by_id) if cl.by_id else None
         if act == "pen" and mol:
-            s.add(StaffPoint(staff_id=mol.id, points=-2, role="moliya", date=cl.date,
-                             reason=f"Kassa yopishda farq {cl.date:%d.%m}: {S.fmt_som(cl.diff)}"))
-            cl.decision, note = "jarima", "−2 ball yozildi"
+            from app import payroll as PRL
+            pr = PRL.penalty_row(mol.id, -2, "moliya", cl.date, f"Kassa yopishda farq {cl.date:%d.%m}: {S.fmt_som(cl.diff)}")
+            if pr:
+                s.add(pr)
+            cl.decision, note = "jarima", ("−2 ball yozildi" if pr else f"{PRL.PENALTY_FREE_UNTIL:%d.%m} gacha jarima ball hisoblanmaydi — yozilmadi")
         elif act == "fix":
             await _set_opening(s, cl.counted)
             cl.decision, note = "tuzatildi", "Qoldiq sanalgan summaga tenglashtirildi"
@@ -284,7 +286,7 @@ async def close_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     await c.message.edit_text(c.message.html_text + f"\n\n{note}.")
     if act == "re" and mtg:
         await send(bot, mtg, "🔄 Rahbar kassani qayta sanashga ruxsat berdi — «🔐 Kassani yopish» ni qayta bosing.")
-    if act == "pen" and mtg:
+    if act == "pen" and mtg and "yozilmadi" not in note:
         await send(bot, mtg, "⚠️ Kassa yopishdagi farq uchun −2 ball yozildi.")
 
 

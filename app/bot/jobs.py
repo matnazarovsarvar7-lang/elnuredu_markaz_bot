@@ -16,6 +16,7 @@ from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app.logic.money import reminder_day
 from app import services as S
+from app import payroll as PR
 
 TZ = ZoneInfo(settings.timezone)
 
@@ -244,9 +245,12 @@ async def late_penalties(bot: Bot) -> None:
                 if not st or await on_leave(s, st.id, t):
                     continue
                 role = "yordamchi" if sid == g.assistant_id and sid != g.teacher_id else "oqituvchi"
-                s.add(StaffPoint(staff_id=st.id, points=-1, role=role, date=t, reason=f"{why}: {g.name} {t:%d.%m}"))
+                pr = PR.penalty_row(st.id, -1, role, t, f"{why}: {g.name} {t:%d.%m}")
+                if pr:
+                    s.add(pr)
                 if st.tg_id:
-                    msgs.append((st.tg_id, f"⚠️ {why} («{g.name}»): −1 ball."))
+                    msgs.append((st.tg_id, f"⚠️ {why} («{g.name}»): −1 ball." if pr else
+                                 f"⚠️ {why} («{g.name}»). {PR.PENALTY_FREE_UNTIL:%d.%m} gacha jarima ball yo'q, lekin vaqtida bajaring."))
         await s.commit()
     for tg, text in msgs:
         await send(bot, tg, text)

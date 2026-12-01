@@ -206,7 +206,28 @@ async def _att_rates(s, group_ids: list[int], d1: date, d2: date) -> tuple[float
     return att, hw
 
 
+PENALTY_FREE_UNTIL = date(2026, 12, 10)      # shu sanaga QADAR (10-dekabr ham) hamma xodimda jarima ballari hisoblanmaydi
+
+
+def penalty_free(d: date) -> bool:
+    """Imtiyoz muddati: bu sanadagi jarima balli yozilmaydi va oylikka/ballarga ta'sir qilmaydi (faqat bonus ballari)."""
+    return d <= PENALTY_FREE_UNTIL
+
+
+def penalty_row(staff_id: int, points: int, role: str | None, d: date, reason: str) -> StaffPoint | None:
+    """Jarima balli yozuvi; imtiyoz muddatida None (yozilmaydi). Musbat (bonus) ball har doim yoziladi."""
+    if points < 0 and penalty_free(d):
+        return None
+    return StaffPoint(staff_id=staff_id, points=points, role=role, date=d, reason=reason)
+
+
+def grace_info(today: date) -> dict:
+    """Veb/bot uchun: imtiyoz muddati faolmi va qachongacha."""
+    return {"on": penalty_free(today), "until": f"{PENALTY_FREE_UNTIL:%d.%m.%Y}"}
+
+
 async def penalties(s, st: Staff, role: str, d1: date, d2: date) -> int:
+    d1 = max(d1, PENALTY_FREE_UNTIL + timedelta(days=1))        # imtiyoz muddatidagi jarimalar hisobga olinmaydi
     q = select(func.coalesce(func.sum(StaffPoint.points), 0)).where(
         StaffPoint.staff_id == st.id, StaffPoint.date >= d1, StaffPoint.date <= d2, StaffPoint.points < 0)
     roles = [r for r in (st.roles or "").split(",") if r != "rahbar"]
@@ -242,7 +263,7 @@ async def kpi_points(s, st: Staff, role: str, month: str) -> tuple[int, list[str
                 unhappy_mine += 1
         add(unhappy_mine == 0, 4, "norozi ketgan o'quvchi yo'q")
         late = (await s.execute(select(func.count(StaffPoint.id)).where(
-            StaffPoint.staff_id == st.id, StaffPoint.date >= d1, StaffPoint.date <= d2,
+            StaffPoint.staff_id == st.id, StaffPoint.date >= max(d1, PENALTY_FREE_UNTIL + timedelta(days=1)), StaffPoint.date <= d2,
             StaffPoint.reason.like("%o'z vaqtida%")))).scalar()
         add(late == 0, 3, "davomat va vazifa o'z vaqtida")
         from app.bot.extra import survey_avg
