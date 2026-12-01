@@ -60,6 +60,7 @@ B_DELEGATE = "🤝 Yordamchi"
 B_LEAVE = "🛂 Ruxsat"
 B_PAYROLL = "💸 Oylik berish"
 B_AD = "📣 Reklama"
+B_LAUNCH = "🚀 Ishga tushirish"
 B_PARENT_PAY = "💳 To'lov chekini yuborish"
 # rahbar menyusi bo'limlari (pastki menyu almashadi; «⬅️ Asosiy menyu» — qaytish)
 B_SEC_EDU = "🎓 Ta'lim bo'limi"
@@ -96,7 +97,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
                     [B_TODAY, B_SCAN],
                     [B_SEC_EDU, B_SEC_FIN],
                     [B_PAYROLL, B_SEC_ADM],
-                    tail])
+                    [B_LAUNCH] + tail])
     rows: list[list[str]] = []
     if role in ("oqituvchi", "yordamchi"):           # testlar — «Nazoratlar» ichida, kutubxona — «Chop etish» ichida
         rows.append([B_TODAY, B_EXAMS])

@@ -1,0 +1,49 @@
+"""Tantanali ishga tushish xabari, banner rasmlari va rahbar menyusidagi «🚀 Ishga tushirish» tugmasi."""
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.bot import golive as GL
+from app.bot import keyboards as K
+from app.db.models import Base, Staff
+from app.logic import banner as B
+
+
+def test_banner_png_all_kinds():
+    for kind in ("launch", "week", "day"):
+        png = B.render(kind, "Sarlavha", "Kichik sarlavha", stats=[("3", "dars"), ("1", "nazorat"), ("2", "vazifa")],
+                       steps=["Bir", "Ikki", "Uch"], quote="Iqtibos matni")
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 5000
+
+
+def test_launch_button_in_boss_menu_only():
+    boss = [b.text for row in K.staff_menu("rahbar", False).keyboard for b in row]
+    teacher = [b.text for row in K.staff_menu("oqituvchi", False).keyboard for b in row]
+    assert K.B_LAUNCH in boss and K.B_LAUNCH not in teacher
+    assert K.B_LAUNCH in K.menu_texts()
+
+
+async def test_celebrate_sends_personal_banner_to_each_staff(monkeypatch):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    monkeypatch.setattr(GL, "Session", sess)
+    async with sess() as s:
+        s.add_all([Staff(full_name="Aliyev Sardor", tg_id=1, roles="oqituvchi", current_role="oqituvchi", phone="+998900000001"),
+                   Staff(full_name="Karimova Nodira", tg_id=2, roles="moliya", current_role="moliya", phone="+998900000002"),
+                   Staff(full_name="Sarvar M", tg_id=3, roles="rahbar", current_role="rahbar", phone="+998900000003"),
+                   Staff(full_name="Ulanmagan", tg_id=None, roles="admin", current_role="admin", phone="+998900000004")])
+        await s.commit()
+    got = []
+
+    async def fake(bot, tg, png, caption, **kw):
+        got.append((tg, len(png), caption))
+        return True
+    from app.bot import notify
+    monkeypatch.setattr(notify, "send_card", fake)
+    await GL._celebrate(object(), 3)
+    assert sorted(g[0] for g in got) == [1, 2, 3]
+    cap = {g[0]: g[2] for g in got}
+    assert "Sardor" in cap[1] and "davomat" in cap[1].lower() and "kassa" in cap[2].lower() and all(len(c) <= 1024 for c in cap.values())
+    await eng.dispose()

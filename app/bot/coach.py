@@ -344,7 +344,35 @@ async def week_plan(s, cache: Cache, st: Staff, mon: date) -> str:
     return "\n".join(out)
 
 
+async def morning_card(s, cache: Cache, st: Staff, d: date) -> bytes | None:
+    """Ertalabki banner (PNG): dushanba — «Yangi hafta», boshqa kunlar — «Xayrli tong» + bugungi raqamlar."""
+    from app.logic.banner import render
+    name = C.short_name(st.full_name)
+    quote = C.pick(C.QUOTES, d.toordinal())
+    if d.weekday() == 0:
+        sat = d + timedelta(days=5)
+        groups = [g for g in cache.groups if st.id in (_resp(g, "attendance"), _resp(g, "homework"))]
+        n_les = sum(1 for g in groups for i in range(6) if is_lesson_day(d + timedelta(days=i), g.days))
+        gids = {g.id for g in cache.groups if g.teacher_id == st.id}
+        exams = (await s.execute(select(Exam).where(Exam.date >= d, Exam.date <= sat, Exam.status == "reja"))).scalars().all()
+        n_ex = sum(1 for e in exams if e.conductor_id == st.id or (not e.conductor_id and e.group_id in gids))
+        n_task = (await s.execute(select(func.count(Task.id)).where(Task.staff_id == st.id, Task.status == "ochiq",
+                                                                     Task.due <= sat))).scalar()
+        stats = [(str(n_les), "dars"), (str(n_ex), "nazorat"), (str(n_task), "vazifa")]
+        return render("week", "Yangi hafta boshlandi", f"{d:%d.%m}–{sat:%d.%m} · {name}",
+                      stats=stats if any(int(x[0]) for x in stats) else None, quote=quote)
+    c = await cache.get(d)
+    n_les = sum(1 for g, _ in c.teach if st.id in (g.teacher_id, g.assistant_id))
+    n_ex = sum(1 for e in c.exams if e.status == "reja" and _cond(e, c) == st.id)
+    n_task = (await s.execute(select(func.count(Task.id)).where(Task.staff_id == st.id, Task.status == "ochiq",
+                                                                 Task.due <= d + timedelta(days=1)))).scalar()
+    stats = [(str(n_les), "dars"), (str(n_ex), "nazorat"), (str(n_task), "vazifa")]
+    return render("day", f"Xayrli tong, {name}!", f"{C.WD[d.weekday()]}, {d:%d.%m.%Y}",
+                  stats=stats if any(int(x[0]) for x in stats) else None, quote=quote)
+
+
 async def morning_job(bot: Bot) -> None:
+    from app.bot.notify import send_card
     d = today()
     if d.weekday() == 6:
         return
@@ -358,10 +386,21 @@ async def morning_job(bot: Bot) -> None:
                 r = await morning_text(s, cache, st, d)
             except Exception:
                 r = None
-            if r:
-                out.append((st.tg_id, *r))
-    for tg, text, kb in out:
-        await send(bot, tg, text, reply_markup=kb)
+            if not r:
+                continue
+            try:
+                png = await morning_card(s, cache, st, d)
+            except Exception:
+                png = None
+            out.append((st.tg_id, png, *r))
+    for tg, png, text, kb in out:
+        if png and len(text) <= 1000:
+            await send_card(bot, tg, png, text, reply_markup=kb)          # banner + reja bitta xabarda
+        elif png:
+            await send_card(bot, tg, png, "☀️ Bugungi reja pastda 👇")
+            await send(bot, tg, text, reply_markup=kb)
+        else:
+            await send(bot, tg, text, reply_markup=kb)
 
 
 # ===================================== kechki natija =====================================

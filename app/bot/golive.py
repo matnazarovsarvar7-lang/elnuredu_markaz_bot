@@ -5,13 +5,16 @@ ota-onalarga qarz eslatmasi ketmaydi. Rahbar «🚀 Haqiqiy ishni boshlash» ni 
 yozuvlari o'chiriladi (o'quvchilar, guruhlar, xodimlar, davomat, vazifa, testlar saqlanadi) va bot haqiqiy ishga o'tadi."""
 from __future__ import annotations
 
+from datetime import date
+
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
+from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import delete, func, or_, select
 
 from app.db.models import (BonusLedger, CashClose, CashHandover, CoinTx, Expense, KassaMove, Payment, Payout,
                            Payroll, ServiceSale, Setting, Staff, Student)
+from app.bot import keyboards as K
 from app.db.session import Session
 from app import services as S
 
@@ -61,17 +64,26 @@ async def golive_ask(c: CallbackQuery) -> None:
             await c.answer("Bot allaqachon haqiqiy ishda.", show_alert=True)
             return
         cnt = await counts(s)
+    await c.answer()
+    await c.message.answer(_ask_text(cnt), reply_markup=_ask_kb())
+
+
+def _ask_kb() -> IM:
+    return IM(inline_keyboard=[
+        [IB(text="🗑 Ha, sinov pullarini o'chir va boshlash", callback_data="gly")],
+        [IB(text="❌ Hozircha emas", callback_data="gln")]])
+
+
+def _ask_text(cnt) -> str:
     lines = ["🚀 <b>Haqiqiy ishni boshlash</b>", "",
              "Barcha <b>sinov pul yozuvlari o'chiriladi</b>:"] + [f"• {n}: {k} ta" for n, k in cnt] + [
              "", "Kassalar, fondlar, oy yopilishlari ham 0 dan boshlanadi.",
              "✅ Saqlanadi: o'quvchilar, ota-onalar, guruhlar, xodimlar, chegirmalar, davomat, vazifalar, testlar.", "",
              "Keyin hamma kassa 0 dan boshlanadi — hech narsa sanash shart emas: moliya haqiqiy to'lovlarni kiritadi, "
              "siz topshirilgan pulni ✅ qabul qilasiz.",
+             "", "Boshlangach barcha xodimlarga tantanali banner va shaxsiy xabar yuboriladi.",
              "", "⚠️ <b>Bu amalni qaytarib bo'lmaydi.</b>"]
-    await c.answer()
-    await c.message.answer("\n".join(lines), reply_markup=IM(inline_keyboard=[
-        [IB(text="🗑 Ha, sinov pullarini o'chir va boshlash", callback_data="gly")],
-        [IB(text="❌ Hozircha emas", callback_data="gln")]]))
+    return "\n".join(lines)
 
 
 @router.callback_query(F.data == "gln")
@@ -121,21 +133,61 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
                               "3. Moliyaga xarajat uchun pul bersangiz — 💼 Kassa → 💳 Moliyaga xarajat puli berish.")
 
 
-LAUNCH_TEXT = ("🎉🎊 <b>ELNUR EDU rasman yangi davrga o'tdi!</b> 🎊🎉\n\n"
-               "Bugundan markazimizdagi barcha ish — davomat, uy vazifasi, nazorat, to'lov, kassa, oylik va bonus — "
-               "shu bot orqali yuritiladi. Hisoblar 0 dan boshlandi: har bir ish o'z vaqtida kiritilsa, "
-               "hamma narsa adolatli va shaffof hisoblanadi.\n\n"
-               "1. Menyudagi ishlaringizni kiriting.\n2. Qiyin bo'lsa — «ℹ️ Yordam» yoki video yo'riqnoma.\n"
-               "Omad va ulkan natijalar tilaymiz! 🚀")
+ROLE_STEPS = {
+    "oqituvchi": ["Dars boshida davomatni belgilang", "Uy vazifasini kiriting va tekshiring", "«Dars tugadi» ni bosing"],
+    "yordamchi": ["Sizga biriktirilgan ishlarni vaqtida kiriting", "Davomat va vazifani nazorat qiling", "Savol bo'lsa — Yordam tugmasi"],
+    "moliya": ["Har to'lovni darrov kiriting", "Kun oxirida kassani yoping", "Naqd pulni rahbarga topshiring"],
+    "admin": ["Kelmagan o'quvchi ota-onasiga qo'ng'iroq qiling", "Sababini botga kiriting", "Yangi arizalarga javob bering"],
+    "rahbar": ["Tasdiqlarni kun davomida ko'rib chiqing", "Kechki natija kartasini kuzating", "Hisobot va oylikni nazorat qiling"],
+}
+LAUNCH_QUOTE = "Birgalikda, tartib bilan, o'quvchilarimiz uchun."
+
+
+def launch_card(role: str) -> bytes:
+    from app.logic.banner import render
+    return render("launch", "Rasman ishga tushdik!", f"{date.today():%d.%m.%Y} · yangi davr boshlandi",
+                  steps=ROLE_STEPS.get(role, ROLE_STEPS["oqituvchi"]), quote=LAUNCH_QUOTE)
+
+
+def launch_caption(name: str, role: str) -> str:
+    steps = "\n".join(f"  {i}. {x}" for i, x in enumerate(ROLE_STEPS.get(role, ROLE_STEPS["oqituvchi"]), 1))
+    return (f"🎉 <b>Hurmatli {name}!</b>\n\n"
+            "ELNUR EDU bugundan <b>yangi davrga</b> o'tdi: davomat, uy vazifasi, nazorat, to'lov, kassa, oylik va bonus — "
+            "hammasi shu bot orqali, <b>0 dan</b>, adolatli va shaffof hisoblanadi.\n\n"
+            f"✨ <b>Bugun sizdan:</b>\n{steps}\n\n"
+            "📖 Yo'riqnoma videolari — «ℹ️ Yordam» tugmasida.\n"
+            "<i>Har bir to'g'ri va o'z vaqtidagi ish — jamoamiz yutug'i. Omad! 🚀</i>")
 
 
 async def _celebrate(bot, boss_tg: int) -> None:
-    """Tantanali xabar: barcha xodimlarga (rahbarning o'ziga ham)."""
-    from app.bot.notify import send
+    """Tantanali xabar: har bir xodimga o'z roliga mos banner va shaxsiy murojaat (rahbarning o'ziga ham)."""
+    from app.bot.notify import send_card
+    cards: dict[str, bytes] = {}
     async with Session() as s:
-        tgs = {x.tg_id for x in (await s.execute(select(Staff).where(Staff.active))).scalars() if x.tg_id}
-    for tg in tgs | {boss_tg}:
+        staff = [x for x in (await s.execute(select(Staff).where(Staff.active))).scalars() if x.tg_id]
+    seen = set()
+    for st in staff:
+        if st.tg_id in seen:
+            continue
+        seen.add(st.tg_id)
+        role = st.current_role or (st.role_list()[0] if st.role_list() else "oqituvchi")
+        if role not in cards:
+            cards[role] = launch_card(role)
+        name = (st.full_name or "").split()[-1] if st.full_name else ""
         try:
-            await send(bot, tg, LAUNCH_TEXT)
+            await send_card(bot, st.tg_id, cards[role], launch_caption(name or "hamkasb", role))
         except Exception:
             pass
+
+
+@router.message(F.text == K.B_LAUNCH)
+async def launch_menu(m: Message) -> None:
+    """Asosiy menyudagi «🚀 Ishga tushirish» — «Haqiqiy ishni boshlash» tasdiq oynasini ochadi."""
+    if not await _boss(m.from_user.id):
+        return
+    async with Session() as s:
+        if not await is_test(s):
+            await m.answer("✅ Bot allaqachon haqiqiy ishda. Tantanali xabar yuborilgan.")
+            return
+        cnt = await counts(s)
+    await m.answer(_ask_text(cnt), reply_markup=_ask_kb())

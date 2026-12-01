@@ -82,3 +82,16 @@ async def menu_reset_middleware(handler, event, data):
         await state.clear()
         data["raw_state"] = None     # filtrlar ham yangi (bo'sh) holatni ko'rsin
     return await handler(event, data)
+
+
+async def send_card(bot: Bot, tg_id: int, png: bytes, caption: str, **kw) -> bool:
+    """Rasm + izoh (≤1024 belgi). Rasm yuborilmasa — oddiy matn sifatida."""
+    from aiogram.types import BufferedInputFile
+    try:
+        await bot.send_photo(tg_id, BufferedInputFile(png, "elnur.png"), caption=caption[:1024], **kw)
+        return True
+    except TelegramForbiddenError:
+        await mark_blocked(bot, tg_id)
+        return False
+    except Exception:
+        return await send(bot, tg_id, caption, **kw)
