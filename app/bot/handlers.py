@@ -125,7 +125,17 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
             return
     async with Session() as s:
         who = await S.who_by_tg(s, m.from_user.id)
-    if who.staff or who.parent or who.student:
+        newly = None
+        if not who.staff:
+            newly = await S.relink_staff(s, m.from_user.id)       # xodim raqami keyin kiritilgan bo'lsa — bog'laydi
+            if newly:
+                await s.commit()
+                who = await S.who_by_tg(s, m.from_user.id)
+    if newly:
+        await show_menu(m, who)
+        from app.bot.golive import welcome_new_staff
+        await welcome_new_staff(m.bot, newly)
+    elif who.staff or who.parent or who.student:
         await show_menu(m, who)
     else:
         from app.bot.onboard import entry

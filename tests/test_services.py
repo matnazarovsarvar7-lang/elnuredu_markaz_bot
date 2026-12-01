@@ -127,3 +127,64 @@ async def test_bonus_once_per_student():
     await S.record_student_payment(s, k.id, 350_000, "naqd", date(2026, 12, 4), "2026-12", boss)
     assert k.coins == 17 + 18 + 5               # 700k jami: 35 coin, +5 bitta marta
     await s.close(); await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_relink_staff_added_after_self_registration():
+    from app.db.models import Setting
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    s = async_sessionmaker(eng, expire_on_commit=False)()
+    s.add(Setting(key="prof:777", value={"name": "Dilora Xudarganova", "phone": "+998900000009"}))
+    s.add(Setting(key="prof:778", value={"name": "Boshqa Odam", "phone": "+998900000099"}))
+    st = Staff(full_name="Dilora", phone="+998900000009", roles="oqituvchi,yordamchi")
+    s.add(st); await s.flush()
+    assert await S.relink_staff(s, 778) is None                    # raqami xodimlarda yo'q
+    got = await S.relink_staff(s, 777)
+    assert got and got.tg_id == 777 and got.current_role == "oqituvchi"
+    assert (await S.who_by_tg(s, 777)).staff.id == st.id
+    assert await S.relink_staff(s, 777) is None                    # allaqachon bog'langan
+    st.tg_id = 999
+    assert await S.relink_staff(s, 778) is None                    # boshqa akkauntga bog'langan xodimni olib qo'ymaydi
+
+
+def test_noshow_rule():
+    w = S.noshow_waived
+    assert w(0, 0, True) is False and w(0, 0, False) is False          # davomat umuman belgilanmagan — hisoblanadi
+    assert w(0, 5, True) and w(1, 4, True) and not w(2, 3, True)       # oy tugagan: 2 dan kam kelgan — hisoblanmaydi
+    assert w(1, 2, False) and w(0, 2, False)                           # joriy oy: 1 tagacha kelib, 2 ta dars kelmagan
+    assert not w(0, 1, False) and not w(1, 1, False)                   # yangi o'quvchi hali o'qiyapti — to'lov bor
+    assert not w(2, 9, True)
+
+
+async def test_noshow_month_status(monkeypatch):
+    from app.db.models import Attendance, Lesson
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    s = async_sessionmaker(eng, expire_on_commit=False)()
+    boss = Staff(full_name="Rahbar", phone="+998900000009", roles="rahbar")
+    g = Group(name="G", days="har", teacher=boss)
+    names = ["Hech", "Bitta", "Ikki", "Toladi"]
+    studs = [Student(full_name=n, tier=3) for n in names]
+    s.add_all([boss, g, *studs]); await s.flush()
+    enrs = [Enrollment(student=x, group=g, join_date=date(2026, 12, 1), registered_at=date(2026, 12, 1), price_override=350_000) for x in studs]
+    s.add_all(enrs); await s.flush()
+    marks = {0: "yyyy", 1: "kyyy", 2: "kkyy", 3: "yyyy"}
+    for i in range(4):
+        les = Lesson(group_id=g.id, date=date(2026, 12, 1 + i)); s.add(les); await s.flush()
+        for k, e in enumerate(enrs):
+            s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark=marks[k][i]))
+    await s.flush()
+    await S.record_payment(s, enrs[3], 350_000, "naqd", date(2026, 12, 2), "2026-12", None)   # oldindan to'lagan — hisoblanadi
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 5))
+    got = {names[i]: await S.month_status(s, e, 2026, 12) for i, e in enumerate(enrs)}
+    assert got["Hech"].payable == 0 and got["Hech"].waived and got["Hech"].debt == 0
+    assert got["Bitta"].payable == 0 and got["Bitta"].waived
+    assert got["Ikki"].payable > 0 and not got["Ikki"].waived and got["Ikki"].debt > 0
+    assert got["Toladi"].payable > 0 and not got["Toladi"].waived                          # pul olingan — bekor qilinmaydi
+    assert {x.enrollment.student.full_name for x in await S.debtors(s, 2026, 12)} == {"Ikki"}
+    # oldingi oy (noyabr) qoidadan tashqari — eski tarix/qarz qo'lda kiritilgan
+    assert (await S.month_status(s, enrs[0], 2026, 11)).waived is False
+    await s.close(); await eng.dispose()

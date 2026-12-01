@@ -113,6 +113,28 @@ async def who_by_tg(s: AsyncSession, tg_id: int) -> Who:
     return Who(student=stu)
 
 
+async def relink_staff(s: AsyncSession, tg_id: int) -> Staff | None:
+    """Xodim raqami keyin kiritilgan: odam oldin o'zi (ota-ona/o'quvchi/kabinet profili sifatida) ro'yxatdan o'tgan.
+    Telefon o'sha akkauntdan tugma orqali tasdiqlangan — shu raqamli xodim kartasiga bog'laymiz (faqat tg_id bo'sh bo'lsa)."""
+    if (await s.execute(select(Staff.id).where(Staff.tg_id == tg_id, Staff.active))).first():
+        return None
+    phones: set[str] = set()
+    row = await s.get(Setting, f"prof:{tg_id}")
+    if row and isinstance(row.value, dict) and row.value.get("phone"):
+        phones.add(row.value["phone"])
+    phones |= set((await s.execute(select(Parent.phone).where(Parent.tg_id == tg_id))).scalars())
+    phones |= set((await s.execute(select(Student.phone).where(Student.tg_id == tg_id))).scalars())
+    phones = {n for n in (norm_phone(x) for x in phones if x) if n}
+    if not phones:
+        return None
+    st = (await s.execute(select(Staff).where(Staff.phone.in_(phones), Staff.active, Staff.tg_id.is_(None)))).scalars().first()
+    if st:
+        st.tg_id = tg_id
+        if not st.current_role and st.role_list():
+            st.current_role = st.role_list()[0]
+    return st
+
+
 async def link_by_phone(s: AsyncSession, tg_id: int, phone: str) -> Who:
     """Telefon raqam bo'yicha topib, Telegram akkauntiga bog'laydi.
     Ma'lumot kartada qoladi — yangi akkauntdan kirilsa ham hammasi qaytadi."""
@@ -268,6 +290,7 @@ class MonthStatus:
     gross: int
     payable: int
     paid: int
+    waived: bool = False        # «kelmadi» qoidasi: to'lov hisoblanmagan (pastga qarang)
 
     @property
     def debt(self) -> int:
@@ -321,6 +344,36 @@ def discount_label(enr: Enrollment) -> str:
     return f"{name} −{fmt_som(enr.discount_amount)}" if enr.discount_amount else f"{name} {enr.discount_percent}%"
 
 
+NOSHOW_FROM = (2026, 12)       # qoida 1-dekabrdan: oldingi oylar tarixi tozalangan, ularning qarzi qo'lda kiritilgan
+NOSHOW_MIN = 2                 # oyda kamida 2 darsga kelmagan o'quvchiga to'lov hisoblanmaydi (pastga qarang)
+NOSHOW_ABSENT = 2              # joriy oyda: kelmagan darslari shuncha bo'lsa «chiqib ketdi» deb olinadi
+
+
+def today() -> date:
+    from app.bot.payments import today as _t
+    return _t()
+
+
+async def attendance_in_month(s: AsyncSession, enr_id: int, year: int, month: int) -> tuple[int, int]:
+    """O'quvchining shu oydagi (kelgan = keldi/kechikdi, kelmagan) belgilangan darslari soni."""
+    from sqlalchemy import func
+    start = date(year, month, 1)
+    end = date(year + (month == 12), month % 12 + 1, 1)
+    rows = (await s.execute(select(Attendance.mark, func.count(Attendance.id)).join(Lesson, Lesson.id == Attendance.lesson_id).where(
+        Attendance.enrollment_id == enr_id, Lesson.date >= start, Lesson.date < end).group_by(Attendance.mark))).all()
+    d = {m: n for m, n in rows}
+    return d.get("k", 0) + d.get("l", 0), d.get("y", 0)
+
+
+def noshow_waived(attended: int, absent: int, over: bool) -> bool:
+    """Oyda 2 darsdan kam kelgan (umuman kelmagan yoki 1 ta darsga kelib ketgan) o'quvchiga to'lov hisoblanmaydi.
+    Oy tugagan bo'lsa — kelganlar soni 2 dan kam; joriy oyda — kamida 2 ta dars kelmagan (hali o'qiyotgan yangi o'quvchi
+    to'lovi buzilmasin). Davomat umuman belgilanmagan bo'lsa (o'qituvchi unutgan) — hisoblanadi."""
+    if attended >= NOSHOW_MIN or attended + absent == 0:
+        return False
+    return over or absent >= NOSHOW_ABSENT
+
+
 async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) -> MonthStatus:
     fee = await enrollment_fee(s, enr, year, month)
     gross = month_due(fee, enr.join_date, year, month, enr.group.days)
@@ -332,7 +385,13 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             gross = round_to(gross * keep / total)
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
-    return MonthStatus(enr, gross, payable, paid)
+    waived = False
+    if payable and not paid and (year, month) >= NOSHOW_FROM:
+        att, ab = await attendance_in_month(s, enr.id, year, month)
+        td = today()
+        if noshow_waived(att, ab, (year, month) < (td.year, td.month)):
+            payable, waived = 0, True
+    return MonthStatus(enr, gross, payable, paid, waived)
 
 
 async def billing_floor(s: AsyncSession) -> tuple[int, int] | None:
