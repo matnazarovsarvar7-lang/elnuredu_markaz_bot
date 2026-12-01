@@ -378,51 +378,91 @@ async def rq_pdf(m: Message, state: FSMContext) -> None:
 async def rq_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     d = await state.get_data()
     await state.clear()
+    r = await request_test(bot, c.from_user.id, d["gid"], d.get("eid"), d.get("students"), d["topic"], d["n"],
+                           d.get("photos", []), d.get("planned"))
+    if r.get("err"):
+        await c.message.edit_text("❌ " + r["err"])
+        return
+    rest = ""
+    if r["left"] > 0:
+        rest = (f"\n\nℹ️ Bu nazoratda yana {r['left']} ta o'quvchiga test berilmagan. Ular uchun ham "
+                "📚 Testlar → 📨 Rahbardan test so'rash orqali boshqa mavzudan so'rang.")
+    await c.message.edit_text(f"✅ So'rov #{r['tid']} rahbarga yuborildi. Test tayyor bo'lgach sizga ko'rib chiqishga keladi."
+                              + rest)
+
+
+async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: list[int] | None, topic: str, n: int,
+                       files: list[str], planned: str | None = None) -> dict:
+    """Test so'rovi (bot ham, Mini App ham): rahbarga materiallar bilan boradi. files — rasm file_id lari va «doc:»+PDF file_id.
+    Qaytaradi: {"err"} yoki {"tid", "left": hali testi yo'q o'quvchilar soni}."""
+    topic = (topic or "").strip()[:200]
+    if len(topic) < 3:
+        return {"err": "Mavzuni yozing."}
+    if not 5 <= int(n or 0) <= 60:
+        return {"err": "Savollar soni 5 dan 60 gacha bo'lsin."}
     async with Session() as s:
-        st = await _staff(s, c.from_user.id)
-        g = await s.get(Group, d["gid"])
-        ex = await s.get(Exam, d["eid"]) if d.get("eid") else None
-        t = Test(group_id=g.id, exam_id=ex.id if ex else None, topic=d["topic"], n_questions=d["n"],
-                 photos=d.get("photos", []), status="sorov", source="rahbar", requested_by=st.id,
-                 students=d.get("students"), meta={"sana": d["planned"]} if d.get("planned") else {})
+        st = await _staff(s, tg)
+        if not st:
+            return {"err": "Xodim topilmadi."}
+        if gid not in {g.id for g in await _groups_for(s, st)}:
+            return {"err": "Bu guruh sizniki emas."}
+        g = await s.get(Group, gid)
+        ex = await s.get(Exam, eid) if eid else None
+        if ex and (ex.group_id != gid or ex.status != "reja"):
+            return {"err": "Bu nazorat tanlangan guruhniki emas yoki allaqachon o'tgan."}
+        roster = await _exam_roster(s, ex, gid)
+        order = [e.id for e in roster]
+        names = {e.id: e.student.full_name for e in roster}
+        whole, taken = await _taken(s, eid) if eid else (False, set())
+        if whole:
+            return {"err": "Bu nazoratga butun guruh uchun test allaqachon so'ralgan."}
+        if students is not None:
+            students = [int(x) for x in students]
+            if not students or any(x not in names for x in students) or set(students) & taken:
+                return {"err": "O'quvchilar noto'g'ri tanlangan (yoki boshqa testga kiritilgan)."}
+            if not taken and len(students) == len(order):
+                students = None
+        elif taken:
+            return {"err": "Bu nazoratda boshqa test bor — kimlar uchun ekanini tanlang."}
+        files = [f for f in (files or []) if isinstance(f, str)][:12]
+        t = Test(group_id=g.id, exam_id=ex.id if ex else None, topic=topic, n_questions=int(n), photos=files,
+                 status="sorov", source="rahbar", requested_by=st.id, students=students,
+                 meta={"sana": planned} if planned else {})
         s.add(t)
         await s.flush()
         if ex and not ex.test_id:
             ex.test_id = t.id
-        await S.audit(s, st, "test_sorov", group=g.name, topic=d["topic"], students=len(d.get("students") or []))
+        await S.audit(s, st, "test_sorov", group=g.name, topic=topic, students=len(students or []))
         await s.commit()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         tid, gname, who = t.id, g.name, st.full_name
-    when = (_exam_label(ex) if ex else
-            f"{date.fromisoformat(d['planned']):%d.%m.%Y}" if d.get("planned") else "sana hali aniq emas")
+        label = _exam_label(ex) if ex else None
+    when = (label or (f"{date.fromisoformat(planned):%d.%m.%Y}" if planned else "sana hali aniq emas"))
+    d = {"students": students, "names": names}
     text = (f"📨 <b>Test so'rovi #{tid}</b>\n{who} · {gname}\nNazorat: {when}\nKimlar uchun: {_scope_text(d)}\n"
-            f"Mavzu: {d['topic']}\n"
-            + _bank_line(len(d["students"]) if d.get("students") is not None else len(d.get("order", [])), d["n"]) +
-            f"Savollar: {d['n']} ta · rasm: {sum(1 for f in d.get('photos', []) if not f.startswith('doc:'))} ta"
-            f" · PDF: {sum(1 for f in d.get('photos', []) if f.startswith('doc:'))} ta\n\n"
+            f"Mavzu: {topic}\n"
+            + _bank_line(len(students) if students is not None else len(order), int(n)) +
+            f"Savollar: {n} ta · rasm: {sum(1 for f in files if not f.startswith('doc:'))} ta"
+            f" · PDF: {sum(1 for f in files if f.startswith('doc:'))} ta\n\n"
             "Materiallarni «Test tuzuvchi» loyihasiga yuboring (yuqoridagi bank qatori bilan), tayyor .txt faylni shu yerga yuklang.")
     for b in bosses:
-        photos = [f for f in d.get("photos", []) if not f.startswith("doc:")]
-        for i in range(0, len(photos), 10):
+        photos = [f for f in files if not f.startswith("doc:")]
+        for k in range(0, len(photos), 10):
             try:
-                await bot.send_media_group(b, [InputMediaPhoto(media=f) for f in photos[i:i + 10]])
+                await bot.send_media_group(b, [InputMediaPhoto(media=f) for f in photos[k:k + 10]])
             except Exception:
                 pass
-        for f in d.get("photos", []):
+        for f in files:
             if f.startswith("doc:"):
                 try:
                     await bot.send_document(b, f[4:])
                 except Exception:
                     pass
         await send(bot, b, text, reply_markup=_req_kb(tid))
-    rest = ""
-    if d.get("students") is not None and d.get("eid"):
-        left = len(d["order"]) - len(set(d["taken"]) | set(d["students"]))
-        if left > 0:
-            rest = (f"\n\nℹ️ Bu nazoratda yana {left} ta o'quvchiga test berilmagan. Ular uchun ham "
-                    "📚 Testlar → 📨 Rahbardan test so'rash orqali boshqa mavzudan so'rang.")
-    await c.message.edit_text(f"✅ So'rov #{tid} rahbarga yuborildi. Test tayyor bo'lgach sizga ko'rib chiqishga keladi."
-                              + rest)
+    left = 0
+    if students is not None and eid:
+        left = max(0, len(order) - len(taken | set(students)))
+    return {"tid": tid, "left": left}
 
 
 # ================= 2. Yuklash =================
@@ -450,18 +490,45 @@ async def up_file(m: Message, state: FSMContext, bot: Bot) -> None:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = raw.decode("cp1251", errors="replace")
+    d = await state.get_data()
+    r = await ingest_test_file(bot, m.from_user.id, text, d, m.chat.id)
+    if r.get("errors"):
+        errs = r["errors"]
+        await m.answer("❌ Faylda xatolar bor, tuzatib qayta yuboring:\n\n• " + "\n• ".join(errs[:15])
+                       + (f"\n… yana {len(errs) - 15} ta" if len(errs) > 15 else ""))
+        return
+    await state.clear()
+    if r.get("err"):
+        await m.answer("❌ " + r["err"])
+        return
+    summary = r["summary"]
+    if r["own"]:
+        await m.answer(summary + "\n\nO'zingiz yuklaganingiz uchun tasdiqlandi. Varaqlar tayyorlanmoqda...")
+    else:
+        await m.answer(summary + f"\n\n👀 Ko'rib chiqishga yuborildi ({r['n_review']} ta): " + (", ".join(r["names"]) or "rahbar")
+                       + ".\nO'qituvchi tasdiqlagach varaqlar adminga chop etishga ketadi.")
+
+
+async def ingest_test_file(bot: Bot, tg: int, text: str, d: dict, report_to: int | None = None) -> dict:
+    """Test faylini (.txt matni) qabul qilish (bot ham, Mini App ham). d: tid (so'rovga javob) yoki gid/eid/students (yangi test),
+    planned. Qaytaradi: {"errors": [...]} (fayl xatosi), {"err"}, yoki {"tid","summary","own","n_review","names"}.
+    O'z testini yuklagan o'qituvchida darrov tasdiqlanadi va varaqlar tayyorlanadi; rahbar yuklasa — ko'rib chiqishga ketadi."""
     tf = TF.parse(text)
     if tf.errors:
-        await m.answer("❌ Faylda xatolar bor, tuzatib qayta yuboring:\n\n• " + "\n• ".join(tf.errors[:15])
-                       + (f"\n… yana {len(tf.errors) - 15} ta" if len(tf.errors) > 15 else ""))
-        return
-    d = await state.get_data()
-    await state.clear()
+        return {"errors": tf.errors}
     async with Session() as s:
-        st = await _staff(s, m.from_user.id)
+        st = await _staff(s, tg)
+        if not st:
+            return {"err": "Xodim topilmadi."}
         if d.get("tid"):
-            t = await s.get(Test, d["tid"])
+            t = await s.get(Test, int(d["tid"]))
+            if not t or t.status in ("bekor",):
+                return {"err": "Test so'rovi topilmadi yoki bekor qilingan."}
+            if not _is_boss(st):
+                return {"err": "So'rovga faylni faqat rahbar yuklaydi."}
         else:
+            if d.get("gid") not in {g.id for g in await _groups_for(s, st)}:
+                return {"err": "Bu guruh sizniki emas."}
             ex = await s.get(Exam, d["eid"]) if d.get("eid") else None
             t = Test(group_id=d["gid"], exam_id=ex.id if ex else None, topic=tf.meta.get("mavzu", "")[:200] or "Test",
                      source="rahbar" if _is_boss(st) else "oqituvchi", requested_by=st.id, students=d.get("students"))
@@ -507,21 +574,19 @@ async def up_file(m: Message, state: FSMContext, bot: Bot) -> None:
     summary += fig_note
     if tf.warnings:
         summary += "\n⚠️ " + "\n⚠️ ".join(tf.warnings[:5])
+    names, n_review = [], 0
     if own:
-        await m.answer(summary + "\n\nO'zingiz yuklaganingiz uchun tasdiqlandi. Varaqlar tayyorlanmoqda...")
-        await make_papers(bot, tid, m.chat.id)
+        await make_papers(bot, tid, report_to or tg)
     else:
         async with Session() as s:
             t = await s.get(Test, tid)
-            names = []
             g = await s.get(Group, t.group_id)
             for i in dict.fromkeys(x for x in (t.requested_by, g.teacher_id, g.assistant_id) if x):
                 st2 = await s.get(Staff, i)
                 if st2 and st2.tg_id:
                     names.append(st2.full_name)
-        n = await send_review(bot, tid)
-        await m.answer(summary + f"\n\n👀 Ko'rib chiqishga yuborildi ({n} ta): " + (", ".join(names) or "rahbar")
-                       + ".\nO'qituvchi tasdiqlagach varaqlar adminga chop etishga ketadi.")
+        n_review = await send_review(bot, tid)
+    return {"tid": tid, "summary": summary, "own": own, "n_review": n_review, "names": names}
 
 
 # ================= 3. Ko'rib chiqish =================
@@ -680,14 +745,67 @@ async def return_ask(c: CallbackQuery, state: FSMContext) -> None:
 @router.message(Fx.note)
 async def return_send(m: Message, state: FSMContext, bot: Bot) -> None:
     d = await state.get_data()
-    note = (m.text or "").strip()
-    if len(note) < 5:
-        await m.answer("Batafsilroq yozing.")
+    r = await return_test(bot, m.from_user.id, d["tid"], m.text or "")
+    if r.get("err"):
+        await m.answer(r["err"])
+        if "Batafsil" not in r["err"]:
+            await state.clear()
         return
     await state.clear()
+    await m.answer("↩️ Izohingiz rahbarga yuborildi. Tuzatilgan nusxa yana sizga keladi.")
+
+
+@router.callback_query(F.data.startswith("tok:"))
+async def approve(c: CallbackQuery, bot: Bot) -> None:
+    tid = int(c.data.split(":")[1])
+    r = await approve_test(bot, c.from_user.id, tid, c.message.chat.id)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer("Tasdiqlandi")
+    await c.message.answer(f"✅ Test #{tid} tasdiqlandi. Har bir o'quvchi uchun varaqlar tayyorlanmoqda...")
+
+
+async def _can_review(s, st: Staff | None, t: Test | None) -> bool:
+    """Testni ko'rib chiqish huquqi: rahbar, so'ragan xodim, guruh o'qituvchisi yoki yordamchisi."""
+    if not st or not t:
+        return False
+    if _is_boss(st):
+        return True
+    g = await s.get(Group, t.group_id)
+    return st.id in (t.requested_by, g.teacher_id, g.assistant_id)
+
+
+async def approve_test(bot: Bot, tg: int, tid: int, report_to: int | None = None) -> dict:
+    """Testni tasdiqlash va varaqlarni tayyorlashga yuborish (bot ham, Mini App ham)."""
     async with Session() as s:
-        t = await s.get(Test, d["tid"])
-        st = await _staff(s, m.from_user.id)
+        t = await s.get(Test, tid)
+        st = await _staff(s, tg)
+        if not t or not await _can_review(s, st, t):
+            return {"err": "Bu testni tasdiqlash huquqingiz yo'q."}
+        if t.status == "tasdiq":
+            return {"err": "Allaqachon tasdiqlangan."}
+        if t.status != "korib":
+            return {"err": "Test hali ko'rib chiqishga tayyor emas."}
+        t.status, t.approved_by = "tasdiq", st.id
+        await S.audit(s, st, "test_tasdiq", test=tid)
+        await s.commit()
+    await make_papers(bot, tid, report_to or tg)
+    return {"ok": True}
+
+
+async def return_test(bot: Bot, tg: int, tid: int, note: str) -> dict:
+    """Testni izoh bilan rahbarga qaytarish (bot ham, Mini App ham)."""
+    note = (note or "").strip()
+    if len(note) < 5:
+        return {"err": "Batafsilroq yozing."}
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        st = await _staff(s, tg)
+        if not t or not await _can_review(s, st, t):
+            return {"err": "Bu testni qaytarish huquqingiz yo'q."}
+        if t.status != "korib":
+            return {"err": "Test ko'rib chiqish holatida emas."}
         t.status, t.review_note = "qaytarildi", note[:3000]
         await S.audit(s, st, "test_qaytarish", test=t.id)
         await s.commit()
@@ -697,8 +815,7 @@ async def return_send(m: Message, state: FSMContext, bot: Bot) -> None:
                                        for q in qs])
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         g = await s.get(Group, t.group_id)
-        tid, who = t.id, st.full_name
-    await m.answer("↩️ Izohingiz rahbarga yuborildi. Tuzatilgan nusxa yana sizga keladi.")
+        who = st.full_name
     for b in bosses:
         try:
             await bot.send_document(b, BufferedInputFile(txt.encode(), f"test_{tid}_hozirgi.txt"),
@@ -708,23 +825,7 @@ async def return_send(m: Message, state: FSMContext, bot: Bot) -> None:
                                                                          callback_data=f"tup:{tid}")]]))
         except Exception:
             pass
-
-
-@router.callback_query(F.data.startswith("tok:"))
-async def approve(c: CallbackQuery, bot: Bot) -> None:
-    tid = int(c.data.split(":")[1])
-    async with Session() as s:
-        t = await s.get(Test, tid)
-        if t.status == "tasdiq":
-            await c.answer("Allaqachon tasdiqlangan.", show_alert=True)
-            return
-        st = await _staff(s, c.from_user.id)
-        t.status, t.approved_by = "tasdiq", st.id
-        await S.audit(s, st, "test_tasdiq", test=tid)
-        await s.commit()
-    await c.answer("Tasdiqlandi")
-    await c.message.answer(f"✅ Test #{tid} tasdiqlandi. Har bir o'quvchi uchun varaqlar tayyorlanmoqda...")
-    await make_papers(bot, tid, c.message.chat.id)
+    return {"ok": True}
 
 
 # ================= 4. Varaqlar =================
@@ -1068,19 +1169,26 @@ async def live_scan_result(m: Message, bot: Bot) -> None:
     await m.answer(text, reply_markup=IM(inline_keyboard=kb) if kb else None)
 
 
-async def _save_answers(m: Message, paper_id: int, answers: str, scanned: bool, unsure: list[int] | None = None) -> None:
+async def store_paper_answers(tg: int, paper_id: int, answers: str, scanned: bool, unsure: list[int] | None = None) -> dict:
+    """Bitta o'quvchi varag'i javoblarini saqlash va ballni hisoblash (bot ham, Mini App ham)."""
     async with Session() as s:
         p = await s.get(TestPaper, paper_id)
-        st = await _staff(s, m.from_user.id)
+        st = await _staff(s, tg)
         p.answers, p.absent, p.scanned, p.entered_by = answers, False, scanned, st.id if st else None
         p.unsure = [q for q in (unsure or []) if 0 < q <= len(answers) and answers[q - 1] != "*"] or None
         p.correct = P.score(answers, p.key)
         enr = await s.get(Enrollment, p.enrollment_id)
         stu = await s.get(Student, enr.student_id)
         await s.commit()
-        name, n, correct = stu.full_name, len(p.key), p.correct
+        return {"name": stu.full_name, "n": len(p.key), "correct": p.correct, "answers": answers,
+                "dbl": [i + 1 for i, ch in enumerate(answers) if ch == "*"], "unsure": p.unsure or []}
+
+
+async def _save_answers(m: Message, paper_id: int, answers: str, scanned: bool, unsure: list[int] | None = None) -> None:
+    r = await store_paper_answers(m.from_user.id, paper_id, answers, scanned, unsure)
+    name, n, correct = r["name"], r["n"], r["correct"]
     text = f"✅ {name}: <b>{correct} / {n}</b> ({correct / n * 100:.0f}%)"
-    dbl = [i + 1 for i, ch in enumerate(answers) if ch == "*"]
+    dbl = r["dbl"]
     if dbl:
         text += f"\n❌ Ikkita belgilangan (xato hisoblandi): {', '.join(map(str, dbl))}"
     unsure = [q for q in (unsure or []) if q not in dbl]
@@ -1209,50 +1317,72 @@ async def manual_one(c: CallbackQuery, state: FSMContext) -> None:
 @router.message(Sc.manual)
 async def manual_save(m: Message, state: FSMContext) -> None:
     d = await state.get_data()
-    async with Session() as s:
-        p = await s.get(TestPaper, d["pid"])
-        n = len(p.key)
+    r = await enter_manual_answers(m.from_user.id, d["pid"], m.text or "")
+    if r.get("err"):
+        await m.answer(r["err"])
+        return
+    await state.clear()
+    await _save_answers(m, d["pid"], r["answers"], scanned=r["scanned"], unsure=r["unsure"])
+    text, kb = await entry_menu(d["tid"])
+    await m.answer(text, reply_markup=kb)
+
+
+async def _can_enter(s, st: Staff | None, p: TestPaper | None) -> bool:
+    """Natija kiritish huquqi: rahbar yoki shu test guruhining o'qituvchisi/yordamchisi/so'ragan xodim."""
+    if not st or not p:
+        return False
+    return await _can_review(s, st, await s.get(Test, p.test_id))
+
+
+async def enter_manual_answers(tg: int, pid: int, text: str) -> dict:
+    """Qo'lda kiritilgan javob matnini tekshiradi: to'liq qator (ABCD...) yoki «25 B 12C» tuzatish. Saqlamaydi —
+    qaytaradi {"answers", "scanned", "unsure"} yoki {"err"}; saqlashni chaqiruvchi store_paper_answers bilan qiladi."""
     import re
-    pairs = re.findall(r"(\d{1,3})\s*[-=:.)]?\s*([A-Da-d])(?![A-Da-d])", m.text or "")
-    rest = re.sub(r"(\d{1,3})\s*[-=:.)]?\s*([A-Da-d])(?![A-Da-d])", "", m.text or "").strip(" ,;\n")
-    if pairs and not rest and p.answers:                 # «25 B» — faqat shu savollar o'zgaradi
-        bad = [q for q, _ in pairs if not 1 <= int(q) <= n]
-        if bad:
-            await m.answer(f"Savol raqami 1–{n} oralig'ida bo'lishi kerak.")
-            return
-        a = list(p.answers)
+    async with Session() as s:
+        p = await s.get(TestPaper, pid)
+        if not await _can_enter(s, await _staff(s, tg), p):
+            return {"err": "Bu varaqqa javob kiritish huquqingiz yo'q."}
+        n = len(p.key)
+        cur, scanned, unsure0 = p.answers, p.scanned, list(p.unsure or [])
+    pairs = re.findall(r"(\d{1,3})\s*[-=:.)]?\s*([A-Da-d])(?![A-Da-d])", text or "")
+    rest = re.sub(r"(\d{1,3})\s*[-=:.)]?\s*([A-Da-d])(?![A-Da-d])", "", text or "").strip(" ,;\n")
+    if pairs and not rest and cur:                       # «25 B» — faqat shu savollar o'zgaradi
+        if [q for q, _ in pairs if not 1 <= int(q) <= n]:
+            return {"err": f"Savol raqami 1–{n} oralig'ida bo'lishi kerak."}
+        a = list(cur)
         for q, ch in pairs:
             a[int(q) - 1] = ch.upper()
         fixed = {int(q) for q, _ in pairs}
-        unsure = [q for q in (p.unsure or []) if q not in fixed]
-        await state.clear()
-        await _save_answers(m, d["pid"], "".join(a), scanned=p.scanned, unsure=unsure)
-        text, kb = await entry_menu(d["tid"])
-        await m.answer(text, reply_markup=kb)
-        return
-    ans = P.clean_answers(m.text or "", n)
+        return {"answers": "".join(a), "scanned": scanned, "unsure": [q for q in unsure0 if q not in fixed]}
+    ans = P.clean_answers(text or "", n)
     if not ans:
-        got = len("".join(ch for ch in (m.text or "").upper() if ch in "ABCD-0"))
-        await m.answer(f"{n} ta javob kerak, siz {got} ta yozdingiz. Qaytadan yozing:")
-        return
-    await state.clear()
-    await _save_answers(m, d["pid"], ans, scanned=False)          # to'liq qayta yozildi — noaniqlar tozalanadi
-    text, kb = await entry_menu(d["tid"])
-    await m.answer(text, reply_markup=kb)
+        got = len("".join(ch for ch in (text or "").upper() if ch in "ABCD-0"))
+        return {"err": f"{n} ta javob kerak, siz {got} ta yozdingiz. Qaytadan yozing:"}
+    return {"answers": ans, "scanned": False, "unsure": []}         # to'liq qayta yozildi — noaniqlar tozalanadi
 
 
 @router.callback_query(F.data.startswith("tab:"))
 async def manual_absent(c: CallbackQuery, state: FSMContext) -> None:
     pid = int(c.data.split(":")[1])
-    async with Session() as s:
-        p = await s.get(TestPaper, pid)
-        p.absent, p.answers, p.correct, p.unsure = True, None, None, None
-        await s.commit()
-        tid = p.test_id
+    r = await mark_absent(c.from_user.id, pid)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
     await state.clear()
     await c.answer("Qatnashmadi deb belgilandi")
-    text, kb = await entry_menu(tid)
+    text, kb = await entry_menu(r["tid"])
     await c.message.answer(text, reply_markup=kb)
+
+
+async def mark_absent(tg: int, pid: int) -> dict:
+    """O'quvchi nazoratda qatnashmadi (bot ham, Mini App ham)."""
+    async with Session() as s:
+        p = await s.get(TestPaper, pid)
+        if not await _can_enter(s, await _staff(s, tg), p):
+            return {"err": "Bu varaqqa kiritish huquqingiz yo'q."}
+        p.absent, p.answers, p.correct, p.unsure = True, None, None, None
+        await s.commit()
+        return {"tid": p.test_id}
 
 
 async def _ensure_exam(s, t: Test, st: Staff | None) -> Exam:
@@ -1285,36 +1415,57 @@ async def finish(c: CallbackQuery, bot: Bot) -> None:
     tid = int(c.data.split(":")[1])
     force = c.data.endswith(":ok")
     skip_unsure = force or c.data.endswith(":u")
+    r = await finish_exam(bot, c.from_user.id, tid, force, skip_unsure)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    w = r.get("warn")
+    if w == "not_ready":
+        await c.answer()
+        await c.message.answer("⚠️ Bu nazoratdagi boshqa test(lar) hali tayyor emas: " + r["text"]
+                               + ".\nNatijalar barcha testlar bilan birga yakunlanadi — avval ularni tayyorlang.")
+        return
+    if w == "unsure":
+        await c.answer()
+        await c.message.answer(f"⚠️ {r['n']} ta o'quvchida noaniq savol bor. Avval varaqqa qarab tanlang — "
+                               "aks holda ular xato deb hisoblanishi mumkin.",
+                               reply_markup=IM(inline_keyboard=[
+                                   [IB(text="✏️ Noaniqlarni tanlash", callback_data=f"tpe:{r['first']}")],
+                                   [IB(text="Baribir yakunlash", callback_data=f"tfin:{tid}:u")]]))
+        return
+    if w == "left":
+        await c.message.answer(f"⚠️ {r['n']} ta o'quvchining javobi kiritilmagan. Ular «qatnashmadi» deb "
+                               "hisoblanadi. Davom etamizmi?",
+                               reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, yakunlash", callback_data=f"tfin:{tid}:ok"),
+                                                                 IB(text="⬅️ Orqaga", callback_data=f"tme:{tid}")]]))
+        await c.answer()
+        return
+    await c.message.answer(f"✅ Nazorat yakunlandi. Natijalar {r['sent']} ta manzilga yuborildi.")
+    await c.answer()
+
+
+async def finish_exam(bot: Bot, tg: int, tid: int, force: bool = False, skip_unsure: bool = False) -> dict:
+    """Nazorat natijalarini yakunlash va ota-onalarga yuborish (bot ham, Mini App ham).
+    Qaytaradi: {"err"}, {"warn": "not_ready"|"unsure"|"left", ...} (tasdiq kerak) yoki {"ok", "sent"}."""
+    skip_unsure = skip_unsure or force
     async with Session() as s:
         t = await s.get(Test, tid)
         ts = await scope_tests(s, tid)
         ps = await scope_papers(s, tid)
         with_papers = {p.test_id for p in ps}
         not_ready = [x for x in ts if x.id not in with_papers]
+        if not await _can_review(s, await _staff(s, tg), t):
+            return {"err": "Bu nazoratni yakunlash huquqingiz yo'q."}
         if not_ready:
-            await c.answer()
-            await c.message.answer("⚠️ Bu nazoratdagi boshqa test(lar) hali tayyor emas: "
-                                   + ", ".join(f"#{x.id} {x.topic[:30]} ({ST.get(x.status, x.status)})" for x in not_ready)
-                                   + ".\nNatijalar barcha testlar bilan birga yakunlanadi — avval ularni tayyorlang.")
-            return
+            return {"warn": "not_ready",
+                    "text": ", ".join(f"#{x.id} {x.topic[:30]} ({ST.get(x.status, x.status)})" for x in not_ready)}
         uns = [p for p in ps if _uns(p)]
         if uns and not skip_unsure:
-            await c.answer()
-            await c.message.answer(f"⚠️ {len(uns)} ta o'quvchida noaniq savol bor. Avval varaqqa qarab tanlang — "
-                                   "aks holda ular xato deb hisoblanishi mumkin.",
-                                   reply_markup=IM(inline_keyboard=[
-                                       [IB(text="✏️ Noaniqlarni tanlash", callback_data=f"tpe:{uns[0].id}")],
-                                       [IB(text="Baribir yakunlash", callback_data=f"tfin:{tid}:u")]]))
-            return
+            return {"warn": "unsure", "n": len(uns), "first": uns[0].id}
         left = [p for p in ps if not p.answers and not p.absent]
         if left and not force:
-            await c.message.answer(f"⚠️ {len(left)} ta o'quvchining javobi kiritilmagan. Ular «qatnashmadi» deb "
-                                   "hisoblanadi. Davom etamizmi?",
-                                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, yakunlash", callback_data=f"tfin:{tid}:ok"),
-                                                                     IB(text="⬅️ Orqaga", callback_data=f"tme:{tid}")]]))
-            await c.answer()
-            return
-        st = await _staff(s, c.from_user.id)
+            return {"warn": "left", "n": len(left)}
+        st = await _staff(s, tg)
         if not t.exam_id:                      # rejadan tashqari test — nazoratga o'zi bog'lanadi
             await _ensure_exam(s, t, st)
         ex = await s.get(Exam, t.exam_id)
@@ -1362,13 +1513,12 @@ async def finish(c: CallbackQuery, bot: Bot) -> None:
     kb = lambda rid: IM(inline_keyboard=[[IB(text="📝 Apellyatsiya", callback_data=f"apl:{rid}")]])
     for tgt, text, rid in msgs:
         await send(bot, tgt, text + f"\n\nE'tirozingiz bo'lsa — {APPEAL_HOURS} soat ichida:", reply_markup=kb(rid))
-    await c.message.answer(f"✅ Nazorat yakunlandi. Natijalar {len(msgs)} ta manzilga yuborildi.")
-    await c.answer()
     try:
         from app.bot.analysis import after_test_finish
-        await after_test_finish(bot, done_eid, [c.from_user.id])
+        await after_test_finish(bot, done_eid, [tg])
     except Exception:
         log.exception("tahlil kartasi")
+    return {"ok": True, "sent": len(msgs)}
 
 
 async def paper_question_info(result_id: int, qno: int) -> str | None:
@@ -1495,36 +1645,44 @@ async def request_cancel(c: CallbackQuery, bot: Bot) -> None:
     """Test so'rovini bekor qilish: rahbar yoki so'rov yuborgan xodim; varaqlar chop etilmagan bo'lsa."""
     parts = c.data.split(":")
     tid, sure = int(parts[1]), len(parts) > 2
+    r = await cancel_test_request(bot, c.from_user.id, tid, dry=not sure)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    if not sure:
+        await c.answer()
+        await c.message.answer(f"❌ Test so'rovi #{tid} ({r['gname']} · {r['topic']}) bekor qilinsinmi?",
+                               reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, bekor qilish", callback_data=f"tsx:{tid}:y"),
+                                                                 IB(text="⬅️ Yo'q", callback_data="tsxn")]]))
+        return
+    await c.answer("Bekor qilindi")
+    await c.message.edit_text(f"❌ Test so'rovi #{tid} ({r['gname']} · {r['topic']}) bekor qilindi.")
+
+
+async def cancel_test_request(bot: Bot, tg: int, tid: int, dry: bool = False) -> dict:
+    """Test so'rovini bekor qilish (bot ham, Mini App ham). dry=True — faqat tekshiradi (tasdiq so'rashdan oldin)."""
     async with Session() as s:
-        st = await _staff(s, c.from_user.id)
+        st = await _staff(s, tg)
         t = await s.get(Test, tid)
         if not t or not st or not (_is_boss(st) or t.requested_by == st.id):
-            await c.answer("Faqat rahbar yoki so'rovni yuborgan xodim bekor qila oladi.", show_alert=True)
-            return
+            return {"err": "Faqat rahbar yoki so'rovni yuborgan xodim bekor qila oladi."}
         if t.status == "bekor":
-            await c.answer("Allaqachon bekor qilingan.", show_alert=True)
-            return
+            return {"err": "Allaqachon bekor qilingan."}
         if t.printed_at or t.status == "tasdiq":
-            await c.answer("Test tasdiqlangan/chop etilgan — endi bekor qilib bo'lmaydi.", show_alert=True)
-            return
+            return {"err": "Test tasdiqlangan/chop etilgan — endi bekor qilib bo'lmaydi."}
         g = await s.get(Group, t.group_id)
-        if not sure:
-            await c.answer()
-            await c.message.answer(f"❌ Test so'rovi #{tid} ({g.name} · {t.topic}) bekor qilinsinmi?",
-                                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, bekor qilish", callback_data=f"tsx:{tid}:y"),
-                                                                     IB(text="⬅️ Yo'q", callback_data="tsxn")]]))
-            return
+        if dry:
+            return {"gname": g.name, "topic": t.topic}
         t.status, t.exam_id = "bekor", None
         await S.audit(s, st, "test_sorov_bekor", test=tid, group=g.name)
         await s.commit()
         req = await s.get(Staff, t.requested_by) if t.requested_by else None
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         actor, topic, gname = st.full_name, t.topic, g.name
-    await c.answer("Bekor qilindi")
-    await c.message.edit_text(f"❌ Test so'rovi #{tid} ({gname} · {topic}) bekor qilindi.")
     notify = set(bosses) | ({req.tg_id} if req and req.tg_id else set())
-    for x in notify - {c.from_user.id}:
+    for x in notify - {tg}:
         await send(bot, x, f"❌ Test so'rovi #{tid} ({gname} · {topic}) bekor qilindi — {actor}.")
+    return {"gname": gname, "topic": topic}
 
 
 @router.callback_query(F.data == "tsr:list")

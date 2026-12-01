@@ -74,8 +74,8 @@ async def _clean_preview(s) -> list[str]:
     from app.ops.dec1 import full_clean
     log = await full_clean(s, apply=False)
     await s.rollback()
-    keep = [x for x in log if x.startswith(("Sinov", "  ", "⚠️", "O'chiriladigan"))]
-    return keep[:40]
+    keep = [x for x in log if x.startswith(("Fizika", "Ko'chiriladi", "Ko'chdi", "❓", "Sinov", "  ", "⚠️", "O'chiriladigan"))]
+    return keep[:45]
 
 
 def _ask_kb() -> IM:
@@ -89,7 +89,7 @@ def _ask_text(cnt, prev: list[str] | None = None) -> str:
              "Barcha <b>sinov pul yozuvlari o'chiriladi</b>:"] + [f"• {n}: {k} ta" for n, k in cnt] + [
              "", "Kassalar, fondlar, oy yopilishlari ham 0 dan boshlanadi.",
              "", "🧹 <b>Butun eski tarix ham tozalanadi</b> (1-dekabrdan oldingi darslar, davomat, nazorat, testlar, murojaatlar, "
-             "ballar, coinlar va h.k.) hamda sinov guruh/o'quvchilari:"] + (prev or []) + [
+             "ballar, coinlar va h.k.), sinov guruh/o'quvchilari; Fizika toq guruhi o'quvchilari juft guruhga o'tkaziladi:"] + (prev or []) + [
              "", "✅ Saqlanadi: <b>faqat haqiqiy guruhlar va o'quvchilar</b> (ota-onalar, xodimlar, arizalar ham).", "",
              "Keyin hamma kassa 0 dan boshlanadi — hech narsa sanash shart emas: moliya haqiqiy to'lovlarni kiritadi, "
              "siz topshirilgan pulni ✅ qabul qilasiz.",
@@ -144,7 +144,7 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
     await set_banner()
     await _celebrate(c.bot, c.from_user.id)
     await c.message.edit_text("✅ <b>Bot haqiqiy ishga o'tdi.</b>\nSinov pul yozuvlari va butun eski tarix o'chirildi, barcha kassalar 0 dan boshlandi.\n"
-                              + "\n".join(x for x in clog if x.startswith(("Sinov", "Tozalash")))[:900] + "\n\n"
+                              + "\n".join(x for x in clog if x.startswith(("Fizika", "Ko'chdi", "Sinov", "Tozalash")))[:900] + "\n\n"
                               "Endi:\n1. Moliya haqiqiy to'lovlarni kiritadi.\n"
                               "2. Moliya pulni topshiradi — siz ✅ Qabul qildim.\n"
                               "3. Moliyaga xarajat uchun pul bersangiz — 💼 Kassa → 💳 Moliyaga xarajat puli berish.")
@@ -298,4 +298,4 @@ async def golive_clean(c: CallbackQuery, state: FSMContext) -> None:
     await set_banner()
     await _celebrate(c.bot, c.from_user.id)
     await c.message.edit_text("✅ <b>Eski tarix tozalandi.</b> Tantanali xabar qayta yuborildi, veb'da yana 72 soat ko'rinadi.\n\n"
-                              + "\n".join(x for x in clog if x.startswith(("Sinov", "Tozalash", "O'chiriladigan")))[:1500])
+                              + "\n".join(x for x in clog if x.startswith(("Fizika", "Ko'chdi", "Sinov", "Tozalash", "O'chiriladigan")))[:1500])

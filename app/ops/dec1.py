@@ -176,7 +176,9 @@ async def full_clean(s, apply: bool, cutoff: date = LAUNCH_DATE) -> list[str]:
     """BUTUN eski tarixni tozalash — bitta amal: sinov guruh/o'quvchilari + `cutoff` dan oldingi hamma tarix.
     Qoladi: haqiqiy guruhlar va o'quvchilar (+ ota-onalar, xodimlar, arizalar). Cutoff'dan KEYINGI yozuvlarga tegilmaydi,
     shuning uchun ish boshlangandan keyin qayta ishga tushirish ham xavfsiz."""
-    log = await sinov(s, [], [], apply)
+    log = ["Fizika toq → juft:"] + await fizika(s, None, None, apply)       # o'quvchilar juft guruhga o'tadi, toq guruh arxivga
+    log.append("")
+    log += await sinov(s, [], [], apply)
     log.append("")
     log += await tarix(s, cutoff, apply)
     return log
