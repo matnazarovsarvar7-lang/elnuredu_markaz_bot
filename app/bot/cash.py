@@ -147,7 +147,7 @@ async def close_start(m: Message, state: FSMContext) -> None:
         who = await S.who_by_tg(s, m.from_user.id)
         if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
             return
-        done = (await s.execute(select(CashClose).where(CashClose.date == t, CashClose.decision != "qayta")
+        done = (await s.execute(select(CashClose).where(CashClose.date == t, (CashClose.decision.is_(None) | (CashClose.decision != "qayta")))
                                 .order_by(CashClose.id.desc()))).scalars().first()
     if done:
         await m.answer("✅ Bugun hamma pul rahbarga topshirilgan va qabul qilingan — kassa o'zi yopildi, sanash shart emas."
@@ -176,7 +176,7 @@ async def close_info(tg: int) -> dict:
         who = await S.who_by_tg(s, tg)
         if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
             return {"err": "Faqat moliya yoki rahbar."}
-        done = (await s.execute(select(CashClose).where(CashClose.date == t, CashClose.decision != "qayta")
+        done = (await s.execute(select(CashClose).where(CashClose.date == t, (CashClose.decision.is_(None) | (CashClose.decision != "qayta")))
                                 .order_by(CashClose.id.desc()))).scalars().first()
         from app.bot.vault import petty_balance
         pb = await petty_balance(s)
@@ -194,7 +194,7 @@ async def close_cash(bot: Bot, tg: int, counted: int) -> dict:
         who = await S.who_by_tg(s, tg)
         if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
             return {"err": "Faqat moliya yoki rahbar."}
-        done = (await s.execute(select(CashClose.id).where(CashClose.date == t, CashClose.decision != "qayta"))).first()
+        done = (await s.execute(select(CashClose.id).where(CashClose.date == t, (CashClose.decision.is_(None) | (CashClose.decision != "qayta"))))).first()
         if done:
             return {"err": "Bugungi kassa allaqachon yopilgan."}
         exp = await expected_cash(s)
