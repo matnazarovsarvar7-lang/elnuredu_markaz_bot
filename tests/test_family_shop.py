@@ -61,7 +61,8 @@ async def test_rating_hides_others(cli):
     assert not (await _p(cli, "/o/api/fam/rate", 999))["ok"]
 
 
-async def test_unpaid_blocks_shop(cli):
+async def test_unpaid_blocks_shop(cli, monkeypatch):
+    monkeypatch.setattr(MK, "today", lambda: date(2026, 12, 10))         # 5-dekabrdan keyin to'lanmagan — xarid yopiq
     it = (await _p(cli, "/o/api/fam/shop", 71))["items"][0]
     assert ("to'lov" in it["block"] or "qarz" in it["block"]) and not any(p["ok"] for p in it["products"])
     assert not (await _p(cli, "/o/api/fam/order", 71, k=cli.ids[0], p=it["products"][0]["id"]))["ok"]

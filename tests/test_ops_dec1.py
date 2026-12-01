@@ -165,8 +165,8 @@ async def test_tarix_wipes_history_keeps_people(sess, monkeypatch):
             assert not (await s.execute(select(m))).first()
         assert len((await s.execute(select(Student))).scalars().all()) == 3 and len((await s.execute(select(Group))).scalars().all()) == 2
         assert all(x.coins == 0 for x in (await s.execute(select(Student))).scalars())
-        assert (await s.get(Setting, "billing_start")).value == {"month": "2026-11"}
-        assert await S.billing_floor(s) == (2026, 11) and S.floor_month((2026, 11), 2026, 9) == (2026, 11)
+        assert (await s.get(Setting, "billing_start")).value == {"month": "2026-12"}
+        assert await S.billing_floor(s) == (2026, 12) and S.floor_month((2026, 12), 2026, 9) == (2026, 12)
 
 
 async def test_full_clean_is_one_step_and_safe_to_rerun(sess, monkeypatch):

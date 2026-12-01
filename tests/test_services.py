@@ -194,3 +194,22 @@ def test_noshow_left_student():
     w = S.noshow_waived
     assert w(0, 0, False, left=True) and w(1, 0, False, left=True)      # chiqib ketgan: 2 darsga yetmagan
     assert not w(2, 0, False, left=True)
+
+
+async def test_debts_start_on_dec5_and_old_months_erased(monkeypatch):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    s = async_sessionmaker(eng, expire_on_commit=False)()
+    boss = Staff(full_name="Rahbar", phone="+998900000009", roles="rahbar")
+    g = Group(name="G", days="juft", teacher=boss)
+    a = Student(full_name="Ali", tier=3)
+    s.add_all([boss, g, a]); await s.flush()
+    e = Enrollment(student=a, group=g, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1), price_override=300_000)
+    s.add(e); await s.flush()
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 4))
+    assert await S.debtors(s, 2026, 12) == [] and await S.student_debtors(s, 2026, 12) == []     # 5-dekabrgacha hech kim qarzdor emas
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 5))
+    assert len(await S.debtors(s, 2026, 12)) == 1
+    assert await S.billing_floor(s) == (2026, 12)                                                  # noyabr va oldingi qarzlar yo'q
+    await s.close(); await eng.dispose()

@@ -418,15 +418,23 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     return MonthStatus(enr, gross, payable, paid, waived)
 
 
+DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyabr va oldingi) qarzlar o'chirilgan, hisoblanmaydi
+DEBT_START = date(2026, 12, 5)             # qarzdorlik 5-dekabrdan hisoblanadi: shu sanagacha hech kim qarzdor emas
+
+
+def debts_started(d: date | None = None) -> bool:
+    return (d or today()) >= DEBT_START
+
+
 async def billing_floor(s: AsyncSession) -> tuple[int, int] | None:
     """Hisob-kitob boshlangan oy (Setting «billing_start»: {"month": "2026-11"}). Undan oldingi oylar tarixi tozalangan —
     ular uchun «qarz» hisoblanmaydi (aks holda Sentabr/Oktabr to'lovlari yo'qligi uchun hamma qarzdor ko'rinardi)."""
     row = await s.get(Setting, "billing_start")
     try:
         y, m = map(int, str((row.value or {}).get("month", "")).split("-"))
-        return (y, m)
+        return max((y, m), DEBT_FIRST_MONTH)
     except (AttributeError, ValueError):
-        return None
+        return DEBT_FIRST_MONTH
 
 
 def floor_month(floor: tuple[int, int] | None, y: int, m: int) -> tuple[int, int]:
@@ -616,6 +624,8 @@ async def pending_payments(s: AsyncSession) -> list[Payment]:
 
 
 async def debtors(s: AsyncSession, year: int, month: int) -> list[MonthStatus]:
+    if not debts_started():
+        return []
     first = date(year, month, 1)
     q = (select(Enrollment).join(Student)
          .where(Enrollment.active | (Enrollment.left_date >= first))      # oy ichida ketganlar ham (qarzi qolsa)
@@ -730,6 +740,8 @@ async def batch_payments(s: AsyncSession, pay: Payment) -> list[Payment]:
 
 
 async def student_debtors(s: AsyncSession, year: int, month: int) -> list[StudentDebt]:
+    if not debts_started():
+        return []
     by_student: dict[int, list[MonthStatus]] = {}
     for st in await debtors(s, year, month):
         by_student.setdefault(st.enrollment.student_id, []).append(st)
@@ -743,7 +755,10 @@ async def student_debtors(s: AsyncSession, year: int, month: int) -> list[Studen
 async def left_debts(s: AsyncSession, student_id: int | None = None, before: date | None = None
                      ) -> list[MonthStatus]:
     """«Keyinroq to'laydi» deb belgilangan, hali yopilmagan qarzlar (ketgan oyi bo'yicha hisob)."""
-    q = (select(Enrollment).where(Enrollment.leave_debt_status == "kutilmoqda")
+    if not debts_started():
+        return []
+    q = (select(Enrollment).where(Enrollment.leave_debt_status == "kutilmoqda",
+                                  Enrollment.left_date >= date(*DEBT_FIRST_MONTH, 1))     # 1-dekabrdan oldin ketganlarning qarzi o'chirilgan
          .options(selectinload(Enrollment.group), selectinload(Enrollment.student))
          .execution_options(populate_existing=True))
     if student_id:

@@ -216,8 +216,7 @@ async def tarix(s, cutoff: date, apply: bool) -> list[str]:
         for sid, tot in (await s.execute(select(CoinTx.student_id, func.sum(CoinTx.amount)).where(CoinTx.created_at >= cut_dt)
                                          .group_by(CoinTx.student_id))).all():
             await s.execute(Student.__table__.update().where(Student.id == sid).values(coins=max(0, int(tot or 0))))
-        prev = cutoff.replace(day=1)
-        y, m = (prev.year - (prev.month == 1), (prev.month - 2) % 12 + 1)
+        y, m = cutoff.year, cutoff.month                       # hisob-kitob cutoff oyidan: eski qarzlar o'chiriladi
         row = await s.get(Setting, "billing_start")
         month = f"{y:04d}-{m:02d}"
         if row:
@@ -230,6 +229,11 @@ async def tarix(s, cutoff: date, apply: bool) -> list[str]:
         n = await EX.plan_week(EX.monday(cutoff), from_day=cutoff + timedelta(days=1))
         log.append(f"Shu hafta nazorat rejasi ertadan boshlab tuzildi: {n} ta (bugunga nazorat qo'yilmaydi).")
         log.append(f"Hisob-kitob {month} dan boshlanadi (undan oldingi oylar uchun qarz hisoblanmaydi).")
+        n = 0
+        for e in (await s.execute(select(Enrollment).where(Enrollment.leave_debt_status == "kutilmoqda"))).scalars():
+            e.leave_debt_status, n = "kechirildi", n + 1                  # ketganlarning eski qarzi ham o'chiriladi
+        await s.commit()
+        log.append(f"Ketgan o'quvchilarning eski qarzi o'chirildi: {n} ta.")
     log.append("Guruhlar, o'quvchilar, ota-onalar, xodimlar, arizalar (reklama bazasi) saqlanadi.")
     return log
 

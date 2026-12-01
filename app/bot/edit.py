@@ -1343,7 +1343,8 @@ async def group_students(c: CallbackQuery) -> None:
             st = await S.month_status(s, e, t.year, t.month)
             frozen = await S.is_frozen(s, e, t)
             mark = ("❄️ muzlatilgan" if frozen else "🕓 to'lov hisoblanmaydi (2 darsdan kam)" if st.waived
-                    else ("✅ to'lagan" if st.debt == 0 else f"qarz {S.fmt_som(st.debt)}"))
+                    else "✅ to'lagan" if st.debt == 0
+                    else f"qarz {S.fmt_som(st.debt)}" if S.debts_started() else f"to'lov kutilmoqda ({S.DEBT_START:%d.%m} gacha qarz emas)")
             tail = labels[e.student_id].split("☎")[-1] if "☎" in labels[e.student_id] else ""
             rows.append((e.id if role in ("rahbar", "admin", "moliya") else -e.student_id, e.student.full_name, tail, mark, e.student.coins))
     money = role in MONEY_ROLES   # to'lov holati faqat moliya va rahbarga ko'rinadi

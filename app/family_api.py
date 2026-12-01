@@ -33,9 +33,10 @@ async def kid_view(s, stu, t: date) -> dict:
     for e in await S.student_enrollments(s, stu.id):
         st = await S.month_status(s, e, t.year, t.month)
         g = e.group
-        total_debt += st.debt
+        owed = st.debt if S.debts_started() else 0                 # qarzdorlik 5-dekabrdan hisoblanadi
+        total_debt += owed
         groups.append({"e": e.id, "name": g.name, "days": DAYS.get(g.days, ""), "time": f"{g.start_time:%H:%M}" if g.start_time else "",
-                       "room": g.room or "", "payable": st.payable, "paid": st.paid, "debt": st.debt})
+                       "room": g.room or "", "payable": st.payable, "paid": st.paid, "debt": owed})
         if S.is_lesson_day(t, g.days):
             les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
             mark = None
