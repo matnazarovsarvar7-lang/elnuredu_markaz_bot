@@ -112,6 +112,9 @@ class Enrollment(Base):
     left_date: Mapped[date | None] = mapped_column(Date)
     leave_debt: Mapped[int | None] = mapped_column(Integer)              # ketishdagi qarz
     leave_debt_status: Mapped[str | None] = mapped_column(String(20))    # kutilmoqda | tolandi | kechirildi
+    outcome: Mapped[str | None] = mapped_column(String(20))              # kutilmoqda | bitirdi | olmadi (kursni tugatish natijasi)
+    outcome_file: Mapped[str | None] = mapped_column(String(250))        # sertifikat rasmi/PDF (Telegram file_id)
+    outcome_at: Mapped[date | None] = mapped_column(Date)
     student: Mapped[Student] = relationship(back_populates="enrollments")
     group: Mapped[Group] = relationship()
 

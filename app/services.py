@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -406,6 +406,11 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         keep, total = _frozen_share(enr, year, month, periods, until)
         if total and keep < total:
             gross = round_to(gross * keep / total)
+    if gross and until and (year, month) >= NOSHOW_FROM:      # ketgan oyda faqat o'zi kelgan darslar uchun to'laydi
+        att, ab = await attendance_in_month(s, enr.id, year, month)
+        keep, _ = _frozen_share(enr, year, month, periods, until)
+        if keep and att + ab:                          # davomat umuman olinmagan bo'lsa — o'tilgan darslar bo'yicha qoladi
+            gross = min(gross, round_to(gross * min(att, keep) / keep))
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
     waived = False
@@ -422,8 +427,19 @@ DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyab
 DEBT_START = date(2026, 12, 5)             # qarzdorlik 5-dekabrdan hisoblanadi: shu sanagacha hech kim qarzdor emas
 
 
+DEBT_DAY = 5                               # har oyning 5-sanasidan shu oyning to'lanmagan summasi qarz hisoblanadi
+
+
 def debts_started(d: date | None = None) -> bool:
     return (d or today()) >= DEBT_START
+
+
+def debt_open(year: int, month: int, d: date | None = None) -> bool:
+    """Shu oy bo'yicha qarz ko'rinadimi: o'tgan oylar — ha; joriy oy — faqat 5-sanadan; 1-dekabrdan oldin — yo'q."""
+    d = d or today()
+    if (year, month) < DEBT_FIRST_MONTH or (year, month) > (d.year, d.month):
+        return False
+    return (year, month) < (d.year, d.month) or (d.day >= DEBT_DAY and debts_started(d))
 
 
 async def billing_floor(s: AsyncSession) -> tuple[int, int] | None:
@@ -439,6 +455,21 @@ async def billing_floor(s: AsyncSession) -> tuple[int, int] | None:
 
 def floor_month(floor: tuple[int, int] | None, y: int, m: int) -> tuple[int, int]:
     return max((y, m), floor) if floor else (y, m)
+
+
+async def owed_months(s: AsyncSession, enr: Enrollment, d: date | None = None) -> list[tuple[int, int, int]]:
+    """Shu o'quvchi-guruh bo'yicha ko'rinadigan qarzlar: [(yil, oy, summa)] — qaysi oydan qarz borligi bilan.
+    O'tgan oylar doim, joriy oy — 5-sanadan; qarz bo'lmasa — bo'sh (hech narsa ko'rsatilmaydi)."""
+    d = d or today()
+    y, m = max((enr.join_date.year, enr.join_date.month), DEBT_FIRST_MONTH)
+    out = []
+    while (y, m) <= (d.year, d.month):
+        if debt_open(y, m, d):
+            st = await month_status(s, enr, y, m)
+            if st.debt > 0:
+                out.append((y, m, st.debt))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
 
 
 async def has_closed_month_debt(s: AsyncSession, student: Student, today: date) -> bool:
@@ -624,7 +655,7 @@ async def pending_payments(s: AsyncSession) -> list[Payment]:
 
 
 async def debtors(s: AsyncSession, year: int, month: int) -> list[MonthStatus]:
-    if not debts_started():
+    if not debt_open(year, month):
         return []
     first = date(year, month, 1)
     q = (select(Enrollment).join(Student)
@@ -740,7 +771,7 @@ async def batch_payments(s: AsyncSession, pay: Payment) -> list[Payment]:
 
 
 async def student_debtors(s: AsyncSession, year: int, month: int) -> list[StudentDebt]:
-    if not debts_started():
+    if not debt_open(year, month):
         return []
     by_student: dict[int, list[MonthStatus]] = {}
     for st in await debtors(s, year, month):
@@ -786,3 +817,49 @@ async def settle_left_debts(s: AsyncSession, student_id: int) -> list[str]:
             e.leave_debt_status = "tolandi"
             done.append(e.group.name)
     return done
+
+
+# ---- kursni tugatish natijasi (sertifikat imtihoni) ----
+OUTCOME_LABEL = {"kutilmoqda": "⏳ natija kutilmoqda", "bitirdi": "🎓 muvaffaqiyatli tugatdi", "olmadi": "sertifikat olmadi"}
+
+
+async def pending_outcomes(s: AsyncSession, teacher: Staff | None = None) -> list[Enrollment]:
+    """Natijasi kutilayotgan (imtihon topshirib ketgan) o'quvchilar; o'qituvchi uchun — faqat o'z guruhlari."""
+    q = select(Enrollment).options(selectinload(Enrollment.student), selectinload(Enrollment.group)).where(
+        Enrollment.outcome == "kutilmoqda").order_by(Enrollment.left_date)
+    if teacher is not None:
+        q = q.join(Group, Group.id == Enrollment.group_id).where(Group.teacher_id == teacher.id)
+    return list((await s.execute(q)).scalars())
+
+
+async def recent_leavers(s: AsyncSession, days: int = 90, teacher: Staff | None = None) -> list[Enrollment]:
+    """Yaqinda ketgan, natijasi belgilanmagan o'quvchilar (avval ketganlarni «natija kutilmoqda» ga o'tkazish uchun)."""
+    q = select(Enrollment).options(selectinload(Enrollment.student), selectinload(Enrollment.group)).where(
+        Enrollment.left_date.is_not(None), Enrollment.left_date >= today() - timedelta(days=days),
+        Enrollment.outcome.is_(None)).order_by(Enrollment.left_date.desc()).limit(40)
+    if teacher is not None:
+        q = q.join(Group, Group.id == Enrollment.group_id).where(Group.teacher_id == teacher.id)
+    return list((await s.execute(q)).scalars())
+
+
+async def set_outcome(s: AsyncSession, enr: Enrollment, outcome: str, by: Staff, file_id: str | None = None,
+                      level: str | None = None) -> "Achievement | None":
+    """Natijani belgilash. «bitirdi» + sertifikat fayli — «Yutuq» (milliy sertifikat) yaratiladi: rahbar tasdiqlagach
+    reklama/yutuqlar bazasiga tushadi (rahbar o'zi belgilasa — darhol tasdiqlanadi)."""
+    from app.db.models import Achievement
+    assert outcome in OUTCOME_LABEL
+    enr.outcome, enr.outcome_at = outcome, today()
+    ach = None
+    if outcome == "bitirdi" and file_id:
+        enr.outcome_file = file_id
+        boss = by.current_role == "rahbar"
+        y = today().year if today().month >= 9 else today().year - 1
+        ach = Achievement(student_id=enr.student_id, group_id=enr.group_id, teacher_id=enr.group.teacher_id,
+                          kind="sertifikat", level=level, detail=enr.group.name, file_id=file_id,
+                          points={"A+": 5, "A": 5, "B+": 3, "B": 3, "C+": 2, "C": 2}.get(level or "", 0),
+                          year=f"{y}-{y + 1}", status="tasdiq" if boss else "kutilmoqda", by_id=by.id,
+                          approved_by=by.id if boss else None)
+        s.add(ach)
+    await audit(s, by, "natija", student=enr.student.full_name, group=enr.group.name, outcome=outcome)
+    await s.flush()
+    return ach

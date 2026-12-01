@@ -24,10 +24,11 @@ router = Router()
 TZ = ZoneInfo(settings.timezone)
 FREEZE_ROLES = ("rahbar", "admin", "moliya", "oqituvchi")
 LEAVE_ROLES = ("rahbar", "admin", "moliya")
-LEAVE_REASONS = {"kochdi": "Ko'chib ketdi", "narx": "Narx qimmat", "vaqt": "Vaqt to'g'ri kelmadi",
-                 "markaz": "Boshqa markazga o'tdi", "maqsad": "Maqsadiga erishdi", "natija": "Natijadan norozi",
+LEAVE_REASONS = {"imtihon": "Sertifikat imtihoniga topshirdi (natija kutilmoqda)", "kochdi": "Ko'chib ketdi", "narx": "Narx qimmat", "vaqt": "Vaqt to'g'ri kelmadi",
+                 "markaz": "Boshqa markazga o'tdi", "tugatdi": "Kursni muvaffaqiyatli tugatdi", "maqsad": "Maqsadiga erishdi", "natija": "Natijadan norozi",
                  "ustoz": "O'qituvchidan norozi", "boshqa": "Boshqa sabab"}
 UNHAPPY = {"natija", "ustoz"}
+OUTCOME_WAIT = {"imtihon", "tugatdi"}         # shu sabab bilan ketsa — «natija kutilmoqda» ro'yxatiga tushadi
 
 
 def today() -> date:
@@ -89,6 +90,7 @@ async def enr_menu(c: CallbackQuery) -> None:
     if role in LEAVE_ROLES:
         rows.append([IB(text="🔀 Boshqa guruhga ko'chirish", callback_data=f"mv:{eid}")])
         rows.append([IB(text="✏️ Xato guruhga yozilgan — tuzatish", callback_data=f"rgfx:{eid}")])
+        rows.append([IB(text="🎓 Muvaffaqiyatli tugatdi", callback_data=f"lvr:{eid}:tugatdi")])
         rows.append([IB(text="🚪 Guruhdan chiqarish", callback_data=f"lvq:{eid}")])
     rows.append([IB(text="👤 O'quvchi kartasi", callback_data=f"st:{e.student_id}")])
     await c.message.edit_text("\n".join(lines), reply_markup=IM(inline_keyboard=rows))
@@ -537,6 +539,8 @@ async def leave_save(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
         if debt and how:
             e.leave_debt = debt
             e.leave_debt_status = ("kechirildi" if how == "k" and boss else "kutilmoqda")
+        if code in OUTCOME_WAIT:
+            e.outcome = "kutilmoqda"
         await _sync_student_status(s, e.student)
         await S.audit(s, who.staff, "ketdi", student=e.student.full_name, group=e.group.name,
                       reason=LEAVE_REASONS[code])
@@ -553,8 +557,10 @@ async def leave_save(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
                 "k": (f"\n🤝 Qarz {S.fmt_som(debt)} kechirildi." if boss else
                       f"\n🤝 Qarzni kechirish ({S.fmt_som(debt)}) rahbar tasdig'iga yuborildi; tasdiqlanguncha qarz turadi.")
                 }.get(how, "") if debt else ""
+    after = ([[IB(text="🎓 Natijani hozir belgilash", callback_data=f"ocs:{eid}")]] if code in OUTCOME_WAIT else [])
     await c.message.edit_text(f"✅ {name} «{gname}» guruhidan chiqarildi ({t:%d.%m.%Y}). Coinlari va tarixi saqlanadi."
-                              + debt_txt)
+                              + debt_txt + ("\n🎓 Natija kutilmoqda ro'yxatiga qo'shildi (/natijalar)." if after else ""),
+                              reply_markup=IM(inline_keyboard=after) if after else None)
     for x in fam:
         await send(bot, x, f"{name} «{gname}» guruhidagi o'qishini yakunladi. Biz bilan o'qiganingiz uchun rahmat! "
                            "Har doim qaytishingizni kutamiz."

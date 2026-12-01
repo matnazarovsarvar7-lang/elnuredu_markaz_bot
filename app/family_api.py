@@ -33,10 +33,12 @@ async def kid_view(s, stu, t: date) -> dict:
     for e in await S.student_enrollments(s, stu.id):
         st = await S.month_status(s, e, t.year, t.month)
         g = e.group
-        owed = st.debt if S.debts_started() else 0                 # qarzdorlik 5-dekabrdan hisoblanadi
+        om = await S.owed_months(s, e, t)                           # o'tgan oylar + joriy oy (5-sanadan)
+        owed = sum(x[2] for x in om)
         total_debt += owed
         groups.append({"e": e.id, "name": g.name, "days": DAYS.get(g.days, ""), "time": f"{g.start_time:%H:%M}" if g.start_time else "",
-                       "room": g.room or "", "payable": st.payable, "paid": st.paid, "debt": owed})
+                       "room": g.room or "", "payable": st.payable, "paid": st.paid, "debt": owed,
+                       "debt_months": [f"{y}-{m:02d}" for y, m, _ in om]})
         if S.is_lesson_day(t, g.days):
             les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
             mark = None
@@ -55,7 +57,8 @@ async def kid_view(s, stu, t: date) -> dict:
     grades = [{"g": S.GRADE_NAMES.get(r[2], r[2]), "d": f"{r[1]:%d.%m}"} for r in rows if r[2]][:5]
     return {"id": stu.id, "name": stu.full_name, "coins": stu.coins, "groups": groups, "today": sorted(tl, key=lambda x: x["time"]),
             "att_pct": pct, "att": [{"d": f"{r[1]:%d.%m}", "mark": r[0], "t": MARK.get(r[0], "")} for r in rows[:15]],
-            "grades": grades, "debt": total_debt}
+            "grades": grades, "debt": total_debt,
+            "debt_months": sorted({m for g in groups for m in g["debt_months"]})}
 
 
 async def home(req: web.Request) -> web.Response:
