@@ -114,8 +114,10 @@ async def home(req: web.Request) -> web.Response:
             data = await teacher_view(s, st, role, t)
         titles = {"oqituvchi": "O'qituvchi", "yordamchi": "Yordamchi o'qituvchi", "admin": "Admin", "moliya": "Moliya",
                   "rahbar": "Rahbar"}
+        from app.bot.golive import banner_for
+        launch = await banner_for(s, role)
         return web.json_response({"ok": True, "role": role, "title": titles[role], "name": st.full_name,
-                                  "today": f"{t:%d.%m.%Y}", **data}, headers={"Cache-Control": "no-store"})
+                                  "today": f"{t:%d.%m.%Y}", "launch": launch, **data}, headers={"Cache-Control": "no-store"})
 
 
 async def page(req: web.Request) -> web.Response:

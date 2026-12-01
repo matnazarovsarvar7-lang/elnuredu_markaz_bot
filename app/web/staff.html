@@ -237,6 +237,12 @@ function hdr() {
   const ini = (D.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.name)}</b></div><span class="badge">${esc(D.title)}</span></div>`;
 }
+function vLaunch() {
+  const L = D.launch; if (!L || tab !== 'home') return '';
+  return `<section class="hero" style="background:linear-gradient(160deg,#8A5A0B,#E9A23B);color:#fff"><div class="hk">🎉 ${esc(L.title)}</div><div style="font:500 14px/1.45 Inter">${esc(L.text)}</div>
+    <div><div class="hk" style="margin-bottom:4px">Bugun sizdan</div>${L.steps.map((x, i) => `<div style="font:600 14px/1.5 Inter">${i + 1}. ${esc(x)}</div>`).join('')}</div>
+    <div class="mut" style="font-style:italic">${esc(L.quote)}</div></section>`;
+}
 const roomT = (r) => /xona/i.test(r) ? r : r + '-xona';
 const item = (icn, t, s, r) => `<div class="row"><div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--navy);display:flex;align-items:center;justify-content:center;flex:none">${ic(icn)}</div><div><div style="font:600 14px/1.3 Inter">${t}</div><div class="sub">${s}</div></div></div>${r || ''}</div>`;
 const back = '<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="tg && tg.close()">Botga qaytish</button>';
@@ -882,7 +888,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

@@ -126,6 +126,7 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
     await c.answer()
     from app.bot.vault import ensure_started
     await ensure_started()                       # barcha kassalar shu daqiqadan 0 dan
+    await set_banner()
     await _celebrate(c.bot, c.from_user.id)
     await c.message.edit_text("✅ <b>Bot haqiqiy ishga o'tdi.</b>\nSinov pul yozuvlari o'chirildi, barcha kassalar 0 dan boshlandi.\n\n"
                               "Endi:\n1. Moliya haqiqiy to'lovlarni kiritadi.\n"
@@ -181,6 +182,36 @@ async def _celebrate(bot, boss_tg: int) -> None:
             pass
 
 
+LAUNCH_HOURS = 72       # veb bosh sahifadagi e'lon ko'rinish muddati
+
+
+async def set_banner() -> None:
+    """Veb bosh sahifadagi «Rasman ishga tushdik» e'loni — shu daqiqadan 72 soat."""
+    async with Session() as s:
+        row = await s.get(Setting, "launch_banner")
+        val = {"at": datetime.now().isoformat(timespec="seconds")}
+        if row:
+            row.value = val
+        else:
+            s.add(Setting(key="launch_banner", value=val))
+        await s.commit()
+
+
+async def banner_for(s, role: str) -> dict | None:
+    """Xodimning veb bosh sahifasi uchun e'lon (72 soat ichida), aks holda None."""
+    row = await s.get(Setting, "launch_banner")
+    at = (row.value or {}).get("at") if row else None
+    if not at:
+        return None
+    left = timedelta(hours=LAUNCH_HOURS) - (datetime.now() - datetime.fromisoformat(at))
+    if left.total_seconds() <= 0:
+        return None
+    return {"title": "Rasman ishga tushdik!", "text": "ELNUR EDU bugundan yangi davrga o'tdi: davomat, uy vazifasi, nazorat, to'lov, "
+            "kassa, oylik va bonus — hammasi shu yerda va botda, 0 dan, adolatli va shaffof.",
+            "steps": ROLE_STEPS.get(role, ROLE_STEPS["oqituvchi"]), "quote": LAUNCH_QUOTE,
+            "hours_left": int(left.total_seconds() // 3600) + 1}
+
+
 WELCOME_DAYS = 3        # ishga tushgandan keyin shu muddat ichida ulangan xodimga ham banner boradi
 
 
@@ -221,7 +252,11 @@ async def launch_menu(m: Message) -> None:
         return
     async with Session() as s:
         if not await is_test(s):
-            await m.answer("✅ Bot allaqachon haqiqiy ishda. Tantanali xabar yuborilgan.")
+            # Allaqachon ishda: hech narsa o'chirilmaydi — e'lon veb'da yana 72 soatga qo'yiladi va xodimlarga qayta yuboriladi
+            await set_banner()
+            await _celebrate(m.bot, m.from_user.id)
+            await m.answer("✅ Bot allaqachon haqiqiy ishda — hech narsa o'chirilmadi.\n"
+                           "Tantanali xabar xodimlarga qayta yuborildi va veb bosh sahifada yana 72 soat ko'rinadi.")
             return
         cnt = await counts(s)
     await m.answer(_ask_text(cnt), reply_markup=_ask_kb())

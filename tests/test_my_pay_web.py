@@ -92,3 +92,20 @@ async def test_staff_cannot_give(env):
         pid = (await s.execute(select(Payroll.id))).scalar_one()
     assert (await SAL.give_salary(object(), 2, pid, "naqd")).get("err")
     assert (await SAL.give_advance(object(), 2, 3, 100000, "naqd")).get("err")
+
+
+async def test_launch_banner_72h(env):
+    from datetime import datetime, timedelta
+    from app.bot import golive as GL
+    sess, _ = env
+    async with sess() as s:
+        assert await GL.banner_for(s, "oqituvchi") is None
+    await GL.set_banner()
+    async with sess() as s:
+        b = await GL.banner_for(s, "oqituvchi")
+        assert b and 71 <= b["hours_left"] <= 72 and b["steps"]
+        row = await s.get(GL.Setting, "launch_banner")
+        row.value = {"at": (datetime.now() - timedelta(hours=73)).isoformat(timespec="seconds")}
+        await s.commit()
+    async with sess() as s:
+        assert await GL.banner_for(s, "oqituvchi") is None
