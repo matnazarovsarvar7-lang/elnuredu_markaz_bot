@@ -32,13 +32,13 @@ async def season_on(today: date | None = None) -> bool:
 
 async def css(req: web.Request) -> web.Response:
     return web.Response(text=CSS.read_text(encoding="utf-8"), content_type="text/css",
-                        headers={"Cache-Control": "public, max-age=600"})
+                        headers={"Cache-Control": "no-cache"})
 
 
 async def js(req: web.Request) -> web.Response:
     on = "true" if await season_on() else "false"
     return web.Response(text=f"window.ELNUR_SEASON={on};\n" + JS.read_text(encoding="utf-8"),
-                        content_type="application/javascript", headers={"Cache-Control": "public, max-age=300"})
+                        content_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 
 def add_routes(app: web.Application) -> None:
