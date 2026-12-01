@@ -6,7 +6,7 @@ Ishlatish:  python tools/design/shots.py [sahifa] [chiqish_papkasi]
 Brauzerda /o/theme.css va /o/theme.js mahalliy fayldan beriladi."""
 import functools
 import http.server
-import json
+import json, os
 import sys
 import threading
 from pathlib import Path
@@ -58,6 +58,7 @@ def main() -> None:
                     pg.route("**/telegram.org/**", lambda r, q=None: r.fulfill(body=TG_STUB, content_type="application/javascript"))
                     pg.route("**/fonts.googleapis.com/**", lambda r, q=None: r.abort())
                     pg.route("**/o/api/**", lambda r, q=None: reply(r))
+                    if os.environ.get("VARIANT"): pg.add_init_script("new MutationObserver(function(m,o){var r=document.documentElement;if(r){r.setAttribute('data-v','%s');}}).observe(document,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){document.documentElement.setAttribute('data-v','%s')})" % (os.environ["VARIANT"], os.environ["VARIANT"]))
                     pg.goto(base + str(page_path.relative_to(ROOT)) + spec.get("query", "")); pg.wait_for_timeout(500)
                     for vname, code in views.items():
                         if (w != 390 or not season) and vname not in ("", next(iter(views))):
