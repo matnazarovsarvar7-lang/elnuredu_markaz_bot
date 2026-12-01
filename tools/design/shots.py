@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WIDTHS = (360, 390, 430)
 TG_STUB = """window.Telegram={WebApp:{initData:'mock',ready(){},expand(){},close(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},
 setBottomBarColor(){},showConfirm(m,cb){cb(true)},openTelegramLink(){},HapticFeedback:{impactOccurred(){}},
-colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',themeParams:{}}};"""
+colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',themeParams:{},BackButton:{onClick(){},show(){},hide(){}},MainButton:{hide(){},show(){}},enableClosingConfirmation(){},disableClosingConfirmation(){},showAlert(){},openLink(){}}};"""
 
 
 def serve() -> http.server.ThreadingHTTPServer:
@@ -40,6 +40,8 @@ def main() -> None:
 
     def reply(route):
         key = route.request.url.split("/o/api/")[1].split("?")[0]
+        if key in ("page", "ppage", "psol"):                       # test sahifasi rasmi (soxta)
+            return route.fulfill(body=(ROOT / "tools/design/mock/page.svg").read_bytes(), content_type="image/svg+xml")
         route.fulfill(body=json.dumps(api.get(key, {"ok": False, "error": "mock yo'q: " + key})), content_type="application/json")
 
     with sync_playwright() as p:

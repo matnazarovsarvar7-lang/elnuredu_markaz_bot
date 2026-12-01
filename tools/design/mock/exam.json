@@ -1,0 +1,34 @@
+{
+ "api": {
+  "start": {
+   "ok": true,
+   "seat": 1,
+   "token": "t",
+   "title": "Milliy sertifikat · 05.12 · 1-smena",
+   "n": 45,
+   "pages": 3,
+   "remain": 8650,
+   "answers": "ABCDABCDABCDABCDABCD-------------------------",
+   "flags": [
+    7,
+    12
+   ],
+   "sections": [
+    {
+     "kind": "test",
+     "start": 1,
+     "n": 45,
+     "opts": 4,
+     "mx": 1
+    }
+   ],
+   "sol": null
+  }
+ },
+ "views": {
+  "exam": "",
+  "zoom": "zoom()",
+  "map": "openMap()",
+  "result": "closeSheet();showResult({ok:7,n:45,pct:16,place:{place:12,of:41},topics:[{name:'Algebra',pct:61},{name:'Geometriya',pct:28}],items:[{\"n\": 1, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 2, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 3, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 4, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 5, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 6, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 7, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 8, \"st\": \"blank\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 9, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 10, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 11, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 12, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 13, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 14, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 15, \"st\": \"blank\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 16, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 17, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 18, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 19, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 20, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 21, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 22, \"st\": \"blank\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 23, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 24, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 25, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 26, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 27, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 28, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 29, \"st\": \"blank\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 30, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 31, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 32, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 33, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 34, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 35, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 36, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 37, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 38, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 39, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 40, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 41, \"st\": \"ok\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 42, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 43, \"st\": \"blank\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 44, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}, {\"n\": 45, \"st\": \"bad\", \"a\": \"A\", \"k\": \"B\", \"topic\": \"Algebra\"}],sol:null})"
+ }
+}
