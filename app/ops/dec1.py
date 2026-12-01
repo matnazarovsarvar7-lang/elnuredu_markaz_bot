@@ -169,6 +169,19 @@ async def sinov(s, groups: list[str], students: list[str], apply: bool) -> list[
     return log
 
 
+LAUNCH_DATE = date(2026, 12, 1)
+
+
+async def full_clean(s, apply: bool, cutoff: date = LAUNCH_DATE) -> list[str]:
+    """BUTUN eski tarixni tozalash — bitta amal: sinov guruh/o'quvchilari + `cutoff` dan oldingi hamma tarix.
+    Qoladi: haqiqiy guruhlar va o'quvchilar (+ ota-onalar, xodimlar, arizalar). Cutoff'dan KEYINGI yozuvlarga tegilmaydi,
+    shuning uchun ish boshlangandan keyin qayta ishga tushirish ham xavfsiz."""
+    log = await sinov(s, [], [], apply)
+    log.append("")
+    log += await tarix(s, cutoff, apply)
+    return log
+
+
 # ------------------------------------------------------------------ tarixni tozalash (guruh va o'quvchilar qoladi)
 async def tarix(s, cutoff: date, apply: bool) -> list[str]:
     """`cutoff` dan OLDINGI tarix: darslar+davomat+baho, nazoratlar+natijalar+testlar, murojaatlar, MOC, sertifikat, audit,
@@ -191,11 +204,16 @@ async def tarix(s, cutoff: date, apply: bool) -> list[str]:
         ids = list((await s.execute(select(model.id).where(cond))).scalars())
         await _cascade(s, model.__table__, ids, apply, counts)
     coins = (await s.execute(select(func.count()).select_from(Student).where(Student.coins != 0))).scalar() or 0
+    keep_coin = apply and bool((await s.execute(select(func.count()).select_from(CoinTx).where(CoinTx.created_at >= cut_dt))).scalar())
     log = [f"Tozalash sanasi: {cutoff:%d.%m.%Y} dan oldingi tarix."]
     log += [f"  {k}: {v}" for k, v in sorted(counts.items())] or ["  o'chiriladigan yozuv yo'q"]
-    log.append(f"O'quvchilarning coin balansi 0 ga tushiriladi: {coins} ta o'quvchi.")
+    log.append(f"O'quvchilarning coin balansi 0 dan qayta hisoblanadi: {coins} ta o'quvchi.")
     if apply:
         await s.execute(Student.__table__.update().values(coins=0))
+        # tozalash sanasidan KEYIN berilgan coinlar (qayta ishga tushirilganda) saqlansin
+        for sid, tot in (await s.execute(select(CoinTx.student_id, func.sum(CoinTx.amount)).where(CoinTx.created_at >= cut_dt)
+                                         .group_by(CoinTx.student_id))).all():
+            await s.execute(Student.__table__.update().where(Student.id == sid).values(coins=max(0, int(tot or 0))))
         prev = cutoff.replace(day=1)
         y, m = (prev.year - (prev.month == 1), (prev.month - 2) % 12 + 1)
         row = await s.get(Setting, "billing_start")

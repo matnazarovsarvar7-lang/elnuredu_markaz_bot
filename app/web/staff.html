@@ -857,7 +857,7 @@ function vMy() {
   return `${note}<section class="hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 Fraunces,serif">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
     <section class="card"><div class="k">Avanslarim</div>${avs || '<div class="sub">Hali avans olinmagan</div>'}</section>${form}${slip}${hist}
     ${MY.grace && MY.grace.on ? `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(MY.grace.until)} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig‘iladi.</span></div>` : ''}
-    <section class="card"><div class="k">Bonus ballarim · shu oy</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>
+    <section class="card"><div class="k">Bonus ballarim · shu oy</div><div class="sub">Ballar ishingizga qarab yig‘iladi. «Jarimasiz oy» kabi bonuslar oy yakunida qo‘shiladi.</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>
     <div class="priv">${ic('shield')}<span>Kunlik ishlagan summa ko‘rsatilmaydi — u faqat so‘rov yuborganingizda tekshiriladi.</span></div>`;
 }
 

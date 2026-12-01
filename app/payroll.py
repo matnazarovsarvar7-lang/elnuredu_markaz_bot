@@ -236,8 +236,9 @@ async def penalties(s, st: Staff, role: str, d1: date, d2: date) -> int:
     return int((await s.execute(q)).scalar())
 
 
-async def kpi_points(s, st: Staff, role: str, month: str) -> tuple[int, list[str]]:
-    """Bonus ballari (8-bo'lim jadvali bo'yicha)."""
+async def kpi_points(s, st: Staff, role: str, month: str, running: bool = False) -> tuple[int, list[str]]:
+    """Bonus ballari (8-bo'lim jadvali bo'yicha). running=True — oy davomida ko'rsatish uchun: «hech narsa yomon bo'lmadi» turidagi
+    bonuslar (jarimasiz oy, farq yo'q va h.k.) oy yakunida beriladi, oy boshida ma'lumot yo'qligi uchun ball berilmaydi."""
     d1, d2 = _month_bounds(month)
     pen = await penalties(s, st, role, d1, d2)
     pts, why = 0, []
@@ -247,6 +248,10 @@ async def kpi_points(s, st: Staff, role: str, month: str) -> tuple[int, list[str
         if ok:
             pts += n
             why.append(f"+{n} {text}")
+
+    def add_end(ok: bool, n: int, text: str) -> None:       # faqat oy yakunida (yo'qlikka asoslangan bonuslar)
+        if not running:
+            add(ok, n, text)
 
     if role == "oqituvchi":
         gids = list((await s.execute(select(Group.id).where(Group.teacher_id == st.id))).scalars())
@@ -261,38 +266,38 @@ async def kpi_points(s, st: Staff, role: str, month: str) -> tuple[int, list[str
             det = a.details or {}
             if "norozi" in str(det.get("reason", "")).lower() and det.get("group") in names:
                 unhappy_mine += 1
-        add(unhappy_mine == 0, 4, "norozi ketgan o'quvchi yo'q")
+        add_end(unhappy_mine == 0, 4, "norozi ketgan o'quvchi yo'q")
         late = (await s.execute(select(func.count(StaffPoint.id)).where(
             StaffPoint.staff_id == st.id, StaffPoint.date >= max(d1, PENALTY_FREE_UNTIL + timedelta(days=1)), StaffPoint.date <= d2,
             StaffPoint.reason.like("%o'z vaqtida%")))).scalar()
-        add(late == 0, 3, "davomat va vazifa o'z vaqtida")
+        add_end(late == 0, 3, "davomat va vazifa o'z vaqtida")
         from app.bot.extra import survey_avg
         avg, cnt = await survey_avg(s, st.id, month)
         add(avg is not None and cnt >= 3 and avg >= 9, 2, f"so'rovnoma o'rtachasi {avg:.1f}" if avg else "so'rovnoma 9+")
-        add(pen == 0, 3, "jarimasiz oy")
+        add_end(pen == 0, 3, "jarimasiz oy")
     elif role == "yordamchi":
         gids = list((await s.execute(select(Group.id).where(Group.assistant_id == st.id))).scalars())
         att, hw = await _att_rates(s, gids, d1, d2)
-        add(pen == 0, 8, "yuklangan ishlar o'z vaqtida")
+        add_end(pen == 0, 8, "yuklangan ishlar o'z vaqtida")
         add(att is not None and att >= 0.90, 5, "guruhlar davomati 90%+")
         add(hw is not None and hw >= 0.85, 4, "vazifa 85%+")
-        add(pen == 0, 3, "jarimasiz oy")
+        add_end(pen == 0, 3, "jarimasiz oy")
     elif role == "admin":
         absents = (await s.execute(select(Attendance.absence_reason).join(Lesson, Lesson.id == Attendance.lesson_id)
                                    .where(Attendance.mark == "y", Lesson.date >= d1, Lesson.date <= d2))).scalars().all()
         called = sum(1 for r in absents if r) / len(absents) if absents else 1.0
-        add(called >= 0.95, 6, "kelmaganlarga qo'ng'iroq")
+        add_end(called >= 0.95, 6, "kelmaganlarga qo'ng'iroq")
         leads = (await s.execute(select(Lead).where(Lead.created_at >= datetime.combine(d1, datetime.min.time()),
                                                     Lead.created_at <= datetime.combine(d2, datetime.max.time())))).scalars().all()
         conv = sum(1 for l in leads if l.status == "oquvchi") / len(leads) if leads else 1.0
-        add(conv >= 0.5, 5, "arizalarning 50%+ i o'quvchi bo'ldi")
+        add_end(conv >= 0.5, 5, "arizalarning 50%+ i o'quvchi bo'ldi")
         open_old = sum(1 for l in leads if l.status == "yangi")
-        add(open_old == 0, 4, "arizalarga javob berildi")
+        add_end(open_old == 0, 4, "arizalarga javob berildi")
         regs = (await s.execute(select(Enrollment.registered_at, Enrollment.join_date).where(
             Enrollment.registered_at >= d1, Enrollment.registered_at <= d2))).all()
         late_reg = sum(1 for r, j in regs if r and j and (r - j).days > 5)
-        add(late_reg == 0, 2, "yangi o'quvchilar o'z vaqtida ro'yxatda")
-        add(pen == 0, 3, "jarimasiz oy")
+        add_end(late_reg == 0, 2, "yangi o'quvchilar o'z vaqtida ro'yxatda")
+        add_end(pen == 0, 3, "jarimasiz oy")
     elif role == "moliya":
         from app import services as S
         enrs = (await s.execute(select(Enrollment).where(Enrollment.active, Enrollment.discount_kind.not_in(("ijtimoiy", "qarindosh")))
@@ -312,11 +317,11 @@ async def kpi_points(s, st: Staff, role: str, month: str) -> tuple[int, list[str
         add(payable and debt / payable < 0.10, 6, "oy oxirida qarz 10% dan kam")
         farq = (await s.execute(select(func.count(CashClose.id)).where(
             CashClose.date >= d1, CashClose.date <= d2, CashClose.status == "farq"))).scalar()
-        add(farq == 0, 3, "kassada farq yo'q")
+        add_end(farq == 0, 3, "kassada farq yo'q")
         nocheck = (await s.execute(select(func.count(Expense.id)).where(
             Expense.date >= d1, Expense.date <= d2, Expense.by_id == st.id, Expense.receipt_file_id.is_(None)))).scalar()
-        add(nocheck == 0, 2, "xarajatlar cheki bilan")
-        add(pen == 0, 3, "jarimasiz oy")
+        add_end(nocheck == 0, 2, "xarajatlar cheki bilan")
+        add_end(pen == 0, 3, "jarimasiz oy")
     return max(MN, min(MX, pts + pen)), why + ([f"{pen} jarima ballari"] if pen else [])
 
 

@@ -133,3 +133,14 @@ async def test_old_penalties_ignored_in_grace(env):
         assert await PR.penalties(s, st, "oqituvchi", date(2026, 12, 1), date(2026, 12, 31)) == -2   # faqat 11-dekabrdan keyingisi
         v = await SAL.pay_view(s, st, datetime(2026, 12, 5, 12, 0))
         assert v["grace"]["on"] is True and isinstance(v["points"], list)
+
+
+async def test_running_points_do_not_award_absence_bonuses(env):
+    from app import payroll as PR
+    sess, _ = env
+    async with sess() as s:
+        st = await s.get(Staff, 2)
+        run, why = await PR.kpi_points(s, st, "oqituvchi", "2026-12", running=True)
+        fin, _w = await PR.kpi_points(s, st, "oqituvchi", "2026-12")
+        assert run == 0 and why == []                      # oy boshida ma'lumot yo'q — ball ham yo'q
+        assert fin > run                                   # oy yakunidagi hisobda «jarimasiz oy» kabi bonuslar bor

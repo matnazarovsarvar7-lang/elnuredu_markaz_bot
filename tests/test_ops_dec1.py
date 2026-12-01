@@ -167,3 +167,42 @@ async def test_tarix_wipes_history_keeps_people(sess, monkeypatch):
         assert all(x.coins == 0 for x in (await s.execute(select(Student))).scalars())
         assert (await s.get(Setting, "billing_start")).value == {"month": "2026-11"}
         assert await S.billing_floor(s) == (2026, 11) and S.floor_month((2026, 11), 2026, 9) == (2026, 11)
+
+
+async def test_full_clean_is_one_step_and_safe_to_rerun(sess, monkeypatch):
+    from app.bot import exams as EX
+    from app.db.models import CoinTx, Lesson, Murojaat
+    monkeypatch.setattr(EX, "Session", sess)
+    async with sess() as s:
+        real = (await s.execute(select(Group).where(Group.name == "Fizika juft"))).scalar_one()
+        test_g = Group(name="Sinov guruhi", subject="Sinov", days="toq", start_time=time(10))
+        s.add(test_g); await s.flush()
+        ts = Student(full_name="Sinov Bola"); s.add(ts); await s.flush()
+        s.add(Enrollment(student_id=ts.id, group_id=test_g.id, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1)))
+        e = (await s.execute(select(Enrollment).where(Enrollment.group_id != test_g.id))).scalars().first()
+        stu = await s.get(Student, e.student_id)
+        s.add_all([Lesson(group_id=real.id, date=date(2026, 11, 20)), Lesson(group_id=real.id, date=date(2026, 12, 3)),
+                   Murojaat(category="savol", text="x", created_at=datetime(2026, 11, 5)),
+                   CoinTx(student_id=stu.id, amount=10, kind="bonus", reason="eski", created_at=datetime(2026, 11, 10)),
+                   CoinTx(student_id=stu.id, amount=7, kind="bonus", reason="yangi", created_at=datetime(2026, 12, 2))])
+        stu.coins = 17
+        await s.commit()
+        sid = stu.id
+    async with sess() as s:
+        dry = await dec1.full_clean(s, False)                     # ko'rib chiqish — hech narsa o'chmaydi
+        assert any("Sinov Bola" in x for x in dry)
+        assert (await s.execute(select(Student).where(Student.full_name == "Sinov Bola"))).first()
+    async with sess() as s:
+        await dec1.full_clean(s, True)
+    async with sess() as s:
+        assert not (await s.execute(select(Student).where(Student.full_name == "Sinov Bola"))).first()
+        assert not (await s.execute(select(Group).where(Group.name == "Sinov guruhi"))).first()
+        assert [l.date for l in (await s.execute(select(Lesson))).scalars()] == [date(2026, 12, 3)]   # 1-dekabrdan keyingisi qoladi
+        assert not (await s.execute(select(Murojaat))).first()
+        assert len((await s.execute(select(Student))).scalars().all()) == 3                           # haqiqiy o'quvchilar qoladi
+        assert (await s.get(Student, sid)).coins == 7                                                  # faqat yangi coin
+    async with sess() as s:
+        await dec1.full_clean(s, True)                             # qayta ishga tushirish — hech narsani buzmaydi
+    async with sess() as s:
+        assert (await s.get(Student, sid)).coins == 7
+        assert len((await s.execute(select(Lesson))).scalars().all()) == 1

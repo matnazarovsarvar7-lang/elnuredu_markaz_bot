@@ -69,7 +69,7 @@ async def pay_view(s, st: Staff, n: datetime) -> dict:
     pts = []
     for r in (st.roles or "").split(","):
         if r and r != "rahbar":
-            p_, why_ = await PR.kpi_points(s, st, r, month)
+            p_, why_ = await PR.kpi_points(s, st, r, month, running=True)
             pts.append({"role": S.ROLE_TITLES.get(r, r), "pts": p_, "why": why_})
     return {"points": pts, "grace": PR.grace_info(n.date() if hasattr(n, "date") else n),
             "month": month, "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
@@ -90,7 +90,7 @@ async def my_salary(m: Message) -> None:
         pts_lines = []
         for r in (st.roles or "").split(","):
             if r and r != "rahbar":
-                p, why = await PR.kpi_points(s, st, r, f"{n:%Y-%m}")
+                p, why = await PR.kpi_points(s, st, r, f"{n:%Y-%m}", running=True)
                 pts_lines.append(f"{S.ROLE_TITLES.get(r, r)}: <b>{p}</b> ball" + (f" ({'; '.join(why)})" if why else ""))
         monthly = await PR._pref_monthly(s, st.id)
     out = [f"💰 <b>Oyligim · {v['month']}</b>", "",

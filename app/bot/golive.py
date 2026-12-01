@@ -64,8 +64,18 @@ async def golive_ask(c: CallbackQuery) -> None:
             await c.answer("Bot allaqachon haqiqiy ishda.", show_alert=True)
             return
         cnt = await counts(s)
+        prev = await _clean_preview(s)
     await c.answer()
-    await c.message.answer(_ask_text(cnt), reply_markup=_ask_kb())
+    await c.message.answer(_ask_text(cnt, prev), reply_markup=_ask_kb())
+
+
+async def _clean_preview(s) -> list[str]:
+    """Tarix tozalashda nima o'chishi (hech narsa o'chirilmaydi) — sinov guruh/o'quvchilari nomlari va yozuvlar soni."""
+    from app.ops.dec1 import full_clean
+    log = await full_clean(s, apply=False)
+    await s.rollback()
+    keep = [x for x in log if x.startswith(("Sinov", "  ", "⚠️", "O'chiriladigan"))]
+    return keep[:40]
 
 
 def _ask_kb() -> IM:
@@ -74,11 +84,13 @@ def _ask_kb() -> IM:
         [IB(text="❌ Hozircha emas", callback_data="gln")]])
 
 
-def _ask_text(cnt) -> str:
+def _ask_text(cnt, prev: list[str] | None = None) -> str:
     lines = ["🚀 <b>Haqiqiy ishni boshlash</b>", "",
              "Barcha <b>sinov pul yozuvlari o'chiriladi</b>:"] + [f"• {n}: {k} ta" for n, k in cnt] + [
              "", "Kassalar, fondlar, oy yopilishlari ham 0 dan boshlanadi.",
-             "✅ Saqlanadi: o'quvchilar, ota-onalar, guruhlar, xodimlar, chegirmalar, davomat, vazifalar, testlar.", "",
+             "", "🧹 <b>Butun eski tarix ham tozalanadi</b> (1-dekabrdan oldingi darslar, davomat, nazorat, testlar, murojaatlar, "
+             "ballar, coinlar va h.k.) hamda sinov guruh/o'quvchilari:"] + (prev or []) + [
+             "", "✅ Saqlanadi: <b>faqat haqiqiy guruhlar va o'quvchilar</b> (ota-onalar, xodimlar, arizalar ham).", "",
              "Keyin hamma kassa 0 dan boshlanadi — hech narsa sanash shart emas: moliya haqiqiy to'lovlarni kiritadi, "
              "siz topshirilgan pulni ✅ qabul qilasiz.",
              "", "Boshlangach barcha xodimlarga tantanali banner va shaxsiy xabar yuboriladi.",
@@ -126,9 +138,13 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
     await c.answer()
     from app.bot.vault import ensure_started
     await ensure_started()                       # barcha kassalar shu daqiqadan 0 dan
+    from app.ops.dec1 import full_clean
+    async with Session() as s:
+        clog = await full_clean(s, apply=True)
     await set_banner()
     await _celebrate(c.bot, c.from_user.id)
-    await c.message.edit_text("✅ <b>Bot haqiqiy ishga o'tdi.</b>\nSinov pul yozuvlari o'chirildi, barcha kassalar 0 dan boshlandi.\n\n"
+    await c.message.edit_text("✅ <b>Bot haqiqiy ishga o'tdi.</b>\nSinov pul yozuvlari va butun eski tarix o'chirildi, barcha kassalar 0 dan boshlandi.\n"
+                              + "\n".join(x for x in clog if x.startswith(("Sinov", "Tozalash")))[:900] + "\n\n"
                               "Endi:\n1. Moliya haqiqiy to'lovlarni kiritadi.\n"
                               "2. Moliya pulni topshiradi — siz ✅ Qabul qildim.\n"
                               "3. Moliyaga xarajat uchun pul bersangiz — 💼 Kassa → 💳 Moliyaga xarajat puli berish.")
@@ -252,11 +268,34 @@ async def launch_menu(m: Message) -> None:
         return
     async with Session() as s:
         if not await is_test(s):
-            # Allaqachon ishda: hech narsa o'chirilmaydi — e'lon veb'da yana 72 soatga qo'yiladi va xodimlarga qayta yuboriladi
-            await set_banner()
-            await _celebrate(m.bot, m.from_user.id)
-            await m.answer("✅ Bot allaqachon haqiqiy ishda — hech narsa o'chirilmadi.\n"
-                           "Tantanali xabar xodimlarga qayta yuborildi va veb bosh sahifada yana 72 soat ko'rinadi.")
+            prev = await _clean_preview(s)
+            await m.answer("✅ Bot allaqachon haqiqiy ishda.\n\n🧹 <b>Eski tarixni tozalash</b> (faqat 1-dekabrdan OLDINGI yozuvlar; "
+                           "bugungi va keyingi ishlarga tegilmaydi):\n" + "\n".join(prev or ["o'chiriladigan narsa yo'q"])
+                           + "\n\nTozalagach tantanali xabar xodimlarga qayta yuboriladi va veb bosh sahifada yana 72 soat ko'rinadi.",
+                           reply_markup=IM(inline_keyboard=[[IB(text="🧹 Tozalash va e'lonni qayta yuborish", callback_data="glc")],
+                                                            [IB(text="❌ Hozircha emas", callback_data="gln")]]))
             return
         cnt = await counts(s)
     await m.answer(_ask_text(cnt), reply_markup=_ask_kb())
+
+
+@router.callback_query(F.data == "glc")
+async def golive_clean(c: CallbackQuery, state: FSMContext) -> None:
+    """Allaqachon ishda: eski tarixni tozalash + e'lonni qayta yuborish (pul yozuvlariga tegilmaydi)."""
+    from app.bot.pin import need_pin
+    st = await _boss(c.from_user.id)
+    if not st:
+        await c.answer("Faqat rahbar.", show_alert=True)
+        return
+    if await need_pin(c, state):
+        return
+    from app.ops.dec1 import full_clean
+    async with Session() as s:
+        clog = await full_clean(s, apply=True)
+        await S.audit(s, st, "tarix_tozalash")
+        await s.commit()
+    await c.answer()
+    await set_banner()
+    await _celebrate(c.bot, c.from_user.id)
+    await c.message.edit_text("✅ <b>Eski tarix tozalandi.</b> Tantanali xabar qayta yuborildi, veb'da yana 72 soat ko'rinadi.\n\n"
+                              + "\n".join(x for x in clog if x.startswith(("Sinov", "Tozalash", "O'chiriladigan")))[:1500])
