@@ -56,8 +56,13 @@ async def att_open(req: web.Request) -> web.Response:
             marks = {a.enrollment_id: a.mark for a in (await s.execute(
                 select(Attendance).where(Attendance.lesson_id == les.id))).scalars() if a.mark}
         done = bool(les and les.confirmed_at)
+        prev = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date < t, Lesson.homework_at.is_not(None))
+                                .order_by(Lesson.date.desc()).limit(1))).scalar_one_or_none()
+        if prev and prev.no_homework_reason:
+            prev = None                      # oldingi darsda vazifa berilmagan — tekshiriladigan narsa yo'q
         return web.json_response({
             "ok": True, "group": g.name, "date": f"{t:%d.%m.%Y}", "done": done,
+            "prev": f"{prev.date:%d.%m}" if prev else "", "prev_text": (prev.homework_text or "")[:120] if prev else "",
             "cancelled": bool(les and les.cancelled), "ended": bool(les and les.ended_at),
             "rows": [{"e": e.id, "name": e.student.full_name, "m": marks.get(e.id, "k")} for e in roster]},
             headers={"Cache-Control": "no-store"})
