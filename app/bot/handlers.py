@@ -507,11 +507,11 @@ async def me(m: Message) -> None:
 HELP = {
     "rahbar": ("ℹ️ <b>Rahbar menyusi</b>\n"
                "• ⏳ Kutilayotganlar — tasdiq kutayotgan hamma narsa bitta joyda (to'lovlar, cheklar, so'rovlar)\n"
-               "• 📊 Hozirgi holat — bugungi tushum, darslar, davomat\n"
+               "• ⏱ Hozirgi holat — bugungi tushum, darslar, davomat\n"
                "• 💵 To'lov kiritish / 📒 Qarzdorlar / 👤 O'quvchi / ➕ Yangi o'quvchi\n"
                "• 🎓 Ta'lim bo'limi — nazoratlar (testlar ichida), imtihonlar (MOC, online, olimpiada, attestatsiya), "
                "reyting, murojaatlar, chop etish (kutubxona ichida)\n"
-               "• 💰 Moliya bo'limi — kassa, hisobot, xarajat, xizmatlar, market, ombor\n"
+               "• 💼 Moliya bo'limi — kassa, hisobot, xarajat, xizmatlar, market, ombor\n"
                "• 🏢 Boshqaruv bo'limi — xodimlar, guruhlar, vazifalar, arizalar, ruxsatlar, sozlamalar\n\n"
                "💡 Hech narsa bosmasdan o'quvchi ismini yozsangiz — bot o'zi topib, to'lov ekranini ochadi."),
     "oqituvchi": ("ℹ️ <b>O'qituvchi menyusi</b>\n"
@@ -521,7 +521,7 @@ HELP = {
                   "• 📷 Skaner — javob varaqlarini kamera bilan tekshirish\n"
                   "• 🏆 Reyting · 📨 Murojaatlar — ota-onalar savollari\n"
                   "• 🖨 Chop etish — hujjat, kitobcha va kutubxona\n"
-                  "• 📝 Vazifalarim · 💰 Oyligim"),
+                  "• ✅ Vazifalarim · 💰 Oyligim"),
     "admin": ("ℹ️ <b>Administrator menyusi</b>\n"
               "• 👤 O'quvchi — karta, tahrirlash · ➕ Yangi o'quvchi · 🧲 Arizalar\n"
               "• 🛒 Xizmatlar — printer, sotuvlar · 🖨 Chop etish — navbat, kitobcha to'lovlari\n"

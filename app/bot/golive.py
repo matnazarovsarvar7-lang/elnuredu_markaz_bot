@@ -148,7 +148,7 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
                               + "\n".join(x for x in clog if x.startswith(("Fizika", "Ko'chdi", "Sinov", "Tozalash")))[:900] + "\n\n"
                               "Endi:\n1. Moliya haqiqiy to'lovlarni kiritadi.\n"
                               "2. Moliya pulni topshiradi — siz ✅ Qabul qildim.\n"
-                              "3. Moliyaga xarajat uchun pul bersangiz — 💼 Kassa → 💳 Moliyaga xarajat puli berish.")
+                              "3. Moliyaga xarajat uchun pul bersangiz — 🏦 Kassa → 💳 Moliyaga xarajat puli berish.")
 
 
 ROLE_STEPS = {

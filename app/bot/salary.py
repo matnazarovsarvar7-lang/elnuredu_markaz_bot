@@ -208,7 +208,7 @@ async def request_advance(bot: Bot, tg: int, a: int) -> dict:
     for b in bosses:
         await send(bot, b, f"💸 <b>Avans so'rovi</b>\n{name}: {S.fmt_som(a)}{lock}"
                    + (f"\n{ml}" + (" — ⚠️ jamisi ham yetmaydi" if a > bb + (cb or 0) else "") if bb is not None else
-                      "\n⚠️ Kassa hali ochilmagan (💼 Kassa → 🧮 Pulni sanab kiritish)"), reply_markup=kb)
+                      "\n⚠️ Kassa hali ochilmagan (🏦 Kassa → 🧮 Pulni sanab kiritish)"), reply_markup=kb)
     return {"ok": True, "id": pid}
 
 

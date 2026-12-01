@@ -141,8 +141,8 @@ async def announce_menu_v3(bot: Bot) -> None:
                 + ("• «🎓 Imtihonlar» — ichida: MOC, Online MOC, Olimpiada, Attestatsiya, PDF nazorat, Tashqi test "
                    "(har biri bitta bosishda boshlanadi)\n" if maker else
                    "• «🎓 MOC imtihonlar» endi «🎓 Imtihonlar» deb ataladi\n")
-                + ("• «📚 Testlar» endi «📝 Nazoratlar» ichida\n" if role in ("rahbar", "oqituvchi", "yordamchi") else "")
-                + "• «📚 Kutubxona» endi «🖨 Chop etish» ichida")
+                + ("• «🧪 Testlar» endi «📝 Nazoratlar» ichida\n" if role in ("rahbar", "oqituvchi", "yordamchi") else "")
+                + "• «📖 Kutubxona» endi «🖨 Chop etish» ichida")
         try:
             await bot.send_message(st.tg_id, text, reply_markup=K.staff_menu(role, len(st.role_list()) > 1))
         except Exception:

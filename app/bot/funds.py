@@ -284,7 +284,7 @@ async def month_end_reminders(bot: Bot, who: str) -> None:
             to = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
             text = ("📅 Bugun oyning oxirgi kuni. Ertaga 09:10 da sizdagi pul fondlarga taqsimlanadi va kassa 0 dan "
                     "boshlanadi.\n🧮 Qo'lingizdagi pulni bir sanab ko'ring: botdagi «Sizda» bilan mos kelmasa — "
-                    "💼 Kassa → 🧮 Qayta sanash (bugun)." + (f"\n⚠️ Tasdiqlanmagan topshirishlar: {pend} ta — bugun tasdiqlang." if pend else ""))
+                    "🏦 Kassa → 🧮 Qayta sanash (bugun)." + (f"\n⚠️ Tasdiqlanmagan topshirishlar: {pend} ta — bugun tasdiqlang." if pend else ""))
     for t in to:
         await send(bot, t, text)
 
@@ -341,7 +341,7 @@ async def funds_preview(c: CallbackQuery) -> None:
         p = await plan(s, PR.current_month(now()))
     await c.answer()
     if not p:
-        await c.message.answer("Avval kassani oching: 💼 Kassa → 🧮 Pulni sanab kiritish.")
+        await c.message.answer("Avval kassani oching: 🏦 Kassa → 🧮 Pulni sanab kiritish.")
         return
     await c.message.answer(plan_text(p, False) + "\n\n<i>Oy yopilgach (1-sana 09:10) bot o'zi taqsimlaydi.</i>")
 

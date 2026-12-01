@@ -19,15 +19,15 @@ B_GROUPS = "⚙️ Guruhlar"
 B_STUDENT = "👤 O'quvchi"
 B_STAFF = "👥 Xodimlar"
 B_SETTINGS = "🛠 Sozlamalar"
-B_TASK_NEW = "📝 Vazifa berish"
-B_TASKS_ALL = "📋 Vazifalar holati"
-B_MY_TASKS = "📝 Vazifalarim"
+B_TASK_NEW = "📌 Vazifa berish"
+B_TASKS_ALL = "🗂 Vazifalar holati"
+B_MY_TASKS = "✅ Vazifalarim"
 B_LEADS = "🧲 Arizalar"
-B_NOW = "📊 Hozirgi holat"
+B_NOW = "⏱ Hozirgi holat"
 B_APPLY = "✍️ Kursga yozilish"
 B_NEW_STUDENT = "➕ Yangi o'quvchi"
 B_EXAMS = "📝 Nazoratlar"
-B_TESTS = "📚 Testlar"
+B_TESTS = "🧪 Testlar"
 B_SCAN = "📷 Skaner"
 B_STOCK = "📦 Ombor"
 B_RATING = "🏆 Reyting"
@@ -35,7 +35,7 @@ B_APPEAL = "✉️ Murojaat"
 B_APPEALS = "📨 Murojaatlar"
 B_TOBOSS = "🗣 Rahbarga yozish"
 B_PRINT = "🖨 Chop etish"
-B_LIBRARY = "📚 Kutubxona"
+B_LIBRARY = "📖 Kutubxona"
 B_MOC = "🎓 Imtihonlar"
 B_MOC_OLD = "🎓 MOC imtihonlar"          # eski klaviaturalar uchun
 # 🎓 Imtihonlar bo'limi — har biri to'g'ridan-to'g'ri yaratishni boshlaydi
@@ -49,12 +49,12 @@ B_X_LIST = "📋 Imtihonlar ro'yxati"
 B_X_CAL = "📐 Ballni moslash"
 B_CASH_CLOSE = "🔐 Kassani yopish"
 B_HANDOVER = "💼 Kassani topshirish"
-B_CASH = "💼 Kassa"
+B_CASH = "🏦 Kassa"
 B_EXPENSE = "🧾 Xarajat"
 B_SERVICES = "🛒 Xizmatlar"
 B_MY_SALARY = "💰 Oyligim"
 B_REPORT = "📈 Hisobot"
-B_ACHIEVE = "🏆 Yutuq kiritish"
+B_ACHIEVE = "🥇 Yutuq kiritish"
 B_HISTORY = "📜 Markaz tarixi"
 B_MARKET = "🛍 Market"
 B_DELEGATE = "🤝 Yordamchi"
@@ -65,7 +65,7 @@ B_LAUNCH = "🚀 Ishga tushirish"
 B_PARENT_PAY = "💳 To'lov chekini yuborish"
 # rahbar menyusi bo'limlari (pastki menyu almashadi; «⬅️ Asosiy menyu» — qaytish)
 B_SEC_EDU = "🎓 Ta'lim bo'limi"
-B_SEC_FIN = "💰 Moliya bo'limi"
+B_SEC_FIN = "💼 Moliya bo'limi"
 B_SEC_ADM = "🏢 Boshqaruv bo'limi"
 B_BACK = "⬅️ Asosiy menyu"
 
@@ -129,7 +129,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
 SECTIONS = {
     B_SEC_EDU: ("🎓 <b>Ta'lim bo'limi</b>", [[B_EXAMS, B_MOC], [B_RATING, B_APPEALS], [B_PRINT, B_ACHIEVE],
                                             [B_BACK]]),
-    B_SEC_FIN: ("💰 <b>Moliya bo'limi</b>", [[B_CASH, B_REPORT], [B_EXPENSE, B_SERVICES], [B_MARKET, B_STOCK],
+    B_SEC_FIN: ("💼 <b>Moliya bo'limi</b>", [[B_CASH, B_REPORT], [B_EXPENSE, B_SERVICES], [B_MARKET, B_STOCK],
                                             [B_BACK]]),
     B_SEC_ADM: ("🏢 <b>Boshqaruv bo'limi</b>", [[B_STAFF, B_GROUPS], [B_TASK_NEW, B_TASKS_ALL], [B_LEADS, B_DELEGATE],
                                                [B_LEAVE, B_HISTORY], [B_AD, B_SETTINGS], [B_BACK]]),

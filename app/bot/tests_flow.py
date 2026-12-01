@@ -1,4 +1,4 @@
-"""📚 Testlar: so'rov -> yuklash -> ko'rib chiqish/tuzatish -> tasdiq -> har o'quvchiga varaq -> skaner/kiritish -> natija."""
+"""🧪 Testlar: so'rov -> yuklash -> ko'rib chiqish/tuzatish -> tasdiq -> har o'quvchiga varaq -> skaner/kiritish -> natija."""
 from __future__ import annotations
 
 import io
@@ -50,7 +50,7 @@ def _is_boss(st: Staff | None) -> bool:
     return bool(st and st.current_role == "rahbar")
 
 
-# ================= 📚 Testlar menyusi =================
+# ================= 🧪 Testlar menyusi =================
 @router.message(F.text == K.B_TESTS)
 async def tests_menu(m: Message, state: FSMContext) -> None:
     await state.clear()
@@ -197,7 +197,7 @@ async def when_typed(m: Message, state: FSMContext) -> None:
 async def got_exam(c: CallbackQuery, state: FSMContext) -> None:
     eid = int(c.data.split(":")[1])
     if not (await state.get_data()).get("gid"):
-        await c.answer("Sessiya eskirgan — 📚 Testlar dan qaytadan boshlang.", show_alert=True)
+        await c.answer("Sessiya eskirgan — 🧪 Testlar dan qaytadan boshlang.", show_alert=True)
         return
     text, kb = await _scope_prompt(state, eid)
     await c.answer()
@@ -250,7 +250,7 @@ async def scope(c: CallbackQuery, state: FSMContext) -> None:
     act = c.data.split(":")[1]
     d = await state.get_data()
     if "order" not in d:
-        await c.answer("Sessiya eskirgan — 📚 Testlar dan qaytadan boshlang.", show_alert=True)
+        await c.answer("Sessiya eskirgan — 🧪 Testlar dan qaytadan boshlang.", show_alert=True)
         return
     taken = set(d["taken"])
     free = [i for i in d["order"] if i not in taken]
@@ -385,7 +385,7 @@ async def rq_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     rest = ""
     if r["left"] > 0:
         rest = (f"\n\nℹ️ Bu nazoratda yana {r['left']} ta o'quvchiga test berilmagan. Ular uchun ham "
-                "📚 Testlar → 📨 Rahbardan test so'rash orqali boshqa mavzudan so'rang.")
+                "🧪 Testlar → 📨 Rahbardan test so'rash orqali boshqa mavzudan so'rang.")
     await c.message.edit_text(f"✅ So'rov #{r['tid']} rahbarga yuborildi. Test tayyor bo'lgach sizga ko'rib chiqishga keladi."
                               + rest)
 
@@ -972,7 +972,7 @@ async def printed(c: CallbackQuery, bot: Bot) -> None:
             told.add(x.tg_id)
             await send(bot, x.tg_id, f"🖨 «{g.name}» nazorati uchun varaqlar chop etildi{' — ' + txt if txt else '.'}\n"
                                      "Test o'tgach, javob varaqlarini shu tugma orqali telefon kamerasi bilan tekshirasiz "
-                                     "(yoki: 📚 Testlar → 📋 Testlar holati).", reply_markup=scan_kb)
+                                     "(yoki: 🧪 Testlar → 📋 Testlar holati).", reply_markup=scan_kb)
 
 
 # ================= 5. Natijalar: skaner va qo'lda =================

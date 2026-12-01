@@ -93,7 +93,7 @@ async def exp_start(m: Message, state: FSMContext, tg_id: int | None = None) -> 
         pb, bb = await petty_balance(s), await boss_balance(s)
     await state.clear()
     if who.staff.current_role == "moliya" and pb is None:
-        await m.answer("💳 Xarajat puli hali yo'q. Rahbar «💼 Kassa → 💳 Moliyaga xarajat puli berish» orqali bergach, "
+        await m.answer("💳 Xarajat puli hali yo'q. Rahbar «🏦 Kassa → 💳 Moliyaga xarajat puli berish» orqali bergach, "
                        "xarajat kiritiladi.")
         return
     await state.set_state(Ex.cat)
@@ -118,7 +118,7 @@ async def start_linked(msg: Message, state: FSMContext, tg: int, cat: str, note_
         from app.bot.vault import petty_balance
         pb = await petty_balance(s)
     if who.staff.current_role == "moliya" and pb is None:
-        await msg.answer("💳 Xarajat puli hali yo'q. Rahbar «💼 Kassa → 💳 Moliyaga xarajat puli berish» orqali bergach, "
+        await msg.answer("💳 Xarajat puli hali yo'q. Rahbar «🏦 Kassa → 💳 Moliyaga xarajat puli berish» orqali bergach, "
                          "xarajat kiritiladi.")
         return
     await state.clear()
@@ -362,13 +362,13 @@ async def exp_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
 # ================= kichik kassa summasi (rahbar, 1–5-sana) =================
 @router.callback_query(F.data == "set:petty")
 async def petty_ask(c: CallbackQuery, state: FSMContext) -> None:
-    """Endi kichik kassa — haqiqiy pul: rahbar kassasidan beriladi (💼 Kassa → 💳 Kichik kassaga pul berish)."""
+    """Endi kichik kassa — haqiqiy pul: rahbar kassasidan beriladi (🏦 Kassa → 💳 Kichik kassaga pul berish)."""
     from app.bot.vault import kassa_kb, petty_balance, boss_balance
     async with Session() as s:
         pb, bb = await petty_balance(s), await boss_balance(s)
     await c.answer()
     if pb is None:
-        await c.message.answer("💼 Kassa hali ochilmagan.", reply_markup=kassa_kb(False))
+        await c.message.answer("🏦 Kassa hali ochilmagan.", reply_markup=kassa_kb(False))
         return
     from app.bot.vault import money_line
     async with Session() as s:

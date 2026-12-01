@@ -263,6 +263,6 @@ async def alumni_job(bot: Bot) -> None:
     if not grads:
         return
     text = ("🎓 <b>Bitiruvchilar bilan bog'laning</b>\nQuyidagi o'quvchilardan OTM, sertifikat va boshqa natijalarini "
-            "so'rang va «🏆 Yutuq kiritish» orqali kiriting:\n" + "\n".join(f"• {g.full_name}" for g in grads[:60]))
+            "so'rang va «🥇 Yutuq kiritish» orqali kiriting:\n" + "\n".join(f"• {g.full_name}" for g in grads[:60]))
     for t in to:
         await send(bot, t, text)

@@ -179,13 +179,13 @@ async def boss_can_pay(s, amount: int, method: str = "naqd") -> str | None:
     if method in ("karta", "bank"):
         cb = await card_balance(s)
         if cb is None:
-            return "Avval kassani oching: 💼 Kassa → 🧮 Pulni sanab kiritish."
+            return "Avval kassani oching: 🏦 Kassa → 🧮 Pulni sanab kiritish."
         if amount > cb:
             return f"Kartada pul yetarli emas. Bor: {S.fmt_som(cb)}, kerak: {S.fmt_som(amount)}."
         return None
     bal = await boss_balance(s)
     if bal is None:
-        return "Avval kassani oching: 💼 Kassa → 🧮 Pulni sanab kiritish."
+        return "Avval kassani oching: 🏦 Kassa → 🧮 Pulni sanab kiritish."
     if amount > bal:
         return f"Sizda pul yetarli emas. Bor: {S.fmt_som(bal)}, kerak: {S.fmt_som(amount)}."
     return None
