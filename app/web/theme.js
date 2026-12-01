@@ -11,7 +11,7 @@
     return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   }
   function apply() {
-    var dark = isDark(); root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var dark = isDark(); root.setAttribute('data-theme', dark ? 'dark' : 'light'); root.setAttribute('data-v', 'b');  // «Premium» ko'rinish
     var bg = dark ? '#0B1622' : '#F6F1E7';
     try { tg.setHeaderColor(bg); } catch (e) {}
     try { tg.setBackgroundColor(bg); } catch (e) {}
