@@ -47,8 +47,9 @@ async def market_block(s, stu: Student) -> str | None:
             if (e.join_date.year, e.join_date.month) == (t.year, t.month) else None
         if is_market_debtor(t, st.payable, st.paid, dl):
             return "Shu oy to'lovi to'liq qilinmagan — to'lovdan keyin xarid qilish mumkin."
+    floor = await S.billing_floor(s)
     for e in enrs:
-        y, m = e.join_date.year, e.join_date.month
+        y, m = S.floor_month(floor, e.join_date.year, e.join_date.month)
         while (y, m) < (t.year, t.month):
             if (await S.month_status(s, e, y, m)).debt > 0:
                 return "Oldingi oydan qarz bor — qarz yopilgach xarid qilish mumkin."

@@ -164,13 +164,36 @@ async def mj_list(req: web.Request) -> web.Response:
             p = await s.get(Parent, r.parent_id) if r.parent_id else None
             stu = await s.get(Student, r.student_id) if r.student_id else None
             to = await s.get(Staff, r.to_staff_id) if r.to_staff_id else None
+            who = (p.full_name if p and p.full_name else "Ota-ona" if p else "O'quvchi")
+            if r.category == "xodim":
+                sf = (await s.execute(select(Staff).where(Staff.tg_id == r.from_tg))).scalars().first()
+                who = sf.full_name if sf else "Xodim"
             out.append({"id": r.id, "cat": M.CATS[r.category], "date": f"{(r.created_at + timedelta(hours=5)):%d.%m}",
-                        "who": (p.full_name if p and p.full_name else "Ota-ona" if p else "O'quvchi"),
+                        "who": who,
                         "kid": stu.full_name if stu else "", "to": to.full_name if to else "",
                         "text": r.text or "", "file": bool(r.file_id), "st": r.status, "stl": M.ST[r.status],
                         "answer": r.answer or ""})
-    return web.json_response({"ok": True, "items": out, "new": sum(1 for x in out if x["st"] == "yangi")},
-                             headers={"Cache-Control": "no-store"})
+        mine = []
+        if st.current_role != "rahbar":                      # o'zi rahbarga yozgan murojaatlar
+            for r in (await s.execute(select(Murojaat).where(Murojaat.from_tg == tg, Murojaat.category == "xodim")
+                                      .order_by(Murojaat.id.desc()).limit(10))).scalars():
+                mine.append({"id": r.id, "date": f"{(r.created_at + timedelta(hours=5)):%d.%m}", "text": r.text or "",
+                             "stl": M.ST[r.status], "answer": r.answer or ""})
+        role = st.current_role
+    return web.json_response({"ok": True, "items": out, "new": sum(1 for x in out if x["st"] == "yangi"),
+                              "mine": mine, "can_write": role != "rahbar"}, headers={"Cache-Control": "no-store"})
+
+
+async def mj_send(req: web.Request) -> web.Response:
+    """Xodim → rahbarga murojaat (botdagi «🗣 Rahbarga yozish» bilan bir xil servis)."""
+    from app.bot.murojaat import submit_staff_murojaat
+    d, tg, sid, err = await _anystaff(req)
+    if err is not None:
+        return err
+    r = await submit_staff_murojaat(req.app["bot"], tg, str(d.get("text") or ""))
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "id": r["id"]})
 
 
 async def mj_answer(req: web.Request) -> web.Response:
@@ -197,3 +220,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/off/stu", stu_card)
     app.router.add_post("/o/api/off/mj", mj_list)
     app.router.add_post("/o/api/off/mj/answer", mj_answer)
+    app.router.add_post("/o/api/off/mj/send", mj_send)

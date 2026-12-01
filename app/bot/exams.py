@@ -140,9 +140,9 @@ async def weekly_plan_job(bot: Bot) -> None:
 
 
 async def ensure_current_week() -> None:
-    """Ishga tushganda: shu hafta rejasi bo'lmasa — bugundan keyingi kunlarga tuziladi (xabarsiz)."""
+    """Ishga tushganda: shu hafta rejasi bo'lmasa — ERTADAN boshlab tuziladi (bugunga nazorat qo'yilmaydi; xabarsiz)."""
     t = now().date()
-    await plan_week(monday(t), from_day=t)
+    await plan_week(monday(t), from_day=t + timedelta(days=1))
 
 
 async def exam_reminder_job(bot: Bot) -> None:
@@ -277,12 +277,12 @@ async def hub_plan(c: CallbackQuery) -> None:
         rows = await _my_exams(s, who.staff, who.staff.current_role)
     await c.answer()
     if not rows:
-        await c.message.edit_text("📅 Hozircha reja bo'yicha nazorat yo'q.\nReja har yakshanba kechqurun tuziladi.",
+        await c.message.edit_text("📅 Hozircha reja bo'yicha nazorat yo'q.\nReja har yakshanba kechqurun tuziladi.\n\n" + RULES_TEXT,
                                   reply_markup=IM(inline_keyboard=[BACK_HUB]))
         return
     kb = [[IB(text=f"{STATUS[e.status][:1]} {fmt_day(e.date)} · {g.name}" + (" · oylik" if e.monthly else ""),
               callback_data=f"ex:{e.id}")] for e, g in rows]
-    await c.message.edit_text("📅 <b>Shu haftadagi nazoratlar</b>\nBirini bossangiz natija kiritish va boshqa amallar chiqadi.",
+    await c.message.edit_text("📅 <b>Shu haftadagi nazoratlar</b>\nBirini bossangiz natija kiritish va kunni o'zgartirish chiqadi.\n\n" + RULES_TEXT,
                               reply_markup=IM(inline_keyboard=kb + [BACK_HUB]))
 
 
@@ -483,39 +483,87 @@ async def exam_analysis(c: CallbackQuery) -> None:
     await c.message.answer(text)
 
 
+RULES_TEXT = ("📌 <b>Qoidalar</b>\n"
+              "• Yordamchisiz guruhda haftada <b>1 marta</b>, yordamchi bor guruhda <b>2 marta</b> nazorat o'tkaziladi.\n"
+              "• Oyning oxirgi darsida <b>oylik nazorat</b> majburiy.\n"
+              "• Rejani bot o'zi tuzadi (yakshanba kechqurun). Kunni shu hafta ichida o'zgartirishingiz mumkin, "
+              "lekin <b>bugunga</b> qo'yib bo'lmaydi.\n"
+              "• O'tkazilmagan nazoratga −2 ball (ruxsatda bo'lsa — jarimasiz).")
+
+
+async def _may_manage(s, staff: Staff | None, ex: Exam, g: Group) -> bool:
+    if not staff:
+        return False
+    if staff.current_role == "rahbar":
+        return True
+    return staff.id in {g.teacher_id, g.assistant_id, ex.conductor_id}
+
+
+async def move_options(s, ex: Exam, g: Group, today: date | None = None) -> list[date]:
+    """Nazoratni ko'chirish mumkin bo'lgan kunlar: shu haftaning dars kunlari, BUGUNDAN KEYIN, to'xtatilmagan,
+    shu guruhning boshqa nazorati yo'q."""
+    today = today or now().date()
+    taken = set((await s.execute(select(Exam.date).where(Exam.group_id == g.id, Exam.week == ex.week,
+                                                         Exam.id != ex.id, Exam.status != "bekor"))).scalars())
+    out = []
+    for d in week_lessons(g, ex.week):
+        if d > today and d != ex.date and d not in taken and not await S.group_paused(s, g.id, d):
+            out.append(d)
+    return out
+
+
+async def move_exam(bot: Bot | None, tg: int, eid: int, d: date) -> dict:
+    """Nazorat kunini o'zgartirish (bot ham, Mini App ham). Faqat rejadagi, faqat o'z guruhi, bugundan keyingi kunga."""
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        ex = await s.get(Exam, eid)
+        if not ex or not who.staff:
+            return {"err": "Nazorat topilmadi."}
+        g = await s.get(Group, ex.group_id)
+        if not await _may_manage(s, who.staff, ex, g):
+            return {"err": "Bu nazoratni faqat guruh o'qituvchisi yoki rahbar o'zgartiradi."}
+        if ex.status != "reja":
+            return {"err": "Faqat rejadagi nazoratning kunini o'zgartirish mumkin."}
+        if d <= now().date():
+            return {"err": "Nazoratni bugunga yoki o'tgan kunga qo'yib bo'lmaydi."}
+        if d not in await move_options(s, ex, g):
+            return {"err": "Bu kunga qo'yib bo'lmaydi (shu haftaning dars kuni emas yoki u kunda boshqa nazorat bor)."}
+        old = ex.date
+        ex.date = d
+        await S.audit(s, who.staff, "nazorat_kuni", group=g.name, old=old.isoformat(), new=d.isoformat())
+        await s.commit()
+        targets = await _family_targets(s, g, d)
+    if bot:
+        for t_ in targets:
+            await send(bot, t_, f"📝 «{g.name}» nazorati ko'chirildi: {fmt_day(old)} → <b>{fmt_day(d)}</b>.")
+    return {"ok": True, "old": old, "new": d}
+
+
 @router.callback_query(F.data.startswith("exd:"))
 async def exam_move_ask(c: CallbackQuery) -> None:
     eid = int(c.data.split(":")[1])
-    t = now().date()
     async with Session() as s:
+        who = await S.who_by_tg(s, c.from_user.id)
         ex = await s.get(Exam, eid)
-        g = await s.get(Group, ex.group_id)
-    if t > ex.week + timedelta(days=5):
-        await c.answer("Bu hafta tugagan.", show_alert=True)
-        return
-    days = [d for d in week_lessons(g, ex.week) if d >= t and d != ex.date]
+        g = await s.get(Group, ex.group_id) if ex else None
+        if not ex or not await _may_manage(s, who.staff, ex, g):
+            await c.answer("Ruxsat yo'q.", show_alert=True)
+            return
+        days = await move_options(s, ex, g)
     if not days:
-        await c.answer("Bu haftada boshqa dars kuni qolmagan.", show_alert=True)
+        await c.answer("Bu haftada ko'chirish uchun bo'sh dars kuni yo'q (bugunga qo'yib bo'lmaydi).", show_alert=True)
         return
     kb = [[IB(text=fmt_day(d), callback_data=f"exm:{eid}:{d.isoformat()}")] for d in days]
-    await c.message.edit_text("Yangi kunni tanlang (shu hafta dars kunlari):", reply_markup=IM(inline_keyboard=kb))
+    await c.message.edit_text("Yangi kunni tanlang (shu haftaning dars kunlari, bugundan keyin):", reply_markup=IM(inline_keyboard=kb))
 
 
 @router.callback_query(F.data.startswith("exm:"))
 async def exam_move(c: CallbackQuery, bot: Bot) -> None:
     _, eid, iso = c.data.split(":")
-    d = date.fromisoformat(iso)
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        ex = await s.get(Exam, int(eid))
-        g = await s.get(Group, ex.group_id)
-        old = ex.date
-        ex.date = d
-        await S.audit(s, who.staff, "nazorat_kuni", group=g.name, old=old.isoformat(), new=iso)
-        await s.commit()
-        targets = await _family_targets(s, g, d)
-    for t in targets:
-        await send(bot, t, f"📝 «{g.name}» nazorati ko'chirildi: {fmt_day(old)} → <b>{fmt_day(d)}</b>.")
+    r = await move_exam(bot, c.from_user.id, int(eid), date.fromisoformat(iso))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
     text, kb = await exam_card(int(eid))
     await c.message.edit_text("Kun o'zgartirildi ✅\n\n" + text, reply_markup=kb)
 

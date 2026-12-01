@@ -4,6 +4,7 @@ haqiqatan bajarish uchun oxiriga --apply qo'shing.
   docker compose exec bot python -m app.ops.dec1 fizika [--from "NOM"] [--to "NOM"] [--apply]
   docker compose exec bot python -m app.ops.dec1 chiqar "Familiya Ism" [--apply]
   docker compose exec bot python -m app.ops.dec1 sinov [--guruh "NOM"]... [--oquvchi "ISM"]... [--apply]
+  docker compose exec bot python -m app.ops.dec1 tarix [--oldin 2026-12-01] [--apply]
   docker compose exec bot python -m app.ops.dec1 qarz fayl.csv [--month 2026-11] [--unit 1000] [--apply]
 
 qarz fayli: har qatorda «Familiya Ism;summa». Mos kelmagan yoki aniq bo'lmagan o'quvchi YOZILMAYDI — ro'yxatda ko'rsatiladi.
@@ -19,7 +20,8 @@ from difflib import SequenceMatcher
 from sqlalchemy import delete, func, select
 
 from app import services as S
-from app.db.models import Attendance, Base, Enrollment, Exam, Group, Lesson, Payment, Student
+from app.db.models import (Achievement, AuditLog, Attendance, Base, Certificate, CoinTx, Enrollment, Exam, Freeze, Group,
+                           Lesson, Moc, Murojaat, Order, Payment, Setting, StaffLeave, StaffPoint, Student, SurveyAnswer, Test)
 from app.db.session import Session
 
 OLD_DEBT_BATCH = "eski-qarz"
@@ -167,6 +169,51 @@ async def sinov(s, groups: list[str], students: list[str], apply: bool) -> list[
     return log
 
 
+# ------------------------------------------------------------------ tarixni tozalash (guruh va o'quvchilar qoladi)
+async def tarix(s, cutoff: date, apply: bool) -> list[str]:
+    """`cutoff` dan OLDINGI tarix: darslar+davomat+baho, nazoratlar+natijalar+testlar, murojaatlar, MOC, sertifikat, audit,
+    coin, yutuq, so'rovnoma, ball, ta'til, eski muzlatishlar. QOLADI: guruhlar, o'quvchilar, yozilishlar (enrollment), ota-onalar,
+    xodimlar, arizalar (reklama bazasi), do'kon/ombor, kutubxona, sozlamalar. Pul yozuvlari (to'lov, kassa, oylik) bu yerda
+    tegilmaydi — ularni «🚀 Ishga tushirish» tozalaydi."""
+    from datetime import datetime as dt
+    cut_dt = dt.combine(cutoff, dt.min.time())
+    counts: dict[str, int] = {}
+    roots = [
+        (Lesson, Lesson.date < cutoff), (Exam, (Exam.date < cutoff) | ((Exam.date == cutoff) & (Exam.status == "reja"))),
+        (Test, (Test.created_at < cut_dt) & Test.exam_id.is_(None)),
+        (Murojaat, Murojaat.created_at < cut_dt), (Moc, Moc.date < cutoff), (Certificate, Certificate.created_at < cut_dt),
+        (AuditLog, AuditLog.created_at < cut_dt), (CoinTx, CoinTx.created_at < cut_dt),
+        (Achievement, Achievement.created_at < cut_dt), (SurveyAnswer, SurveyAnswer.created_at < cut_dt),
+        (StaffPoint, StaffPoint.date < cutoff), (StaffLeave, StaffLeave.date < cutoff),
+        (Order, Order.created_at < cut_dt), (Freeze, Freeze.end < cutoff),
+    ]
+    for model, cond in roots:
+        ids = list((await s.execute(select(model.id).where(cond))).scalars())
+        await _cascade(s, model.__table__, ids, apply, counts)
+    coins = (await s.execute(select(func.count()).select_from(Student).where(Student.coins != 0))).scalar() or 0
+    log = [f"Tozalash sanasi: {cutoff:%d.%m.%Y} dan oldingi tarix."]
+    log += [f"  {k}: {v}" for k, v in sorted(counts.items())] or ["  o'chiriladigan yozuv yo'q"]
+    log.append(f"O'quvchilarning coin balansi 0 ga tushiriladi: {coins} ta o'quvchi.")
+    if apply:
+        await s.execute(Student.__table__.update().values(coins=0))
+        prev = cutoff.replace(day=1)
+        y, m = (prev.year - (prev.month == 1), (prev.month - 2) % 12 + 1)
+        row = await s.get(Setting, "billing_start")
+        month = f"{y:04d}-{m:02d}"
+        if row:
+            row.value = {"month": month}
+        else:
+            s.add(Setting(key="billing_start", value={"month": month}))
+        await s.commit()
+        from datetime import timedelta
+        from app.bot import exams as EX
+        n = await EX.plan_week(EX.monday(cutoff), from_day=cutoff + timedelta(days=1))
+        log.append(f"Shu hafta nazorat rejasi ertadan boshlab tuzildi: {n} ta (bugunga nazorat qo'yilmaydi).")
+        log.append(f"Hisob-kitob {month} dan boshlanadi (undan oldingi oylar uchun qarz hisoblanmaydi).")
+    log.append("Guruhlar, o'quvchilar, ota-onalar, xodimlar, arizalar (reklama bazasi) saqlanadi.")
+    return log
+
+
 # ------------------------------------------------------------------ o'tgan oy qarzlari
 def parse_debts(path: str, unit: int) -> list[tuple[str, int]]:
     out = []
@@ -229,8 +276,9 @@ async def main() -> None:
     a = sub.add_parser("fizika"); a.add_argument("--from", dest="src"); a.add_argument("--to", dest="dst")
     b = sub.add_parser("chiqar"); b.add_argument("name")
     d = sub.add_parser("sinov"); d.add_argument("--guruh", action="append", default=[]); d.add_argument("--oquvchi", action="append", default=[])
+    e = sub.add_parser("tarix"); e.add_argument("--oldin", default="2026-12-01")
     c = sub.add_parser("qarz"); c.add_argument("file"); c.add_argument("--month", default="2026-11"); c.add_argument("--unit", type=int, default=1000)
-    for p in (a, b, c, d):
+    for p in (a, b, c, d, e):
         p.add_argument("--apply", action="store_true")
     args = ap.parse_args()
     async with Session() as s:
@@ -238,6 +286,8 @@ async def main() -> None:
             out = await fizika(s, args.src, args.dst, args.apply)
         elif args.cmd == "sinov":
             out = await sinov(s, args.guruh, args.oquvchi, args.apply)
+        elif args.cmd == "tarix":
+            out = await tarix(s, date.fromisoformat(args.oldin), args.apply)
         elif args.cmd == "chiqar":
             out = await chiqar(s, args.name, args.apply)
         else:

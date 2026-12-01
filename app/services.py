@@ -335,12 +335,28 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     return MonthStatus(enr, gross, payable, paid)
 
 
+async def billing_floor(s: AsyncSession) -> tuple[int, int] | None:
+    """Hisob-kitob boshlangan oy (Setting «billing_start»: {"month": "2026-11"}). Undan oldingi oylar tarixi tozalangan —
+    ular uchun «qarz» hisoblanmaydi (aks holda Sentabr/Oktabr to'lovlari yo'qligi uchun hamma qarzdor ko'rinardi)."""
+    row = await s.get(Setting, "billing_start")
+    try:
+        y, m = map(int, str((row.value or {}).get("month", "")).split("-"))
+        return (y, m)
+    except (AttributeError, ValueError):
+        return None
+
+
+def floor_month(floor: tuple[int, int] | None, y: int, m: int) -> tuple[int, int]:
+    return max((y, m), floor) if floor else (y, m)
+
+
 async def has_closed_month_debt(s: AsyncSession, student: Student, today: date) -> bool:
     """Oldingi oylardan qarz bormi (oy qarz bilan yopilgan bo'lsa coin berilmaydi)."""
+    floor = await billing_floor(s)
     for enr in student.enrollments if student.enrollments else []:
         if not enr.active:
             continue
-        y, m = enr.join_date.year, enr.join_date.month
+        y, m = floor_month(floor, enr.join_date.year, enr.join_date.month)
         while (y, m) < (today.year, today.month):
             st = await month_status(s, enr, y, m)
             if st.debt > 0:

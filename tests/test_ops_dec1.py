@@ -1,5 +1,5 @@
 """1-dekabr ma'lumot ishlari: fizika toq→juft, o'quvchini chiqarish, o'tgan oy qarzlari, Reklama hisoblari."""
-from datetime import date, time
+from datetime import date, datetime, time
 
 import pytest
 from sqlalchemy import select
@@ -134,3 +134,36 @@ def test_exams_hub_is_simple():
         kb = hub_keyboard(role, 2, 3)
         assert len(kb) == 5 and all(len(r) == 1 for r in kb)
         assert all(b.callback_data != "noop" for r in kb for b in r)
+
+
+async def test_tarix_wipes_history_keeps_people(sess, monkeypatch):
+    from app.bot import exams as EX
+    monkeypatch.setattr(EX, "Session", sess)
+    from app.db.models import Attendance, Exam, ExamResult, Lesson, Murojaat, Test
+    async with sess() as s:
+        g = (await s.execute(select(Group).where(Group.name == "Fizika juft"))).scalar_one()
+        e = (await s.execute(select(Enrollment))).scalars().first()
+        stu = await s.get(Student, e.student_id)
+        stu.coins = 40
+        old = Lesson(group_id=g.id, date=date(2026, 11, 20)); new = Lesson(group_id=g.id, date=date(2026, 12, 1))
+        ex = Exam(group_id=g.id, date=date(2026, 11, 22), week=date(2026, 11, 16), status="otdi")
+        s.add_all([old, new, ex, Murojaat(category="savol", text="x", created_at=datetime(2026, 11, 5))]); await s.flush()
+        s.add_all([Attendance(lesson_id=old.id, enrollment_id=e.id, mark="k"), Attendance(lesson_id=new.id, enrollment_id=e.id, mark="k"),
+                   ExamResult(exam_id=ex.id, enrollment_id=e.id, score=5, percent=50),
+                   Test(group_id=g.id, exam_id=ex.id, topic="Eski")])
+        await s.commit()
+    async with sess() as s:
+        dry = await dec1.tarix(s, date(2026, 12, 1), False)
+        assert any("lessons" in x for x in dry)
+        assert len((await s.execute(select(Lesson))).scalars().all()) == 2
+    async with sess() as s:
+        await dec1.tarix(s, date(2026, 12, 1), True)
+    async with sess() as s:
+        assert [l.date for l in (await s.execute(select(Lesson))).scalars()] == [date(2026, 12, 1)]
+        assert len((await s.execute(select(Attendance))).scalars().all()) == 1
+        for m in (Exam, ExamResult, Test, Murojaat):
+            assert not (await s.execute(select(m))).first()
+        assert len((await s.execute(select(Student))).scalars().all()) == 3 and len((await s.execute(select(Group))).scalars().all()) == 2
+        assert all(x.coins == 0 for x in (await s.execute(select(Student))).scalars())
+        assert (await s.get(Setting, "billing_start")).value == {"month": "2026-11"}
+        assert await S.billing_floor(s) == (2026, 11) and S.floor_month((2026, 11), 2026, 9) == (2026, 11)

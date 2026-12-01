@@ -1,7 +1,8 @@
 """Nazoratlar Mini App'da (o'qish): shu haftadagi nazoratlar va testlar holati — botdagi «📝 Nazoratlar» bilan bir xil ma'lumot.
 Test tuzish/yuklash/so'rash (rasm, fayl) botda qoladi.
 
-POST /o/api/st/exams — {init}: rejadagi nazoratlar + testlar holati (telefon yo'q)
+POST /o/api/st/exams — {init}: rejadagi nazoratlar (+ ko'chirish mumkin kunlar) + testlar holati (telefon yo'q)
+POST /o/api/st/exam/move — {init, id, day}: nazorat kunini o'zgartirish — botdagi `exams.move_exam` (bugunga qo'yib bo'lmaydi)
 """
 from __future__ import annotations
 
@@ -34,13 +35,34 @@ async def exams(req: web.Request) -> web.Response:
             q = q.where(Test.group_id.in_(gids or [0]))
         tests = (await s.execute(q)).all()
         n_req = len(await TF.pending_requests(s)) if role == "rahbar" else 0
+        plan_out = []
+        for e, g in plan:
+            days = []
+            if e.status == "reja" and await EX._may_manage(s, st, e, g):
+                days = [{"d": d.isoformat(), "t": EX.fmt_day(d)} for d in await EX.move_options(s, e, g)]
+            plan_out.append({"id": e.id, "day": EX.fmt_day(e.date), "group": g.name, "monthly": bool(e.monthly),
+                             "status": EX.STATUS[e.status], "days": days})
     return web.json_response({
-        "ok": True, "role": role, "requests": n_req,
-        "plan": [{"id": e.id, "day": EX.fmt_day(e.date), "group": g.name, "monthly": bool(e.monthly),
-                  "status": EX.STATUS[e.status]} for e, g in plan],
+        "ok": True, "role": role, "requests": n_req, "plan": plan_out,
         "tests": [{"id": t.id, "group": gn, "topic": (t.topic or "")[:60], "status": TF.ST.get(t.status, t.status)}
                   for t, gn in tests]}, headers={"Cache-Control": "no-store"})
 
 
+async def move(req: web.Request) -> web.Response:
+    from datetime import date
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return OA._err("Telegram orqali oching", 403)
+    try:
+        eid, day = int(d.get("id")), date.fromisoformat(str(d.get("day")))
+    except (TypeError, ValueError):
+        return OA._err("So'rov noto'g'ri", 400)
+    r = await EX.move_exam(req.app["bot"], tg, eid, day)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "new": EX.fmt_day(r["new"])})
+
+
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/st/exams", exams)
+    app.router.add_post("/o/api/st/exam/move", move)

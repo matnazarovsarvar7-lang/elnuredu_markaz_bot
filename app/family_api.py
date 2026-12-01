@@ -155,7 +155,7 @@ async def mj_info(req: web.Request) -> web.Response:
         mine = [{"id": r.id, "cat": M.CATS[r.category], "date": f"{(r.created_at + timedelta(hours=5)):%d.%m}",
                  "st": M.ST[r.status], "text": (r.text or "")[:300], "answer": r.answer or "",
                  "can_rate": bool(r.answer and r.rating is None and r.status != "yopildi")} for r in rows]
-    return web.json_response({"ok": True, "cats": M.CATS, "kids": kid_out, "mine": mine},
+    return web.json_response({"ok": True, "cats": M.PARENT_CATS, "kids": kid_out, "mine": mine},
                              headers={"Cache-Control": "no-store"})
 
 

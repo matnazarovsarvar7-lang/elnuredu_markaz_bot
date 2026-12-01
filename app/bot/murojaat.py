@@ -26,15 +26,17 @@ from app.db.session import Session
 
 router = Router()
 CATS = {"ustoz": "👨‍🏫 Ustozga savol", "savol": "❓ Savol", "taklif": "💡 Taklif", "shikoyat": "⚠️ Shikoyat", "tolov": "💳 To'lov masalasi",
-        "boshqa": "📝 Boshqa"}
+        "boshqa": "📝 Boshqa", "xodim": "🗣 Xodimdan rahbarga"}
+PARENT_CATS = {k: v for k, v in CATS.items() if k != "xodim"}     # ota-ona/o'quvchi tanlaydigan turlar
 TO = {"ustoz": ("rahbar",), "savol": ("rahbar", "admin"), "taklif": ("rahbar",), "shikoyat": ("rahbar",), "tolov": ("rahbar", "moliya"),
-      "boshqa": ("rahbar",)}
+      "boshqa": ("rahbar",), "xodim": ("rahbar",)}
 ST = {"yangi": "🆕 ko'rib chiqilmoqda", "javob": "💬 javob berildi", "yopildi": "✅ yopildi"}
 
 
 class Mj(StatesGroup):
     text = State()
     answer = State()
+    staff = State()
 
 
 async def _sender(s, tg: int):
@@ -53,6 +55,37 @@ async def start(m: Message, state: FSMContext) -> None:
     await _menu(m, m.from_user.id)
 
 
+@router.message(F.text == K.B_TOBOSS)
+async def staff_start(m: Message, state: FSMContext) -> None:
+    await state.clear()
+    async with Session() as s:
+        who = await S.who_by_tg(s, m.from_user.id)
+    if not who.staff or who.staff.current_role == "rahbar":
+        return
+    await state.set_state(Mj.staff)
+    await m.answer("🗣 <b>Rahbarga yozish</b>\n\nTaklif, savol, shikoyat yoki muammoni yozing — murojaat <b>faqat rahbarga</b> boradi, "
+                   "javob shu yerga keladi.\n\n<i>Matn, rasm yoki ovozli xabar yuborishingiz mumkin.</i>",
+                   reply_markup=IM(inline_keyboard=[[IB(text="📂 Mening murojaatlarim", callback_data="mjl")]]))
+
+
+@router.message(Mj.staff, (F.text & ~F.text.in_(K.menu_texts())) | F.photo | F.voice | F.document)
+async def staff_save(m: Message, state: FSMContext, bot: Bot) -> None:
+    await state.clear()
+    fid = kind = None
+    if m.photo:
+        fid, kind = m.photo[-1].file_id, "photo"
+    elif m.voice:
+        fid, kind = m.voice.file_id, "voice"
+    elif m.document:
+        fid, kind = m.document.file_id, "document"
+    r = await submit_staff_murojaat(bot, m.from_user.id, (m.text or m.caption or ""), fid, kind)
+    if r.get("err"):
+        await m.answer(r["err"])
+        return
+    await m.answer(f"✅ Murojaatingiz rahbarga yuborildi — <b>№{r['id']}</b>.\nJavob shu yerga keladi.",
+                   reply_markup=IM(inline_keyboard=[[IB(text="📂 Mening murojaatlarim", callback_data="mjl")]]))
+
+
 @router.callback_query(F.data == "mjopen")
 async def open_from_hint(c: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
@@ -67,7 +100,7 @@ async def _menu(m: Message, tg: int) -> None:
             return
         mine = list((await s.execute(select(Murojaat).where(Murojaat.from_tg == tg)
                                      .order_by(Murojaat.id.desc()).limit(5))).scalars())
-    boss = [k for k in CATS if k != "ustoz"]
+    boss = [k for k in PARENT_CATS if k != "ustoz"]
     rows = [[IB(text="👨‍🏫 Ustozga yozish", callback_data="mjc:ustoz")]]
     rows += [[IB(text=CATS[k], callback_data=f"mjc:{k}") for k in boss[i:i + 2]] for i in range(0, len(boss), 2)]
     if mine:
@@ -174,7 +207,7 @@ async def save(m: Message, state: FSMContext, bot: Bot) -> None:
 async def submit_murojaat(bot: Bot, tg: int, cat: str, kid: int | None, to: int | None, text: str,
                           fid: str | None = None, kind: str | None = None) -> dict:
     """Ota-ona/o'quvchi murojaat yuboradi (bot ham, Mini App ham). Faqat o'z farzandi haqida; «ustoz» — faqat farzandining ustoziga."""
-    if cat not in CATS:
+    if cat not in PARENT_CATS:
         return {"err": "Murojaat turi noto'g'ri."}
     text = (text or "").strip()[:3000]
     if not text and not fid:
@@ -203,6 +236,29 @@ async def submit_murojaat(bot: Bot, tg: int, cat: str, kid: int | None, to: int 
     for r in dict.fromkeys(recipients):
         await _deliver(bot, r, mj, head)
     return {"ok": True, "id": mid}
+
+
+async def submit_staff_murojaat(bot: Bot, tg: int, text: str, fid: str | None = None, kind: str | None = None) -> dict:
+    """Har qanday xodim (rahbardan tashqari) rahbarga yozadi: taklif, savol, shikoyat, muammo (bot ham, Mini App ham)."""
+    text = (text or "").strip()[:3000]
+    if not text and not fid:
+        return {"err": "Murojaat matnini yozing."}
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.staff or not who.staff.active:
+            return {"err": "Bu bo'lim markaz xodimlari uchun."}
+        if who.staff.current_role == "rahbar":
+            return {"err": "Rahbar o'ziga yozmaydi."}
+        mj = Murojaat(from_tg=tg, category="xodim", text=text or None, file_id=fid, file_kind=kind)
+        s.add(mj)
+        await S.audit(s, who.staff, "xodim_murojaati")
+        await s.commit()
+        recipients = await _recipients(s, mj)
+        head = await _head(s, mj)
+        mid = mj.id
+    for r in dict.fromkeys(recipients):
+        await _deliver(bot, r, mj, head)
+    return {"ok": True, "id": mid, "sent": len(set(recipients))}
 
 
 async def _recipients(s, mj: Murojaat) -> list[int]:
@@ -235,9 +291,12 @@ async def _head(s, mj: Murojaat) -> str:
     p = await s.get(Parent, mj.parent_id) if mj.parent_id else None
     st = await s.get(Student, mj.student_id) if mj.student_id else None
     who = (p.full_name or p.phone) if p else "O'quvchi"
+    if mj.category == "xodim":
+        sf = (await s.execute(select(Staff).where(Staff.tg_id == mj.from_tg))).scalars().first()
+        who = f"{sf.full_name} ({S.ROLE_TITLES.get(sf.current_role, sf.current_role)})" if sf else "Xodim"
     t = await s.get(Staff, mj.to_staff_id) if mj.to_staff_id else None
     return (f"✉️ <b>Murojaat №{mj.id}</b> · {CATS[mj.category]}" + (f" → {t.full_name}" if t else "")
-            + f"\nKimdan: {who}" + (f" ({p.phone})" if p and p.full_name else "")
+            + f"\nKimdan: {who}" + (f" ({p.phone})" if p and p.full_name and mj.category != "xodim" else "")
             + (f"\nO'quvchi: {st.full_name}" if st else "") + (f"\n\n{mj.text}" if mj.text else ""))
 
 

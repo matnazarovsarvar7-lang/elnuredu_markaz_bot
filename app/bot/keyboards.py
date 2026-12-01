@@ -33,6 +33,7 @@ B_STOCK = "📦 Ombor"
 B_RATING = "🏆 Reyting"
 B_APPEAL = "✉️ Murojaat"
 B_APPEALS = "📨 Murojaatlar"
+B_TOBOSS = "🗣 Rahbarga yozish"
 B_PRINT = "🖨 Chop etish"
 B_LIBRARY = "📚 Kutubxona"
 B_MOC = "🎓 Imtihonlar"
@@ -121,7 +122,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
         rows.append([B_ACHIEVE, B_PRINT])
         rows.append([B_MOC])
     rows.append([B_MY_TASKS, B_MY_SALARY])
-    rows.append(tail)
+    rows.append([B_TOBOSS] + tail)
     return _kb(rows)
 
 

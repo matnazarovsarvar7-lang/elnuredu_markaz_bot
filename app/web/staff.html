@@ -505,7 +505,17 @@ function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
   return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
-let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''};
+let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''}, MQW = {text: '', busy: false, msg: ''};
+function mqwText(v) { MQW.text = v; }
+async function mqwSend() {
+  const v = (MQW.text || '').trim(); if (v.length < 2) { MQW.msg = 'Murojaat matnini yozing'; render(); return; }
+  ask('Murojaat rahbarga yuborilsinmi?', async () => {
+    MQW.busy = true; render();
+    const r = await api('/o/api/off/mj/send', {text: v});
+    MQW = r.ok ? {text: '', busy: false, msg: `Yuborildi ✅ №${r.id}. Javob botga ham keladi.`} : {text: v, busy: false, msg: r.error || 'Xatolik'};
+    MQ = null; render();
+  });
+}
 async function loadMq() { const r = await api('/o/api/off/mj', {}); MQ = r.ok ? r : {items: [], new: 0, err: r.error || 'Xatolik'}; if (tab === 'mj') render(); }
 function mqText(id, v) { MQF.id = id; MQF.text = v; }
 function mqSend(id) {
@@ -529,7 +539,13 @@ function vMq() {
     ${x.text ? `<div style="white-space:pre-wrap;font-size:15px">${esc(x.text)}</div>` : ''}${x.file ? '<div class="sub">📎 Rasm/ovoz biriktirilgan — botda ochiladi.</div>' : ''}
     ${x.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(x.answer)}</div>` : ''}
     ${x.st === 'yangi' ? `<textarea rows="3" maxlength="2000" oninput="mqText(${x.id}, this.value)" placeholder="Javobingiz" style="${inp}">${MQF.id === x.id ? esc(MQF.text) : ''}</textarea><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${MQF.busy ? 'disabled' : ''} onclick="mqSend(${x.id})">Javob yuborish</button>` : `<div class="sub">${esc(x.stl)}</div>`}</section>`).join('');
-  return `<section class="hero"><div class="hk">Murojaatlar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${MQ.new}</span><span class="mut">ta javob kutmoqda</span></div></section>${msg}${cards || '<div class="empty">Murojaat yo‘q ✅</div>'}`;
+  const inp2 = inp;
+  const write = MQ.can_write ? `<section class="card"><div class="k">Rahbarga yozish</div><div class="sub">Taklif, savol, shikoyat yoki muammo — faqat rahbar ko‘radi.</div>
+    <textarea rows="4" maxlength="2000" oninput="mqwText(this.value)" placeholder="Murojaatingiz" style="${inp2}">${esc(MQW.text)}</textarea>
+    ${MQW.msg ? `<div class="sub">${esc(MQW.msg)}</div>` : ''}<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${MQW.busy ? 'disabled' : ''} onclick="mqwSend()">Rahbarga yuborish</button></section>
+    ${(MQ.mine || []).map((x) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Mening murojaatim №${x.id}</div><span class="badge ${x.stl.startsWith('💬') || x.stl.startsWith('✅') ? 'g' : ''}">${esc(x.date)}</span></div><div style="white-space:pre-wrap;font-size:15px">${esc(x.text)}</div>${x.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(x.answer)}</div>` : `<div class="sub">${esc(x.stl)}</div>`}</section>`).join('')}` : '';
+  if (MQ.can_write && !MQ.items.length) return write;
+  return write + `<section class="hero"><div class="hk">Murojaatlar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${MQ.new}</span><span class="mut">ta javob kutmoqda</span></div></section>${msg}${cards || '<div class="empty">Murojaat yo‘q ✅</div>'}`;
 }
 function vTalk() {
   if (['moliya', 'rahbar'].includes(D.role)) return vExp(); return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
@@ -730,13 +746,26 @@ function vBpay() {
 // ---- Nazoratlar (o'qish) ----
 let EXM = null;
 async function loadExm() { const r = await api('/o/api/st/exams', {}); EXM = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'exm') render(); }
+let EXMV = {id: 0, day: '', msg: ''};
+function exPick(id, v) { EXMV = {id, day: v, msg: ''}; }
+function exMove(id) {
+  if (EXMV.id !== id || !EXMV.day) { EXMV = {id, day: '', msg: 'Yangi kunni tanlang'}; render(); return; }
+  ask('Nazorat kuni o‘zgartirilsinmi? Guruh va ota-onalarga xabar boradi.', async () => {
+    const r = await api('/o/api/st/exam/move', {id, day: EXMV.day});
+    EXMV = {id: 0, day: '', msg: r.ok ? 'Kun o‘zgartirildi ✅ ' + r.new : (r.error || 'Xatolik')}; EXM = null; render();
+  });
+}
 function vExm() {
   if (EXM === null) { loadExm(); return '<div class="empty">Yuklanmoqda…</div>'; }
   if (EXM.err) return `<div class="priv" style="margin-top:14px"><span>${esc(EXM.err)}</span></div>`;
-  const plan = EXM.plan.map((e) => `<div class="row"><span>${esc(e.day)} · ${esc(e.group)}${e.monthly ? ' · oylik' : ''}</span><span class="badge">${esc(e.status)}</span></div>`).join('');
+  const sel = 'padding:10px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif;flex:1';
+  const plan = EXM.plan.map((e) => `<div class="row" style="flex-wrap:wrap"><span>${esc(e.day)} · ${esc(e.group)}${e.monthly ? ' · oylik' : ''}</span><span class="badge">${esc(e.status)}</span>
+    ${e.days.length ? `<div style="display:flex;gap:8px;width:100%"><select onchange="exPick(${e.id}, this.value)" style="${sel}"><option value="">Boshqa kunga ko‘chirish…</option>${e.days.map((d) => `<option value="${d.d}" ${EXMV.id === e.id && EXMV.day === d.d ? 'selected' : ''}>${esc(d.t)}</option>`).join('')}</select><button class="chip" onclick="exMove(${e.id})">Ko‘chirish</button></div>` : ''}</div>`).join('');
   const tests = EXM.tests.map((x) => `<div class="row"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${esc(x.topic)}</span></span><span class="badge">${esc(x.status)}</span></div>`).join('');
-  return `<section class="hero"><div class="hk">Nazoratlar</div><div class="mut">${EXM.role === 'rahbar' ? `Kelgan test so‘rovlari: <b>${EXM.requests}</b>` : 'Shu haftadagi nazoratlar va testlaringiz'}</div></section>
-    <section class="card"><div class="k">Shu haftadagi nazoratlar</div>${plan || '<div class="sub">Hozircha reja bo‘yicha nazorat yo‘q. Reja har yakshanba kechqurun tuziladi.</div>'}</section>
+  const msg = EXMV.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(EXMV.msg)}</span></div>` : '';
+  return `<section class="hero"><div class="hk">Nazoratlar</div><div class="mut">${EXM.role === 'rahbar' ? `Kelgan test so‘rovlari: <b>${EXM.requests}</b>` : 'Shu haftadagi nazoratlar va testlaringiz'}</div></section>${msg}
+    <section class="card"><div class="k">Shu haftadagi nazoratlar</div>${plan || '<div class="sub">Hozircha reja bo‘yicha nazorat yo‘q. Reja har yakshanba kechqurun tuziladi.</div>'}
+      <div class="sub">Yordamchisiz guruhda haftada 1 marta, yordamchi bor guruhda 2 marta; oyning oxirgi darsida oylik nazorat majburiy. Kunni shu hafta ichida o‘zgartirsa bo‘ladi, bugunga qo‘yib bo‘lmaydi.</div></section>
     <section class="card"><div class="k">Testlar holati</div>${tests || '<div class="sub">Hozircha test yo‘q.</div>'}</section>
     <div class="priv">${ic('shield')}<span>Test so‘rash, fayl yuklash va natija kiritish botda: «📝 Nazoratlar».</span></div>`;
 }
