@@ -149,7 +149,11 @@ async def got_phone(m: Message, state: FSMContext, bot: Bot) -> None:
             await m.answer("Farzandingiz ma'lumotlari (davomat, to'lov, baholar) markaz tomonidan saqlanadi va "
                            "faqat siz, farzandingiz va markaz xodimlariga ko'rinadi. Rozimisiz?",
                            reply_markup=K.consent_kb())
-        return await show_menu(m, who)
+        await show_menu(m, who)
+        if who.staff:
+            from app.bot.golive import welcome_new_staff
+            await welcome_new_staff(bot, who.staff)
+        return
     await open_cabinet(m, bot, name, first=True)
 
 

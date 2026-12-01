@@ -152,6 +152,9 @@ async def got_contact(m: Message) -> None:
                        "faqat siz, farzandingiz va markaz xodimlariga ko'rinadi. Rozimisiz?",
                        reply_markup=K.consent_kb())
     await show_menu(m, who)
+    if who.staff:
+        from app.bot.golive import welcome_new_staff
+        await welcome_new_staff(m.bot, who.staff)
 
 
 @router.callback_query(F.data == "consent")

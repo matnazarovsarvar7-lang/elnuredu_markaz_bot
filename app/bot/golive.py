@@ -5,7 +5,7 @@ ota-onalarga qarz eslatmasi ketmaydi. Rahbar «🚀 Haqiqiy ishni boshlash» ni 
 yozuvlari o'chiriladi (o'quvchilar, guruhlar, xodimlar, davomat, vazifa, testlar saqlanadi) va bot haqiqiy ishga o'tadi."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
@@ -120,7 +120,7 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
         for pat in LIKE:
             await s.execute(delete(Setting).where(Setting.key.like(pat)))
         row = await s.get(Setting, "sinov")
-        row.value = {"on": False, "ended_by": st.id}
+        row.value = {"on": False, "ended_by": st.id, "at": datetime.now().isoformat(timespec="seconds")}
         await S.audit(s, st, "haqiqiy_ish", deleted=dict((n, k) for n, k in cnt))
         await s.commit()
     await c.answer()
@@ -176,8 +176,42 @@ async def _celebrate(bot, boss_tg: int) -> None:
         name = (st.full_name or "").split()[-1] if st.full_name else ""
         try:
             await send_card(bot, st.tg_id, cards[role], launch_caption(name or "hamkasb", role))
+            await _mark_sent(st.id)
         except Exception:
             pass
+
+
+WELCOME_DAYS = 3        # ishga tushgandan keyin shu muddat ichida ulangan xodimga ham banner boradi
+
+
+async def _mark_sent(staff_id: int) -> None:
+    async with Session() as s:
+        if not await s.get(Setting, f"launch_sent_{staff_id}"):
+            s.add(Setting(key=f"launch_sent_{staff_id}", value={"at": datetime.now().isoformat(timespec="seconds")}))
+            await s.commit()
+
+
+async def welcome_new_staff(bot, st) -> bool:
+    """Xodim ishga tushgandan KEYIN (WELCOME_DAYS kun ichida) birinchi marta ulansa — unga ham tantanali banner.
+    Bir xodimga bir marta. Sinov rejimida yoki muddat o'tgan bo'lsa — yubormaydi."""
+    from app.bot.notify import send_card
+    if not st or not st.tg_id:
+        return False
+    async with Session() as s:
+        row = await s.get(Setting, "sinov")
+        v = (row.value or {}) if row else {}
+        if v.get("on", True) or not v.get("at"):
+            return False
+        if datetime.now() - datetime.fromisoformat(v["at"]) > timedelta(days=WELCOME_DAYS):
+            return False
+        if await s.get(Setting, f"launch_sent_{st.id}"):
+            return False
+    role = st.current_role or (st.role_list()[0] if st.role_list() else "oqituvchi")
+    name = (st.full_name or "").split()[-1] if st.full_name else "hamkasb"
+    ok = await send_card(bot, st.tg_id, launch_card(role), launch_caption(name, role))
+    if ok:
+        await _mark_sent(st.id)
+    return ok
 
 
 @router.message(F.text == K.B_LAUNCH)

@@ -47,3 +47,38 @@ async def test_celebrate_sends_personal_banner_to_each_staff(monkeypatch):
     cap = {g[0]: g[2] for g in got}
     assert "Sardor" in cap[1] and "davomat" in cap[1].lower() and "kassa" in cap[2].lower() and all(len(c) <= 1024 for c in cap.values())
     await eng.dispose()
+
+
+async def test_late_staff_get_banner_once_within_window(monkeypatch):
+    from datetime import datetime, timedelta
+    from app.db.models import Setting
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    monkeypatch.setattr(GL, "Session", sess)
+    got = []
+
+    async def fake(bot, tg, png, caption, **kw):
+        got.append(tg)
+        return True
+    from app.bot import notify
+    monkeypatch.setattr(notify, "send_card", fake)
+    async with sess() as s:
+        st = Staff(full_name="Yangi Xodim", tg_id=9, roles="oqituvchi", current_role="oqituvchi", phone="+998900000009")
+        s.add_all([st, Setting(key="sinov", value={"on": True})])
+        await s.commit()
+    assert not await GL.welcome_new_staff(object(), st)                 # sinov rejimi — yuborilmaydi
+    async with sess() as s:
+        (await s.get(Setting, "sinov")).value = {"on": False, "at": (datetime.now() - timedelta(days=2)).isoformat()}
+        await s.commit()
+    assert await GL.welcome_new_staff(object(), st)                      # 2 kun o'tgan — boradi
+    assert not await GL.welcome_new_staff(object(), st)                  # ikkinchi marta — yo'q
+    st2 = Staff(full_name="Kech Qolgan", tg_id=10, roles="admin", current_role="admin", phone="+998900000010")
+    async with sess() as s:
+        s.add(st2)
+        (await s.get(Setting, "sinov")).value = {"on": False, "at": (datetime.now() - timedelta(days=5)).isoformat()}
+        await s.commit()
+    assert not await GL.welcome_new_staff(object(), st2)                 # muddat o'tgan
+    assert got == [9]
+    await eng.dispose()
