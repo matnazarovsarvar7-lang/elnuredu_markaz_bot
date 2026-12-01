@@ -100,7 +100,7 @@ def prompt_kb(lid: int, given: bool = False) -> IM:
                                [IB(text="💬 Vazifaga izoh", callback_data=f"hwz:{lid}")],
                                [IB(text="🚫 Bugun vazifa yo'q", callback_data=f"hwn:{lid}")],
                                [IB(text="⭐ Baho qo'yish (ixtiyoriy)", callback_data=f"bh:{lid}")],
-                               [IB(text="🔔 Dars tugadi", callback_data=f"dz:{lid}")],
+                               [IB(text="🔔 Dars tugadi — ota-onaga xabar", callback_data=f"dz:{lid}")],
                                [IB(text="✏️ Davomat va vazifani tuzatish", callback_data=f"lfx:{lid}")]])
 
 
