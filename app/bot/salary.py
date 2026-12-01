@@ -42,6 +42,36 @@ async def _fund(s, key: str) -> int:
 
 
 # ================= 💰 Oyligim =================
+AV_ST = {"kutilmoqda": "⏳ rahbar tasdig'ini kutmoqda", "tasdiq": "✅ tasdiqlangan", "berildi": "💵 berildi (olganingizni tasdiqlang)",
+         "olindi": "✅ olindi", "rad": "❌ rad etilgan"}
+
+
+async def pay_view(s, st: Staff, n: datetime) -> dict:
+    """Xodim o'z oyligi ekrani. KUNLIK ISHLAB TOPILGAN SUMMA KO'RSATILMAYDI: faqat olingan avanslar va oy yopilgach
+    (so'nggi kun 14:00) chiqadigan oylik hisob. Summa faqat so'rov paytida (limit) ko'rinadi."""
+    month = PR.current_month(n)
+    avs = list((await s.execute(select(Payout).where(Payout.staff_id == st.id, Payout.month == month, Payout.kind == "avans")
+                                .order_by(Payout.id.desc()))).scalars())
+    taken = sum(a.amount for a in avs if a.status in ("tasdiq", "berildi", "olindi"))
+    _, _, can = await PR.avans_info(s, st, n)
+    prs = list((await s.execute(select(Payroll).where(Payroll.staff_id == st.id).order_by(Payroll.month.desc()).limit(12))).scalars())
+    slip = None
+    if prs:
+        pr = prs[0]
+        paid = await PR.payouts(s, st.id, pr.month, "oylik")
+        given = (await s.execute(select(Payout).where(Payout.staff_id == st.id, Payout.month == pr.month, Payout.kind == "oylik",
+                                                      Payout.status.in_(("berildi", "olindi"))))).scalars().first()
+        asked = (await s.execute(select(Payout.id).where(Payout.staff_id == st.id, Payout.month == pr.month,
+                                                         Payout.kind == "oylik_sorov", Payout.status == "kutilmoqda"))).first()
+        slip = {"month": pr.month, "lines": [list(x) for x in pr.lines], "gross": pr.gross, "avans": pr.avans, "bonus": pr.bonus,
+                "penalty": pr.penalty, "net": pr.net, "paid": bool(paid or given), "asked": bool(asked),
+                "can_ask": bool(pr.net > 0 and not (paid or given) and not asked)}
+    return {"month": month, "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
+                                       "date": f"{a.created_at:%d.%m}"} for a in avs],
+            "taken": taken, "can_avans": can > 0, "slip": slip,
+            "history": [{"month": p.month, "net": p.net} for p in prs[1:]]}
+
+
 @router.message(F.text == K.B_MY_SALARY)
 async def my_salary(m: Message) -> None:
     n = now()
@@ -50,39 +80,48 @@ async def my_salary(m: Message) -> None:
         st = who.staff
         if not st:
             return
-        month = PR.current_month(n)
-        start, _ = PR.period(month)
-        from calendar import monthrange
-        y_, m_ = map(int, month.split("-"))
-        e, lines = await PR.earned(s, st, start, n.replace(tzinfo=None) - PR.UTC_SHIFT,
-                                   min(1.0, n.day / monthrange(y_, m_)[1]))
-        _, taken, can = await PR.avans_info(s, st, n)
-        av_why = "" if can else await PR.avans_reason(s, st, n)
-        acc = int((await s.execute(select(func.coalesce(func.sum(BonusLedger.amount), 0)).where(
-            BonusLedger.staff_id == st.id, BonusLedger.status == "yigilmoqda"))).scalar())
-        prev = (await s.execute(select(Payroll).where(Payroll.staff_id == st.id).order_by(Payroll.month.desc())
-                                .limit(12))).scalars().all()
+        v = await pay_view(s, st, n)
         pts_lines = []
         for r in (st.roles or "").split(","):
             if r and r != "rahbar":
                 p, why = await PR.kpi_points(s, st, r, f"{n:%Y-%m}")
                 pts_lines.append(f"{S.ROLE_TITLES.get(r, r)}: <b>{p}</b> ball" + (f" ({'; '.join(why)})" if why else ""))
         monthly = await PR._pref_monthly(s, st.id)
-    out = [f"💰 <b>Oyligim · {month}</b> (hozirgacha)"]
-    out += [f"• {name}: {S.fmt_som(v)}" for name, v in lines] or ["• hozircha hisob yo'q"]
-    out += [f"Jami ishlab topilgan: <b>{S.fmt_som(e)}</b>", f"Olingan avans: {S.fmt_som(taken)}",
-            f"Avans olish mumkin: {S.fmt_som(can)}" if can else f"Avans: hozir mumkin emas — {av_why}",
-            "", "<b>Ballar (shu oy, taxminiy)</b>"] + (pts_lines or ["—"])
-    out.append(f"Yig'ilgan bonus/jarima: <b>{S.fmt_som(acc)}</b> — " + ("har oy beriladi" if monthly else "dekabr va iyunda beriladi"))
-    if prev:
-        out += ["", "<b>Oxirgi oylar</b>"] + [f"{p.month}: {S.fmt_som(p.net)} (hisob {S.fmt_som(p.gross)}"
-                                              + (f", bonus {S.fmt_som(p.bonus)}" if p.bonus else "")
-                                              + (f", jarima −{S.fmt_som(p.penalty)}" if p.penalty else "") + ")"
-                                              for p in prev]
-        out.append(f"Yil bo'yicha jami: {S.fmt_som(sum(p.net for p in prev))}")
-    kb = [[IB(text="💸 Avans so'rash", callback_data="av:new")]] if can else []
+    out = [f"💰 <b>Oyligim · {v['month']}</b>", "",
+           "Oylik hisobi oyning <b>so'nggi kuni 14:00</b> da chiqadi — shunda to'liq ko'rasiz. Oy davomida ishlagan summa ko'rsatilmaydi."]
+    out += ["", "<b>💸 Shu oy olgan avanslarim</b>"]
+    out += [f"• {a['date']} — {S.fmt_som(a['amount'])} · {a['stl']}" for a in v["avans"]] or ["• hali avans olinmagan"]
+    if v["avans"]:
+        out.append(f"Jami olingan: <b>{S.fmt_som(v['taken'])}</b>")
+    sl = v["slip"]
+    if sl:
+        out += ["", f"<b>📄 Oxirgi yopilgan oy — {sl['month']}</b>"] + [f"• {nm}: {S.fmt_som(x)}" for nm, x in sl["lines"]]
+        out.append(f"Hisoblandi: {S.fmt_som(sl['gross'])}")
+        if sl["avans"]:
+            out.append(f"Avans: −{S.fmt_som(sl['avans'])}")
+        if sl["bonus"]:
+            out.append(f"Bonus: +{S.fmt_som(sl['bonus'])}")
+        if sl["penalty"]:
+            out.append(f"Jarima: −{S.fmt_som(sl['penalty'])}")
+        out.append(f"<b>Qo'lga: {S.fmt_som(sl['net'])}</b> — " + ("✅ berilgan" if sl["paid"] else "⏳ so'rovingiz kutmoqda" if sl["asked"] else "hali berilmagan"))
+    if v["history"]:
+        out += ["", "<b>Oldingi oylar</b>"] + [f"{h['month']}: {S.fmt_som(h['net'])}" for h in v["history"]]
+    out += ["", "<b>Ballar (shu oy)</b>"] + (pts_lines or ["—"])
+    kb = [[IB(text="💸 Avans so'rash", callback_data="av:new")]]
+    if sl and sl["can_ask"]:
+        kb.append([IB(text=f"💰 {sl['month']} oyligini so'rash", callback_data="os:new")])
     kb.append([IB(text=("🔁 Bonusni 6 oyda olish" if monthly else "🔁 Bonusni har oy olish"), callback_data="bp:toggle")])
     await m.answer("\n".join(out), reply_markup=IM(inline_keyboard=kb))
+
+
+@router.callback_query(F.data == "os:new")
+async def salary_ask(c: CallbackQuery, bot: Bot) -> None:
+    r = await request_salary(bot, c.from_user.id)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer()
+    await c.message.answer(f"✅ {r['month']} oyligi so'rovi rahbarga yuborildi: {S.fmt_som(r['amount'])}. Berilgach xabar keladi.")
 
 
 @router.callback_query(F.data == "bp:toggle")
@@ -129,21 +168,18 @@ async def av_start(c: CallbackQuery, state: FSMContext) -> None:
     await c.message.answer(f"💸 Avans: ko'pi bilan {S.fmt_som(can)}. Qancha kerak?")
 
 
-@router.message(Av.amount)
-async def av_amount(m: Message, state: FSMContext, bot: Bot) -> None:
-    d = await state.get_data()
-    a = _amount(m.text)
-    if not a or a > d["can"]:
-        await m.answer(f"1 dan {S.fmt_som(d['can'])} gacha summa yozing.")
-        return
-    await state.clear()
+async def request_advance(bot: Bot, tg: int, a: int) -> dict:
+    """Xodim avans so'raydi (bot ham, Mini App ham). Rahbarga tasdiq tugmalari bilan boradi."""
     async with Session() as s:
-        who = await S.who_by_tg(s, m.from_user.id)
-        _, _, can = await PR.avans_info(s, who.staff, now())     # qayta tekshiruv (oraliqda boshqa so'rov bo'lgan bo'lsa)
+        who = await S.who_by_tg(s, tg)
+        if not who.staff or PR.has_role(who.staff, "rahbar"):
+            return {"err": "Avans so'rovi xodimlar uchun."}
+        _, _, can = await PR.avans_info(s, who.staff, now())
+        if a <= 0:
+            return {"err": "Summani yozing."}
         if a > can:
-            await m.answer(f"Hozir ko'pi bilan {S.fmt_som(can)} so'rash mumkin." if can else
-                           "Hozir avans so'rab bo'lmaydi: " + await PR.avans_reason(s, who.staff, now()))
-            return
+            return {"err": f"Hozir ko'pi bilan {S.fmt_som(can)} so'rash mumkin." if can else
+                    "Hozir avans so'rab bo'lmaydi: " + await PR.avans_reason(s, who.staff, now())}
         p = Payout(staff_id=who.staff.id, month=PR.current_month(now()), kind="avans", amount=a)
         s.add(p)
         await s.flush()
@@ -157,7 +193,6 @@ async def av_amount(m: Message, state: FSMContext, bot: Bot) -> None:
         cb, ml = await card_balance(s), await money_line(s)
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         pid, name = p.id, who.staff.full_name
-    await m.answer("✅ Avans so'rovi rahbarga yuborildi.")
     lock = ""
     if free is not None:
         allowed = int(max(0, free) * SPEND_SHARE)
@@ -167,6 +202,76 @@ async def av_amount(m: Message, state: FSMContext, bot: Bot) -> None:
         await send(bot, b, f"💸 <b>Avans so'rovi</b>\n{name}: {S.fmt_som(a)}{lock}"
                    + (f"\n{ml}" + (" — ⚠️ jamisi ham yetmaydi" if a > bb + (cb or 0) else "") if bb is not None else
                       "\n⚠️ Kassa hali ochilmagan (💼 Kassa → 🧮 Pulni sanab kiritish)"), reply_markup=kb)
+    return {"ok": True, "id": pid}
+
+
+@router.message(Av.amount)
+async def av_amount(m: Message, state: FSMContext, bot: Bot) -> None:
+    d = await state.get_data()
+    a = _amount(m.text)
+    if not a or a > d["can"]:
+        await m.answer(f"1 dan {S.fmt_som(d['can'])} gacha summa yozing.")
+        return
+    await state.clear()
+    r = await request_advance(bot, m.from_user.id, a)
+    await m.answer("✅ Avans so'rovi rahbarga yuborildi." if r.get("ok") else r["err"])
+
+
+async def request_salary(bot: Bot, tg: int) -> dict:
+    """Xodim yopilgan oy oyligini so'raydi (bot ham, Mini App ham). Rahbarga «Berish» tugmasi bilan boradi."""
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        st = who.staff
+        if not st or PR.has_role(st, "rahbar"):
+            return {"err": "Oylik so'rovi xodimlar uchun."}
+        pr = (await s.execute(select(Payroll).where(Payroll.staff_id == st.id).order_by(Payroll.month.desc()).limit(1))).scalar_one_or_none()
+        if not pr or pr.net <= 0:
+            return {"err": "Oylik hisobi oy so'nggi kuni 14:00 da yopilgach chiqadi. Hozircha so'rov yuborib bo'lmaydi."}
+        if await PR.payouts(s, st.id, pr.month, "oylik") or (await s.execute(select(Payout.id).where(
+                Payout.staff_id == st.id, Payout.month == pr.month, Payout.kind == "oylik"))).first():
+            return {"err": f"{pr.month} oyligi allaqachon berilgan."}
+        if (await s.execute(select(Payout.id).where(Payout.staff_id == st.id, Payout.month == pr.month,
+                                                    Payout.kind == "oylik_sorov", Payout.status == "kutilmoqda"))).first():
+            return {"err": "Oylik so'rovingiz rahbar ko'rib chiqishini kutmoqda."}
+        p = Payout(staff_id=st.id, month=pr.month, kind="oylik_sorov", amount=pr.net)
+        s.add(p)
+        await s.flush()
+        await S.audit(s, st, "oylik_sorov", month=pr.month, amount=pr.net)
+        await s.commit()
+        bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
+        pid, prid, name, month, net = p.id, pr.id, st.full_name, pr.month, pr.net
+    kb = IM(inline_keyboard=[[IB(text="💵 Berish", callback_data=f"pay:{prid}"), IB(text="❌ Rad", callback_data=f"osn:{pid}")]])
+    for b in bosses:
+        await send(bot, b, f"💰 <b>Oylik so'rovi</b>\n{name}: {month} oyligi — <b>{S.fmt_som(net)}</b>", reply_markup=kb)
+    return {"ok": True, "id": pid, "amount": net, "month": month}
+
+
+async def reject_salary_request(bot: Bot, tg: int, pid: int) -> dict:
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            return {"err": "Faqat rahbar."}
+        p = await s.get(Payout, pid)
+        if not p or p.kind != "oylik_sorov" or p.status != "kutilmoqda":
+            return {"err": "Allaqachon hal qilingan."}
+        p.status, p.approved_by = "rad", who.staff.id
+        await S.audit(s, who.staff, "oylik_sorov_rad", payout=p.id)
+        await s.commit()
+        st = await s.get(Staff, p.staff_id)
+        month = p.month
+    if st and st.tg_id:
+        await send(bot, st.tg_id, f"💰 {month} oyligi so'rovi hozircha qabul qilinmadi. Rahbar bilan bog'laning.")
+    return {"ok": True}
+
+
+@router.callback_query(F.data.startswith("osn:"))
+async def salary_req_reject(c: CallbackQuery, bot: Bot) -> None:
+    r = await reject_salary_request(bot, c.from_user.id, int(c.data.split(":")[1]))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer("Rad etildi")
+    await c.message.edit_text(c.message.html_text + "\n\n❌ Rad etildi")
 
 
 class Ag(StatesGroup):
@@ -241,6 +346,37 @@ async def av_give_cancel(c: CallbackQuery) -> None:
     await c.message.edit_text("Bekor qilindi.")
 
 
+async def give_advance(bot: Bot, tg: int, sid: int, amount: int, method: str) -> dict:
+    """Rahbar xodimga avansni o'zi beradi (bot ham, Mini App ham; PINni chaqiruvchi tekshiradi)."""
+    from app.bot.vault import boss_can_pay, money_line
+    if method not in MNAME:
+        return {"err": "To'lov usuli noto'g'ri"}
+    if amount <= 0:
+        return {"err": "Summani yozing."}
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            return {"err": "Faqat rahbar."}
+        st = await s.get(Staff, sid)
+        if not st or PR.has_role(st, "rahbar"):
+            return {"err": "Xodim topilmadi."}
+        why = await boss_can_pay(s, amount, method)
+        if why:
+            return {"err": why}
+        p = Payout(staff_id=st.id, month=PR.current_month(now()), kind="avans", amount=amount, status="berildi",
+                   approved_by=who.staff.id, given_at=now().replace(tzinfo=None), method=method)
+        s.add(p)
+        await s.flush()
+        await S.audit(s, who.staff, "avans_berildi_rahbar", staff=st.full_name, amount=amount)
+        await s.commit()
+        pid, stg, name = p.id, st.tg_id, st.full_name
+        ml = await money_line(s)
+    if stg:
+        await send(bot, stg, f"💸 Sizga {S.fmt_som(amount)} avans {MNAME[method]} berildi. Olgach tasdiqlang:",
+                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Oldim", callback_data=f"got:{pid}")]]))
+    return {"ok": True, "name": name, "ml": ml}
+
+
 @router.callback_query(F.data.startswith("avgy:"))
 async def av_give(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     from app.bot.pin import need_pin
@@ -262,24 +398,12 @@ async def av_give(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         return
     if await need_pin(c, state, int(a)):
         return
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        st = await s.get(Staff, int(sid))
-        p = Payout(staff_id=st.id, month=PR.current_month(now()), kind="avans", amount=int(a), status="berildi",
-                   approved_by=who.staff.id, given_at=now().replace(tzinfo=None), method=method)
-        s.add(p)
-        await s.flush()
-        await S.audit(s, who.staff, "avans_berildi_rahbar", staff=st.full_name, amount=int(a))
-        await s.commit()
-        pid, tg, name = p.id, st.tg_id, st.full_name
+    r = await give_advance(bot, c.from_user.id, int(sid), int(a), method)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
     await c.answer("Saqlandi")
-    from app.bot.vault import money_line
-    async with Session() as s:
-        ml = await money_line(s)
-    await c.message.edit_text(f"✅ {name}: {S.fmt_som(int(a))} avans {MNAME[method]} berildi. Oy oxirida oylikdan ushlanadi.\n{ml}")
-    if tg:
-        await send(bot, tg, f"💸 Sizga {S.fmt_som(int(a))} avans {MNAME[method]} berildi. Olgach tasdiqlang:",
-                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Oldim", callback_data=f"got:{pid}")]]))
+    await c.message.edit_text(f"✅ {r['name']}: {S.fmt_som(int(a))} avans {MNAME[method]} berildi. Oy oxirida oylikdan ushlanadi.\n{r['ml']}")
 
 
 @router.callback_query(F.data.startswith(("avy:", "avn:")))
@@ -346,12 +470,29 @@ async def decide_advance(bot: Bot, tg: int, pid: int, ok: bool, method: str = "n
             "note": (f"\n\n✅ Tasdiqlandi va {MNAME[method]} berildi\n{ml}" if ok else "\n\n❌ Rad etildi")}
 
 
-@router.callback_query(F.data.startswith("got:"))
-async def got_money(c: CallbackQuery) -> None:
+async def confirm_received(tg: int, pid: int) -> dict:
+    """Xodim pulni olganini tasdiqlaydi (faqat o'ziga berilgan, berilgan holatdagi to'lov)."""
     async with Session() as s:
-        p = await s.get(Payout, int(c.data.split(":")[1]))
+        who = await S.who_by_tg(s, tg)
+        p = await s.get(Payout, pid)
+        if not who.staff or not p or p.staff_id != who.staff.id:
+            return {"err": "Topilmadi."}
+        if p.status == "olindi":
+            return {"ok": True}
+        if p.status != "berildi":
+            return {"err": "Bu pul hali berilmagan."}
         p.status, p.received_at = "olindi", now().replace(tzinfo=None)
         await s.commit()
+    return {"ok": True}
+
+
+@router.callback_query(F.data.startswith("got:"))
+async def got_money(c: CallbackQuery) -> None:
+    r = await confirm_received(c.from_user.id, int(c.data.split(":")[1]))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer()
     await c.message.edit_text(c.message.html_text + "\n\n✅ Oldim")
 
 
@@ -460,10 +601,61 @@ def _slip(pr: Payroll) -> str:
     return "\n".join(lines)
 
 
+async def _salary_block(s, pr: Payroll, method: str) -> str | None:
+    """Oylik berishga to'siq (fond/kassada pul yetmasa) — matn yoki None."""
+    from app.bot.vault import boss_can_pay
+    if await s.get(Setting, f"dist_{pr.month}"):         # oy taqsimlangan — oylik "Oylik zaxirasi" fondidan
+        from app.bot.funds import balance
+        fb = await balance(s, "oylik")
+        return None if pr.net <= fb else (f"Oylik zaxirasida pul yetarli emas. Qoldiq: {S.fmt_som(fb)}, "
+                                          f"kerak: {S.fmt_som(pr.net)}. Fondlar → ➖ yoki kassadan to'ldiring.")
+    return await boss_can_pay(s, pr.net, method)
+
+
+async def give_salary(bot: Bot, tg: int, prid: int, method: str) -> dict:
+    """Rahbar yopilgan oy oyligini beradi (bot ham, Mini App ham; PINni chaqiruvchi tekshiradi)."""
+    from app.bot.vault import money_line
+    if method not in MNAME:
+        return {"err": "To'lov usuli noto'g'ri"}
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            return {"err": "Faqat rahbar."}
+        pr = await s.get(Payroll, prid)
+        if not pr:
+            return {"err": "Oylik hisobi topilmadi."}
+        exists = (await s.execute(select(Payout.id).where(Payout.staff_id == pr.staff_id, Payout.month == pr.month,
+                                                          Payout.kind == "oylik"))).first()
+        if exists:
+            return {"err": "Allaqachon berilgan."}
+        why = await _salary_block(s, pr, method)
+        if why:
+            return {"err": why}
+        fund_paid = bool(await s.get(Setting, f"dist_{pr.month}"))
+        p = Payout(staff_id=pr.staff_id, month=pr.month, kind="oylik", amount=pr.net, status="berildi",
+                   approved_by=who.staff.id, given_at=now().replace(tzinfo=None), method="fond" if fund_paid else method)
+        s.add(p)
+        stf = await s.get(Staff, pr.staff_id)
+        if fund_paid:
+            from app.bot.funds import fund_move
+            await fund_move(s, "oylik", None, pr.net, f"Oylik {pr.month}: {stf.full_name} ({MNAME[method]})", who.staff.id)
+        for rq in (await s.execute(select(Payout).where(Payout.staff_id == pr.staff_id, Payout.month == pr.month,
+                                                        Payout.kind == "oylik_sorov", Payout.status == "kutilmoqda"))).scalars():
+            rq.status, rq.approved_by = "tasdiq", who.staff.id          # so'rov bajarildi
+        await s.flush()
+        await S.audit(s, who.staff, "oylik_berildi", staff=pr.staff_id, amount=pr.net)
+        await s.commit()
+        pid, amt, month, name, stg = p.id, pr.net, pr.month, stf.full_name, stf.tg_id
+        ml = await money_line(s)
+    if stg:
+        await send(bot, stg, f"💰 {month} oyligi {S.fmt_som(amt)} {MNAME[method]} berildi. Olgach tasdiqlang:",
+                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Oldim", callback_data=f"got:{pid}")]]))
+    return {"ok": True, "name": name, "amount": amt, "month": month, "ml": ml}
+
+
 @router.callback_query(F.data.startswith("pay:"))
 async def salary_given(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     from app.bot.pin import need_pin
-    from app.bot.vault import boss_can_pay
     parts = c.data.split(":")
     if len(parts) == 2:
         async with Session() as s:
@@ -474,55 +666,22 @@ async def salary_given(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     method = parts[2]
     async with Session() as s:
         pr = await s.get(Payroll, int(parts[1]))
-        from_fund = bool(pr and await s.get(Setting, f"dist_{pr.month}"))
-        if from_fund:                  # oy taqsimlangan — oylik "Oylik zaxirasi" fondidan
-            from app.bot.funds import balance
-            fb = await balance(s, "oylik")
-            why = None if pr.net <= fb else (f"Oylik zaxirasida pul yetarli emas. Qoldiq: {S.fmt_som(fb)}, "
-                                             f"kerak: {S.fmt_som(pr.net)}. Fondlar → ➖ yoki kassadan to'ldiring.")
-        else:
-            why = await boss_can_pay(s, pr.net, method) if pr else None
+        why = await _salary_block(s, pr, method) if pr else None
     if why:
         await c.answer(why, show_alert=True)
         return
     if await need_pin(c, state, pr.net if pr else None):
         return
-    async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        if not (who.staff and who.staff.current_role == "rahbar"):
-            await c.answer("Faqat rahbar.", show_alert=True)
-            return
-        pr = await s.get(Payroll, int(parts[1]))
-        exists = (await s.execute(select(Payout.id).where(Payout.staff_id == pr.staff_id, Payout.month == pr.month,
-                                                          Payout.kind == "oylik"))).first()
-        if exists:
-            await c.answer("Allaqachon berilgan.", show_alert=True)
-            return
-        fund_paid = bool(await s.get(Setting, f"dist_{pr.month}"))
-        p = Payout(staff_id=pr.staff_id, month=pr.month, kind="oylik", amount=pr.net, status="berildi",
-                   approved_by=who.staff.id, given_at=now().replace(tzinfo=None), method="fond" if fund_paid else method)
-        s.add(p)
-        if fund_paid:
-            from app.bot.funds import fund_move
-            stf = await s.get(Staff, pr.staff_id)
-            await fund_move(s, "oylik", None, pr.net, f"Oylik {pr.month}: {stf.full_name} ({MNAME[method]})", who.staff.id)
-        await s.flush()
-        await S.audit(s, who.staff, "oylik_berildi", staff=pr.staff_id, amount=pr.net)
-        await s.commit()
-        st = await s.get(Staff, pr.staff_id)
-        pid, amt = p.id, pr.net
-    await c.answer(f"{st.full_name}: berildi")
+    r = await give_salary(bot, c.from_user.id, int(parts[1]), method)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    await c.answer(f"{r['name']}: berildi")
     try:
         await c.message.edit_reply_markup(reply_markup=None)
     except Exception:
         pass
-    from app.bot.vault import money_line
-    async with Session() as s:
-        ml = await money_line(s)
-    await c.message.answer(f"✅ {st.full_name}: {pr.month} oyligi {S.fmt_som(amt)} {MNAME[method]} berildi.\n{ml}")
-    if st.tg_id:
-        await send(bot, st.tg_id, f"💰 {pr.month} oyligi {S.fmt_som(amt)} {MNAME[method]} berildi. Olgach tasdiqlang:",
-                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Oldim", callback_data=f"got:{pid}")]]))
+    await c.message.answer(f"✅ {r['name']}: {r['month']} oyligi {S.fmt_som(r['amount'])} {MNAME[method]} berildi.\n{r['ml']}")
 
 
 async def negative_notice(bot: Bot) -> None:

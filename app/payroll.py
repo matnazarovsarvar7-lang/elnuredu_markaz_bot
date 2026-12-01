@@ -414,5 +414,6 @@ async def avans_reason(s, st: Staff, now_local: datetime) -> str:
         Payout.status == "kutilmoqda"))).scalar())
     if pending:
         return f"{pending:,} so'mlik avans so'rovingiz rahbar tasdig'ini kutmoqda.".replace(",", " ")
-    return (f"Ishlab topilgan {e:,} so'mning {int(AVANS_RATIO * 100)}% i ({int(e * AVANS_RATIO):,}) olingan avans "
-            f"({taken:,}) va jarimalardan qolmadi yoki 10 000 so'mdan kam.").replace(",", " ")
+    # ishlab topilgan summa xodimga ko'rsatilmaydi — sabab raqamsiz
+    return (f"Avans ishlab topilgan summaning {int(AVANS_RATIO * 100)}% igacha beriladi; hozirgi limit tugagan, "
+            "olingan avans yoki jarimalar uni qoldirmagan.")

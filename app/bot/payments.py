@@ -890,6 +890,16 @@ async def pending_other(bot: Bot, chat: int) -> int:
         await send(bot, chat, f"💸 <b>Avans so'rovi</b>\n{nm}: {S.fmt_som(p.amount)}",
                    reply_markup=IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"avy:{p.id}"),
                                                      IB(text="❌ Rad", callback_data=f"avn:{p.id}")]]))
+    async with Session() as s:
+        from app.db.models import Payroll
+        oss = (await s.execute(select(Payout, Staff.full_name, Payroll.id).join(Staff, Staff.id == Payout.staff_id)
+                               .join(Payroll, (Payroll.staff_id == Payout.staff_id) & (Payroll.month == Payout.month))
+                               .where(Payout.status == "kutilmoqda", Payout.kind == "oylik_sorov"))).all()
+    for p, nm, prid in oss:
+        n += 1
+        await send(bot, chat, f"💰 <b>Oylik so'rovi</b>\n{nm}: {p.month} — {S.fmt_som(p.amount)}",
+                   reply_markup=IM(inline_keyboard=[[IB(text="💵 Berish", callback_data=f"pay:{prid}"),
+                                                     IB(text="❌ Rad", callback_data=f"osn:{p.id}")]]))
     for e, nm in exs:
         n += 1
         ok = f"xk:{e.id}" if e.source == "kichik" else f"xy:{e.id}"

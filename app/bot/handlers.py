@@ -227,9 +227,9 @@ async def _boss_waiting(msg: Message) -> None:
         hos = (await s.execute(select(func.count(CashHandover.id)).where(
             CashHandover.status == "kutilmoqda", CashHandover.to_kind == "rahbar"))).scalar()
         avs = (await s.execute(select(func.count(Payout.id)).where(
-            Payout.status == "kutilmoqda", Payout.kind == "avans"))).scalar()
+            Payout.status == "kutilmoqda", Payout.kind.in_(("avans", "oylik_sorov"))))).scalar()
         exs = (await s.execute(select(func.count(Expense.id)).where(Expense.status == "kutilmoqda"))).scalar()
-    items = [(pays, "to'lov cheki"), (hos, "topshirilgan pul"), (avs, "avans so'rovi"), (exs, "xarajat"),
+    items = [(pays, "to'lov cheki"), (hos, "topshirilgan pul"), (avs, "avans/oylik so'rovi"), (exs, "xarajat"),
              (tests, "test so'rovi")]
     items = [f"• {n} ta {t}" for n, t in items if n]
     if items:

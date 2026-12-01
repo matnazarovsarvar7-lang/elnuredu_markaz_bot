@@ -60,7 +60,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') BPY = null; if (t === 'exm') EXM = null; if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -310,7 +310,7 @@ function vPin() {
 }
 function btns(x) {
   const d = TDBUSY ? 'disabled' : '';
-  const yes = x.k === 'av'
+  const yes = (x.k === 'av' || x.k === 'os')
     ? x.methods.map((m) => `<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="decide('${x.key}', true, '${m}')">${m === 'naqd' ? 'Naqd berish' : 'Kartadan berish'}</button>`).join('')
     : `<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="decide('${x.key}', true)">${x.k === 'ho' ? 'Oldim' : x.k === 'exk' ? `Tasdiqlash (${som(x.need)} beraman)` : 'Tasdiqlash'}</button>`;
   const no = `<button class="btn" style="background:transparent;color:var(--navy)" ${d} onclick="decide('${x.key}', false)">${x.k === 'ho' ? 'Olmadim' : 'Rad etish'}</button>`;
@@ -497,9 +497,10 @@ function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
   if (r === 'rahbar') return [home, ['td', 'shield', 'Tasdiqlar'], ['pay', 'wallet', 'To‘lov'], mj, ['more', 'users', 'Boshqa']];
-  if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ['debt', 'doc', 'Qarz'], ['talk', 'chat', 'Xarajat'], mj];
-  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ['stu', 'users', 'O‘quvchi'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj];
-  return [home, ['pl', 'cal', 'Darslar'], ['exm', 'doc', 'Nazorat'], mj];
+  const my = ['my', 'wallet', 'Oyligim'];
+  if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ['debt', 'doc', 'Qarz'], ['talk', 'chat', 'Xarajat'], mj, my];
+  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ['stu', 'users', 'O‘quvchi'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj, my];
+  return [home, ['pl', 'cal', 'Darslar'], ['exm', 'doc', 'Nazorat'], mj, my];
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
@@ -729,18 +730,88 @@ function vOrg() {
 }
 
 // ---- Oylik hisob-kitob (faqat o'qish) ----
-let BPY = null, BPM = null;
+let BPY = null, BPM = null, BG = {busy: false, msg: '', err: '', pin: null, av: null};
+
+async function bgPost(path, body, pin) {
+  BG.busy = true; BG.err = ''; BG.msg = ''; render();
+  const r = await api(path, {...body, pin});
+  BG.busy = false;
+  if (r.pin) { BG.pin = {path, body, err: r.error || ''}; render(); return; }
+  BG.pin = null;
+  if (r.ok) { BG.msg = (path.endsWith('avans') ? 'Avans berildi: ' : 'Oylik berildi: ') + r.name + ' ✅'; BG.av = null; BPY = null; } else BG.err = r.error || 'Xatolik';
+  render();
+}
+function bgGive(pr, name, left, method) { ask(`${name}: ${som(left)} (${method === 'naqd' ? 'naqd' : 'karta'}) berilsinmi?`, () => bgPost('/o/api/boss/pay/give', {pr, method})); }
+function bgPinGo() { const v = document.getElementById('bgpin').value.trim(); if (v.length < 4 || !BG.pin) return; const p = BG.pin; bgPost(p.path, p.body, v); }
+function bgAv(sid, name) { BG.av = {sid, name, amount: ''}; BG.err = ''; render(); }
+function bgAvGo(method) {
+  const a = parseInt(String(BG.av.amount).replace(/\D/g, ''), 10); if (!a) { BG.err = 'Summani yozing'; render(); return; }
+  ask(`${BG.av.name}: ${som(a)} avans (${method === 'naqd' ? 'naqd' : 'karta'}) berilsinmi?`, () => bgPost('/o/api/boss/avans', {sid: BG.av.sid, amount: a, method}));
+}
+function vBg() {
+  const note = (BG.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(BG.msg)}</span></div>` : '') + (BG.err ? `<div class="priv" style="margin-top:14px;background:#F6DDD8"><span>${esc(BG.err)}</span></div>` : '');
+  const pin = BG.pin ? `<section class="card" style="border:2px solid var(--gold)"><div class="k">PIN kerak</div>${BG.pin.err ? `<div class="sub" style="color:#b3261e">${esc(BG.pin.err)}</div>` : ''}
+    <input id="bgpin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN" style="width:100%;font:600 22px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--line);margin:10px 0">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="bgPinGo()">Tasdiqlash</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="BG.pin=null;render()">Bekor</button></div></section>` : '';
+  const av = BG.av ? `<section class="card" style="border:2px solid var(--gold)"><div class="k">Avans · ${esc(BG.av.name)}</div><input inputmode="numeric" autocomplete="off" value="${esc(BG.av.amount)}" oninput="BG.av.amount=this.value" placeholder="Summa (so‘m)" style="width:100%;font:600 20px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);margin:10px 0">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="bgAvGo('naqd')">Naqd</button><button class="btn" onclick="bgAvGo('karta')">Karta</button></div>
+    <button class="btn" style="background:transparent;color:var(--navy);margin-top:10px" onclick="BG.av=null;render()">Bekor</button></section>` : '';
+  return note + pin + av;
+}
 async function loadBpy() { const r = await api('/o/api/boss/pay', {month: BPM}); BPY = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'bpay') render(); }
 function bpySet(m) { BPM = m; BPY = null; render(); }
 function vBpay() {
   if (BPY === null) { loadBpy(); return '<div class="empty">Yuklanmoqda…</div>'; }
   if (BPY.err) return `<div class="priv" style="margin-top:14px"><span>${esc(BPY.err)}</span></div>`;
   const tabs = BPY.months.length < 2 ? '' : `<div style="display:flex;gap:6px;margin-top:6px">${BPY.months.map((x) => `<button class="btn" style="padding:8px 4px;font-size:13px;${BPY.month === x.m ? 'background:var(--navy);color:#fff' : 'background:transparent;color:var(--navy)'}" onclick="bpySet('${x.m}')">${esc(x.t)}</button>`).join('')}</div>`;
-  const rows = BPY.rows.filter((r) => r.net > 0).map((r) => `<section class="card"><div class="k">${esc(r.name)} · ${esc(r.roles)}</div>${r.lines.map((l) => `<div class="row" style="padding-left:14px"><span class="mut" style="font-size:14px">${esc(l[0])}</span><span class="mut" style="font-size:14px">${som(l[1])}</span></div>`).join('')}
+  const rows = BPY.rows.filter((r) => r.net > 0).map((r) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(r.name)} · ${esc(r.roles)}</div>${r.sid ? `<button class="chip" onclick="bgAv(${r.sid}, '${esc(r.name).replace(/'/g, '')}')">Avans</button>` : ''}</div>${r.lines.map((l) => `<div class="row" style="padding-left:14px"><span class="mut" style="font-size:14px">${esc(l[0])}</span><span class="mut" style="font-size:14px">${som(l[1])}</span></div>`).join('')}
     <div class="row"><span>Hisoblandi</span><b>${som(r.gross)}</b></div>${r.avans ? `<div class="row"><span>Avans</span><span>−${som(r.avans)}</span></div>` : ''}${r.bonus ? `<div class="row"><span>Bonus</span><span>+${som(r.bonus)}</span></div>` : ''}${r.penalty ? `<div class="row"><span>Jarima</span><span>−${som(r.penalty)}</span></div>` : ''}
-    <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(r.net)}</b></div><div class="row"><span class="mut">Berilgan / qoldi</span><span class="badge ${r.left === 0 && r.net > 0 ? 'g' : ''}">${som(r.paid)} / ${som(r.left)}</span></div></section>`).join('');
-  return tabs + `<section class="hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 Fraunces,serif">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div></section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
-    <div class="priv">${ic('shield')}<span>Pulni berish botda: «💸 Oylik berish» (PIN bilan).</span></div>`;
+    <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(r.net)}</b></div><div class="row"><span class="mut">Berilgan / qoldi</span><span class="badge ${r.left === 0 && r.net > 0 ? 'g' : ''}">${som(r.paid)} / ${som(r.left)}</span></div>
+    ${BPY.closed && r.pr && r.left > 0 ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'naqd')">Naqd berish</button><button class="btn" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'karta')">Kartadan</button></div>` : ''}</section>`).join('');
+  return vBg() + tabs + `<section class="hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 Fraunces,serif">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div></section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
+    <div class="priv">${ic('shield')}<span>Oylik oy yopilgach (so‘nggi kun 14:00) beriladi. Katta summada PIN so‘raladi.</span></div>`;
+}
+
+
+// ---- Oyligim (xodim): faqat olingan avanslar; oylik oy yopilgach; summa faqat so'rovda ----
+let MY = null, MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''};
+async function loadMy() { const r = await api('/o/api/me/pay', {}); MY = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'my') render(); }
+async function myCall(path, body, okmsg) {
+  if (MYS.busy) return; MYS.busy = true; MYS.err = ''; MYS.msg = ''; render();
+  const r = await api('/o/api/me/pay/' + path, body || {});
+  MYS.busy = false;
+  if (r.ok) { MYS.msg = okmsg(r); MYS.av = false; MYS.amount = ''; MY = null; } else MYS.err = r.error || 'Xatolik';
+  render();
+}
+async function myAvStart() {
+  const r = await api('/o/api/me/pay/start', {});
+  if (!r.ok) { MYS.err = r.error || 'Xatolik'; render(); return; }
+  MYS.av = r.can; MYS.why = r.why || ''; MYS.err = r.can ? '' : (r.why || 'Hozir avans so‘rab bo‘lmaydi'); render();
+}
+function myAvSend() { const a = parseInt(String(MYS.amount).replace(/\D/g, ''), 10); if (!a) { MYS.err = 'Summani yozing'; render(); return; } ask(`${som(a)} avans so‘ralsinmi?`, () => myCall('avans', {amount: a}, () => 'Avans so‘rovi rahbarga yuborildi ✅')); }
+function mySalaryAsk() { ask('Oylikni so‘raysizmi? Rahbarga yuboriladi.', () => myCall('salary', {}, (r) => `Oylik so‘rovi yuborildi: ${som(r.amount)} ✅`)); }
+function myGot(id) { ask('Pulni oldingizmi?', () => myCall('got', {id}, () => 'Rahmat, tasdiqlandi ✅')); }
+function vMy() {
+  if (MY === null) { loadMy(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (MY.err) return `<div class="priv" style="margin-top:14px"><span>${esc(MY.err)}</span></div>`;
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:600 20px Inter,sans-serif;margin-top:8px';
+  const note = (MYS.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(MYS.msg)}</span></div>` : '') + (MYS.err ? `<div class="priv" style="margin-top:14px;background:#F6DDD8"><span>${esc(MYS.err)}</span></div>` : '');
+  const d = MYS.busy ? 'disabled' : '';
+  const stc = {tasdiq: 'g', berildi: 'g', olindi: 'g', rad: 'r'};
+  const avs = MY.avans.map((a) => `<div class="row"><span>${esc(a.date)} · ${som(a.amount)}</span><span style="display:flex;gap:8px;align-items:center"><span class="badge ${stc[a.st] || 'n'}">${esc(a.stl)}</span>${a.st === 'tasdiq' || a.st === 'berildi' ? `<button class="chip" ${d} onclick="myGot(${a.id})">Oldim</button>` : ''}</span></div>`).join('');
+  const form = MYS.av ? `<section class="card"><div class="k">Avans so‘rash</div><input id="myam" inputmode="numeric" autocomplete="off" value="${esc(MYS.amount)}" oninput="MYS.amount=this.value" placeholder="Summa (so‘m)" style="${inp}">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="myAvSend()">Yuborish</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="MYS.av=false;render()">Bekor</button></div></section>`
+    : `<button class="btn" style="margin-top:14px" ${d} onclick="myAvStart()">Avans so‘rash</button>`;
+  const sl = MY.slip;
+  const slip = sl ? `<section class="card"><div class="k">Oylik hisobi · ${esc(sl.month)}</div>${sl.lines.map((l) => `<div class="row" style="padding-left:14px"><span class="mut" style="font-size:14px">${esc(l[0])}</span><span class="mut" style="font-size:14px">${som(l[1])}</span></div>`).join('')}
+    <div class="row"><span>Hisoblandi</span><b>${som(sl.gross)}</b></div>${sl.avans ? `<div class="row"><span>Avans</span><span>−${som(sl.avans)}</span></div>` : ''}${sl.bonus ? `<div class="row"><span>Bonus</span><span>+${som(sl.bonus)}</span></div>` : ''}${sl.penalty ? `<div class="row"><span>Jarima</span><span>−${som(sl.penalty)}</span></div>` : ''}
+    <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(sl.net)}</b></div>
+    <div class="row"><span class="mut">Holati</span><span class="badge ${sl.paid ? 'g' : ''}">${sl.paid ? 'Berilgan' : sl.asked ? 'So‘rov kutmoqda' : 'Berilmagan'}</span></div>
+    ${sl.can_ask ? `<button class="btn" style="margin-top:10px;background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="mySalaryAsk()">Oylikni so‘rash</button>` : ''}</section>` : '';
+  const hist = MY.history.length ? `<section class="card"><div class="k">Oldingi oylar</div>${MY.history.map((h) => `<div class="row"><span>${esc(h.month)}</span><b>${som(h.net)}</b></div>`).join('')}</section>` : '';
+  return `${note}<section class="hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 Fraunces,serif">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
+    <section class="card"><div class="k">Avanslarim</div>${avs || '<div class="sub">Hali avans olinmagan</div>'}</section>${form}${slip}${hist}
+    <div class="priv">${ic('shield')}<span>Kunlik ishlagan summa ko‘rsatilmaydi — u faqat so‘rov yuborganingizda tekshiriladi.</span></div>`;
 }
 
 // ---- Nazoratlar (o'qish) ----
@@ -811,7 +882,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

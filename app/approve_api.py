@@ -2,7 +2,7 @@
 
 POST /o/api/boss/pending — {init}: kutilayotgan to'lovlar (faqat rahbar)
 POST /o/api/boss/decide  — {init, k, p, ok, method?, pin?}: bot tugmasi bilan bir xil mantiq
-    k: pay (to'lov) | ho (topshirilgan pul) | av (avans) | ex (xarajat) | exk (xarajat + kichik kassaga pul berish)
+    k: pay (to'lov) | ho (topshirilgan pul) | av (avans) | os (oylik so'rovi) | ex (xarajat) | exk (xarajat + kichik kassaga pul berish)
     Katta summada (PIN o'rnatilgan bo'lsa) PIN so'raladi: javob {"ok": false, "pin": true}; 5 xato — 15 daqiqa blok.
 GET  /o/api/boss/receipt — p, u, e, t: imzoli (10 daqiqa) chek rasmi
 
@@ -89,6 +89,9 @@ async def extra(req: web.Request) -> web.Response:
         for a in (await s.execute(select(Payout).where(Payout.status == "kutilmoqda", Payout.kind == "avans"))).scalars():
             out.append({"k": "av", "p": a.id, "title": "Avans so'rovi", "who": names.get(a.staff_id, "—"),
                         "amount": a.amount, "sub": a.month, "methods": ["naqd", "karta"]})
+        for a in (await s.execute(select(Payout).where(Payout.status == "kutilmoqda", Payout.kind == "oylik_sorov"))).scalars():
+            out.append({"k": "os", "p": a.id, "title": "Oylik so'rovi", "who": names.get(a.staff_id, "—"),
+                        "amount": a.amount, "sub": a.month, "methods": ["naqd", "karta"]})
         for e in (await s.execute(select(Expense).where(Expense.status == "kutilmoqda"))).scalars():
             from app.bot.vault import petty_balance
             need = max(0, e.amount - (await petty_balance(s) or 0)) if e.source == "kichik" else 0
@@ -125,7 +128,7 @@ async def decide(req: web.Request) -> web.Response:
                 amt = sum(amt) if amt else None
             elif k == "ho":
                 h = await s.get(CashHandover, pid); amt = h.amount if h else None
-            elif k == "av":
+            elif k in ("av", "os"):
                 a = await s.get(Payout, pid); amt = a.amount if a else None
             elif k in ("ex", "exk"):
                 e = await s.get(Expense, pid); amt = e.amount if e else None
@@ -143,6 +146,8 @@ async def decide(req: web.Request) -> web.Response:
         r = await AP.handover(bot, tg, pid, ok)
     elif k == "av":
         r = await AP.advance(bot, tg, pid, ok, method)
+    elif k == "os":
+        r = await AP.salary_request(bot, tg, pid, ok, method)
     elif k in ("ex", "exk"):
         r = await AP.expense(bot, tg, pid, ok, topup=(k == "exk"))
     else:

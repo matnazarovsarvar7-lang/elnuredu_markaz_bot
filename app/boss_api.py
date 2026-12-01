@@ -1,6 +1,8 @@
 """Rahbar Mini App'da: oylik hisob-kitob (faqat o'qish; berish — botda, PIN bilan) va o'quvchi davomat tarixi + tahrirlash.
 
 POST /o/api/boss/pay — {init, month?}: har xodim hisobi, berilgan/qolgan
+POST /o/api/boss/pay/give — {init, pr, method, pin?}: yopilgan oy oyligini berish (botdagi `salary.give_salary`)
+POST /o/api/boss/avans — {init, sid, amount, method, pin?}: rahbar o'zi avans beradi (`salary.give_advance`)
 POST /o/api/boss/ath — {init, sid, eid?, month?}: o'quvchi guruhlari va tanlangan oy darslari (telefon yo'q)
 POST /o/api/boss/ate — {init, eid, lid, mark?, hw?, grade?, reason?}: bot bilan bir xil `att_history.apply_change`
 """
@@ -38,7 +40,7 @@ async def pay(req: web.Request) -> web.Response:
     month = BP.clamp_month(str(d.get("month") or ""), base)
     async with OA.Session() as s:
         data = await BP.month_rows(s, month)
-    rows = [{"name": r["staff"].full_name, "roles": r["roles"], "lines": [[n, v] for n, v in r["lines"]], "gross": r["gross"],
+    rows = [{"sid": r["staff"].id, "pr": r["pr_id"], "name": r["staff"].full_name, "roles": r["roles"], "lines": [[n, v] for n, v in r["lines"]], "gross": r["gross"],
              "avans": r["avans"], "bonus": r["bonus"], "penalty": r["penalty"], "net": r["net"], "paid": r["paid"],
              "left": r["left"], "estimate": r["estimate"]} for r in data["rows"]]
     months = BP.valid_months(base)
@@ -46,6 +48,72 @@ async def pay(req: web.Request) -> web.Response:
                               "rows": rows, "total": data["total"], "paid": data["paid"], "left": data["left"],
                               "months": [{"m": m, "t": BP.month_title(m)} for m in months]},
                              headers={"Cache-Control": "no-store"})
+
+
+async def _pin_gate(tg: int, d: dict, amount: int | None):
+    """PIN kerak bo'lsa va berilmagan/xato bo'lsa — javob; aks holda None (botdagi qoida bilan bir xil)."""
+    from app.bot.pin import check_pin, pin_needed
+    if await pin_needed(tg, amount):
+        pin = str(d.get("pin") or "")
+        if not pin:
+            return web.json_response({"ok": False, "pin": True})
+        good, why = await check_pin(tg, pin)
+        if not good:
+            return web.json_response({"ok": False, "pin": True, "error": why})
+    return None
+
+
+async def give(req: web.Request) -> web.Response:
+    from app.bot import salary as SAL
+    from app.db.models import Payroll
+    d, tg, err = await _boss(req)
+    if err is not None:
+        return err
+    try:
+        prid = int(d.get("pr"))
+    except (TypeError, ValueError):
+        return OA._err("Oylik hisobi topilmadi", 404)
+    method = str(d.get("method") or "naqd")
+    async with OA.Session() as s:
+        pr = await s.get(Payroll, prid)
+        why = await SAL._salary_block(s, pr, method) if pr else None
+    if pr is None:
+        return OA._err("Oylik hisobi topilmadi", 404)
+    if why:
+        return OA._err(why, 409)
+    gate = await _pin_gate(tg, d, pr.net)
+    if gate is not None:
+        return gate
+    r = await SAL.give_salary(req.app["bot"], tg, prid, method)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "name": r["name"], "amount": r["amount"]})
+
+
+async def avans(req: web.Request) -> web.Response:
+    from app.bot import salary as SAL
+    from app.bot.vault import boss_can_pay
+    d, tg, err = await _boss(req)
+    if err is not None:
+        return err
+    try:
+        sid, amount = int(d.get("sid")), int(d.get("amount"))
+    except (TypeError, ValueError):
+        return OA._err("Summani yozing", 400)
+    method = str(d.get("method") or "naqd")
+    if amount <= 0:
+        return OA._err("Summani yozing", 400)
+    async with OA.Session() as s:
+        why = await boss_can_pay(s, amount, method)
+    if why:
+        return OA._err(why, 409)
+    gate = await _pin_gate(tg, d, amount)
+    if gate is not None:
+        return gate
+    r = await SAL.give_advance(req.app["bot"], tg, sid, amount, method)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "name": r["name"]})
 
 
 async def ath(req: web.Request) -> web.Response:
@@ -110,5 +178,7 @@ async def ate(req: web.Request) -> web.Response:
 
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/boss/pay", pay)
+    app.router.add_post("/o/api/boss/pay/give", give)
+    app.router.add_post("/o/api/boss/avans", avans)
     app.router.add_post("/o/api/boss/ath", ath)
     app.router.add_post("/o/api/boss/ate", ate)

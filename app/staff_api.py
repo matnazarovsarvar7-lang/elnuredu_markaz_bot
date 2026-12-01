@@ -70,7 +70,7 @@ async def _income(s, t) -> int:
 async def _waiting(s) -> dict:
     hos = (await s.execute(select(func.count(CashHandover.id)).where(
         CashHandover.status == "kutilmoqda", CashHandover.to_kind == "rahbar"))).scalar() or 0
-    avs = (await s.execute(select(func.count(Payout.id)).where(Payout.status == "kutilmoqda", Payout.kind == "avans"))).scalar() or 0
+    avs = (await s.execute(select(func.count(Payout.id)).where(Payout.status == "kutilmoqda", Payout.kind.in_(("avans", "oylik_sorov"))))).scalar() or 0
     exs = (await s.execute(select(func.count(Expense.id)).where(Expense.status == "kutilmoqda"))).scalar() or 0
     pays = len(await S.pending_payments(s))
     tests = (await s.execute(select(func.count(Test.id)).where(Test.status.in_(("sorov", "qaytarildi"))))).scalar() or 0

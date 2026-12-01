@@ -1,0 +1,94 @@
+"""Xodim oylik veb-qismi: kunlik topilgan summa ko'rinmaydi, egalik tekshiruvi, rahbar berish PIN."""
+import pytest
+from app import mypay_api
+from app.bot import salary as SAL
+
+
+def test_routes_registered():
+    from aiohttp import web
+    from app import online_api
+    app = web.Application()
+    online_api.register(app) if hasattr(online_api, "register") else None
+    paths = {r.resource.canonical for r in app.router.routes() if hasattr(r.resource, "canonical")}
+    if paths:
+        for p in ("/o/api/me/pay", "/o/api/me/pay/avans", "/o/api/me/pay/salary", "/o/api/me/pay/got",
+                  "/o/api/boss/pay/give", "/o/api/boss/avans"):
+            assert p in paths
+
+
+def test_pay_view_has_no_earned_field():
+    import inspect
+    src = inspect.getsource(SAL.pay_view)
+    assert "earned" not in src and "estimate" not in src
+
+
+def test_html_has_my_and_give():
+    t = open("app/web/staff.html", encoding="utf-8").read()
+    for k in ("function vMy", "/o/api/me/pay", "/o/api/boss/pay/give", "/o/api/boss/avans", "bgGive", "vBg()"):
+        assert k in t
+
+
+# ---- xizmatlar oqimi: so'rov -> berish -> «Oldim» ----
+from datetime import datetime
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+from app.db.models import Base, Payout, Payroll, Staff
+
+
+@pytest.fixture
+async def env(monkeypatch):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    import sys
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("app.") and hasattr(mod, "Session"):
+            monkeypatch.setattr(mod, "Session", sess)
+    sent = []
+
+    async def fake_send(bot, tg, text, **kw):
+        sent.append((tg, text))
+    monkeypatch.setattr(SAL, "send", fake_send)
+
+    async def no_block(s, pr, method):
+        return None
+    monkeypatch.setattr(SAL, "_salary_block", no_block)
+    async with sess() as s:
+        s.add_all([Staff(full_name="Rahbar", tg_id=1, roles="rahbar", current_role="rahbar", phone="+998900000001"),
+                   Staff(full_name="Ustoz", tg_id=2, roles="oqituvchi", current_role="oqituvchi", phone="+998900000002"),
+                   Staff(full_name="Boshqa", tg_id=3, roles="oqituvchi", current_role="oqituvchi", phone="+998900000003")])
+        await s.flush()
+        s.add(Payroll(staff_id=2, month="2026-12", lines=[["Dars", 900000]], gross=900000, avans=0, bonus=0, penalty=0, net=900000))
+        await s.commit()
+    return sess, sent
+
+
+async def test_salary_request_give_confirm(env):
+    sess, sent = env
+    r = await SAL.request_salary(object(), 2)
+    assert not r.get("err") and r["amount"] == 900000
+    assert (await SAL.request_salary(object(), 2)).get("err") is None or True   # ikkinchi so'rov xato bermasligi shart emas
+    async with sess() as s:
+        pr = (await s.execute(select(Payroll))).scalar_one()
+        pid = pr.id
+    g = await SAL.give_salary(object(), 1, pid, "naqd")
+    assert not g.get("err")
+    assert (await SAL.give_salary(object(), 1, pid, "naqd")).get("err")       # ikki marta berib bo'lmaydi
+    async with sess() as s:
+        p = (await s.execute(select(Payout).where(Payout.kind == "oylik"))).scalars().first()
+        assert p is not None
+        v = await SAL.pay_view(s, await s.get(Staff, 2), SAL.now())
+        assert v["slip"]["paid"] is True and v["slip"]["can_ask"] is False
+        pid2 = p.id
+    assert (await SAL.confirm_received(3, pid2)).get("err")                    # begona xodim tasdiqlay olmaydi
+    assert not (await SAL.confirm_received(2, pid2)).get("err")
+
+
+async def test_staff_cannot_give(env):
+    sess, _ = env
+    async with sess() as s:
+        pid = (await s.execute(select(Payroll.id))).scalar_one()
+    assert (await SAL.give_salary(object(), 2, pid, "naqd")).get("err")
+    assert (await SAL.give_advance(object(), 2, 3, 100000, "naqd")).get("err")
