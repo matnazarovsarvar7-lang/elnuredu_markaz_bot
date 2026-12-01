@@ -4,7 +4,8 @@ POST /o/api/fin/find    — {init, q}: o'quvchi qidirish (ism + guruh + ota-ona 
 POST /o/api/fin/student — {init, sid}: shu oydagi qarz, guruhlar bo'yicha; ketgan guruhdan eski qarz
 POST /o/api/fin/pay     — {init, sid, eid?, amount, method}: `payments.enter_payment` (naqd/rahbar kartasi — tasdiq;
                           moliyaning kartasi — rahbar tasdig'iga). Takroriy bosishdan himoya (60 soniya).
-POST /o/api/fin/debts   — {init}: qarzdorlar (moliya, rahbar; admin — rahbar ruxsat bergan bo'lsa)
+POST /o/api/fin/pay/undo — {init, pid}: o'z to'lovini 15 daqiqa ichida bekor qilish (`payments.undo_own_payment`)
+POST /o/api/fin/debts   — {init}: qarzdorlar (rahbar — doim; moliya — oyning 25-sanasidan keyin; admin — hech qachon)
 """
 from __future__ import annotations
 
@@ -105,17 +106,34 @@ async def pay(req: web.Request) -> web.Response:
     r = await enter_payment(req.app["bot"], tg, data, dedupe=True)
     if r.get("err"):
         return OA._err(r["err"], 409)
-    return web.json_response({"ok": True, "pending": r["pending"], "debt": r["debt"], "closed": r["closed"],
+    return web.json_response({"ok": True, "pid": r.get("pid"), "pending": r["pending"], "debt": r["debt"], "closed": r["closed"],
                               "items": [{"g": g, "a": a} for g, a in r["items"]]})
 
 
-async def debts(req: web.Request) -> web.Response:
-    d, tg, role, err = await _staff(req, ("moliya", "rahbar", "admin"))
+async def pay_undo(req: web.Request) -> web.Response:
+    """Xato kiritilgan to'lovni 15 daqiqa ichida kirituvchining o'zi bekor qiladi: `payments.undo_own_payment`."""
+    from app.bot.payments import undo_own_payment
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
     if err is not None:
         return err
-    if role == "admin" and not await S.admin_may_see_debts():
-        return OA._err("Qarzdorlarni ko'rish uchun rahbar ruxsat berishi kerak", 403)
+    try:
+        pid = int(d.get("pid"))
+    except (TypeError, ValueError):
+        return OA._err("To'lov topilmadi", 404)
+    r = await undo_own_payment(req.app["bot"], tg, pid)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "sid": r["sid"]})
+
+
+async def debts(req: web.Request) -> web.Response:
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
     t = F._today()
+    okay, why = S.debt_list_state(role, t)
+    if not okay:
+        return OA._err(why, 403)
     async with OA.Session() as s:
         items = await S.student_debtors(s, t.year, t.month)
         old = await S.left_debts(s, before=date(t.year, t.month, 1))
@@ -126,7 +144,7 @@ async def debts(req: web.Request) -> web.Response:
         await s.commit()
     total = sum(x["debt"] for x in out) + sum(x["debt"] for x in left)
     return web.json_response({"ok": True, "month": f"{t:%m.%Y}", "items": out, "old": left,
-                              "total": total if role != "admin" else None}, headers={"Cache-Control": "no-store"})
+                              "total": total}, headers={"Cache-Control": "no-store"})
 
 
 async def exp_info(req: web.Request) -> web.Response:
@@ -166,6 +184,15 @@ async def exp_save(req: web.Request) -> web.Response:
         fid = got[0]
     elif not d.get("nochek"):
         return OA._err("Chek rasmini yuklang yoki «chek yo'q» ni belgilang", 400)
+    from datetime import datetime, timedelta
+    from app.db.models import Expense, Staff
+    async with OA.Session() as s:            # ikki marta bosishdan himoya: 60 soniyada xuddi shunday xarajat
+        me = (await s.execute(select(Staff.id).where(Staff.tg_id == tg))).scalars().first()
+        dup = (await s.execute(select(Expense.id).where(
+            Expense.by_id == me, Expense.amount == amount, Expense.note == note,
+            Expense.created_at >= datetime.utcnow() - timedelta(seconds=60)))).first()
+    if dup:
+        return OA._err("Shu xarajat hozirgina kiritilgan. Qayta kiritishdan oldin 1 daqiqa kuting.", 409)
     r = await enter_expense(req.app["bot"], tg, str(d.get("cat") or ""), amount, note, str(d.get("method") or "naqd"), fid)
     if r.get("err"):
         return OA._err(r["err"], 409)
@@ -230,6 +257,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
     app.router.add_post("/o/api/fin/pay", pay)
+    app.router.add_post("/o/api/fin/pay/undo", pay_undo)
     app.router.add_post("/o/api/fin/debts", debts)
     app.router.add_post("/o/api/fin/exp/info", exp_info)
     app.router.add_post("/o/api/fin/exp", exp_save)

@@ -57,7 +57,7 @@ async def test_roles_and_money(cli):
         assert r["money"] is True and "debt" in r and "payable" in r["groups"][0]
     async with cli.sess() as s:
         s.add(Setting(key="admin_sees_debts", value={"on": True})); await s.commit()
-    assert (await _p(cli, "/o/api/off/stu", 41, sid=cli.sid))["money"] is True
+    assert (await _p(cli, "/o/api/off/stu", 41, sid=cli.sid))["money"] is False
 
 
 async def test_no_phone_and_unknown(cli):

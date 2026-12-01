@@ -116,8 +116,8 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
         rows.append([B_STOCK, B_PRINT])
         rows.append([B_MOC])
     if role == "admin":
-        rows.append([B_STUDENT, B_DEBTS])
-        rows.append([B_NEW_STUDENT, B_LEADS])
+        rows.append([B_STUDENT, B_NEW_STUDENT])
+        rows.append([B_LEADS])
         rows.append([B_SERVICES, B_STOCK])
         rows.append([B_ACHIEVE, B_PRINT])
         rows.append([B_MOC])

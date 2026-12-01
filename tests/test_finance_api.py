@@ -4,7 +4,7 @@ from datetime import date, time
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -112,11 +112,38 @@ async def test_bad_input(cli):
 
 
 async def test_debts_permissions(cli):
+    # moliya: oyning 25-sanasigacha yopiq (bugun 1-dekabr); rahbar — doim
+    assert not (await _p(cli, "/o/api/fin/debts", 31))["ok"]
+    from datetime import date as _d
+    from app import family_api as _F
+    _F._today = lambda: _d(2026, 12, 26)         # fixture teardown asl qiymatni tiklaydi
     r = await _p(cli, "/o/api/fin/debts", 31)
     assert r["ok"] and len(r["items"]) == 2 and r["total"] > 0 and "+998" not in str(r)
-    assert not (await _p(cli, "/o/api/fin/debts", 33))["ok"]                  # admin — ruxsatsiz yo'q
+    assert not (await _p(cli, "/o/api/fin/debts", 33))["ok"]                  # admin — hech qachon
     assert not (await _p(cli, "/o/api/fin/debts", 34))["ok"]
     async with cli.sess() as s:
         s.add(Setting(key="admin_sees_debts", value={"on": True})); await s.commit()
-    r = await _p(cli, "/o/api/fin/debts", 33)
-    assert r["ok"] and r["total"] is None                                     # admin ko'radi, lekin jami summa yo'q
+    assert not (await _p(cli, "/o/api/fin/debts", 33))["ok"]                  # eski «ruxsat» sozlamasi ham ochmaydi
+
+
+def test_debt_list_state_rules():
+    from app import services as S
+    assert S.debt_list_state("moliya", date(2026, 12, 25))[0] is False
+    assert S.debt_list_state("moliya", date(2026, 12, 26))[0] is True
+    assert S.debt_list_state("rahbar", date(2026, 12, 1))[0] is True
+    for d in (date(2026, 12, 1), date(2026, 12, 30)):
+        assert S.debt_list_state("admin", d)[0] is False and S.debt_list_state("oqituvchi", d)[0] is False
+
+
+async def test_pay_undo_only_by_enterer(cli):
+    sid = cli.ids[0]
+    r = await _p(cli, "/o/api/fin/pay", 31, sid=sid, amount=100_000, method="naqd")
+    assert r["ok"] and r["pid"]
+    assert not (await _p(cli, "/o/api/fin/pay/undo", 34, pid=r["pid"]))["ok"]      # o'qituvchi — yo'q
+    assert not (await _p(cli, "/o/api/fin/pay/undo", 32, pid=r["pid"]))["ok"]      # boshqa xodim (rahbar ham) o'zinikini emas
+    u = await _p(cli, "/o/api/fin/pay/undo", 31, pid=r["pid"])
+    assert u["ok"] and u["sid"] == sid
+    assert not (await _p(cli, "/o/api/fin/pay/undo", 31, pid=r["pid"]))["ok"]      # ikki marta bekor qilib bo'lmaydi
+    async with cli.sess() as s:
+        net = (await s.execute(select(func.coalesce(func.sum(Payment.amount), 0)))).scalar()
+        assert net == 0                                                             # teskari yozuv qo'shildi, summa 0

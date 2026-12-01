@@ -54,12 +54,7 @@ async def teacher_view(s, st, role: str, t) -> dict:
 async def admin_view(s) -> dict:
     leads = (await s.execute(select(func.count(Lead.id)).where(Lead.status == "yangi"))).scalar() or 0
     pays = len(await S.pending_payments(s))
-    debts = None
-    row = await s.get(Setting, "admin_sees_debts")
-    if row and (row.value or {}).get("on"):
-        t = F._today()
-        debts = len(await S.debtors(s, t.year, t.month))
-    return {"leads": leads, "pays": pays, "debts": debts}
+    return {"leads": leads, "pays": pays, "debts": None}      # admin qarzdorlar ro'yxatini ko'rmaydi
 
 
 async def _income(s, t) -> int:
@@ -79,7 +74,9 @@ async def _waiting(s) -> dict:
 
 async def finance_view(s, t) -> dict:
     w = await _waiting(s)
-    return {"income": await _income(s, t), **w, "total": w["pays"] + w["hos"] + w["exs"]}
+    from app.bot.cash import expected_cash
+    return {"income": await _income(s, t), "cash": await expected_cash(s), **w, "total": w["pays"] + w["hos"] + w["exs"],
+            "debts_open": S.debt_list_state("moliya", t)[0], "debts_from": S.DEBT_FROM_DAY + 1}
 
 
 async def boss_view(s, t) -> dict:

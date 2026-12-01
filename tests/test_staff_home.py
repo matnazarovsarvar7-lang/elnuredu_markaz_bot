@@ -20,7 +20,10 @@ async def cli(monkeypatch):
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.create_all)
     sess = async_sessionmaker(eng, expire_on_commit=False)
-    monkeypatch.setattr(API, "Session", sess)
+    import sys
+    for _n, _m in list(sys.modules.items()):
+        if _n.startswith("app.") and hasattr(_m, "Session"):
+            monkeypatch.setattr(_m, "Session", sess)
     monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 1))          # seshanba
     async with sess() as s:
         t1 = Staff(full_name="Ustoz Bir", tg_id=11, roles="oqituvchi", current_role="oqituvchi", phone="+998900000011")
@@ -60,7 +63,7 @@ async def test_admin_counts_and_debt_permission(cli):
     assert r["ok"] and r["role"] == "admin" and r["leads"] == 2 and r["pays"] == 0 and r["debts"] is None
     async with cli.sess() as s:
         s.add(Setting(key="admin_sees_debts", value={"on": True})); await s.commit()
-    assert (await _home(cli, 13))["debts"] == 1                          # Bola Bir qarzdor (tarif narxi bilan)
+    assert (await _home(cli, 13))["debts"] is None                       # eski sozlama ham admin'ga qarzni ochmaydi
 
 
 async def test_finance_and_boss(cli):

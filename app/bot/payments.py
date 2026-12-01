@@ -481,25 +481,21 @@ async def _save(msg: Message, state: FSMContext, bot: Bot, tg_id: int) -> None:
 UNDO_MIN = 15
 
 
-@router.callback_query(F.data.startswith("pxu:"))
-async def pay_undo(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
-    """Kirituvchi o'z to'lovini 15 daqiqa ichida rahbarsiz bekor qiladi (teskari yozuv, rahbarga xabar)."""
+async def undo_own_payment(bot: Bot, tg: int, pid: int) -> dict:
+    """Kirituvchi o'z to'lovini 15 daqiqa ichida rahbarsiz bekor qiladi (teskari yozuv, rahbarga xabar).
+    Bot ham, Mini App ham shuni chaqiradi. Qaytaradi: {"err"} yoki {"sid"}."""
     from datetime import datetime, timedelta
     from app.bot.fixes import apply_void
-    pid = int(c.data.split(":")[1])
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
+        who = await S.who_by_tg(s, tg)
         p = await s.get(Payment, pid)
         if not (who.staff and p and p.entered_by == who.staff.id):
-            await c.answer("Faqat to'lovni kiritgan xodim bekor qila oladi.", show_alert=True)
-            return
+            return {"err": "Faqat to'lovni kiritgan xodim bekor qila oladi."}
         if p.voided_at or p.void_of is not None:
-            await c.answer("Allaqachon bekor qilingan.", show_alert=True)
-            return
+            return {"err": "Allaqachon bekor qilingan."}
         if datetime.utcnow() - p.created_at > timedelta(minutes=UNDO_MIN):
-            await c.answer(f"{UNDO_MIN} daqiqa o'tdi. Endi o'quvchi kartasidan «💵 To'lovlar (bekor qilish)» orqali "
-                           "rahbar tasdig'i bilan bekor qilinadi.", show_alert=True)
-            return
+            return {"err": f"{UNDO_MIN} daqiqa o'tdi. Endi o'quvchi kartasidan «💵 To'lovlar (bekor qilish)» orqali "
+                           "rahbar tasdig'i bilan bekor qilinadi."}
         desc, family = await apply_void(s, "p", p, who.staff, "Xato kiritildi — kirituvchi darhol bekor qildi")
         await S.audit(s, who.staff, "bekor_qilindi", kind="To'lov", id=pid, reason="darhol (xato kiritildi)")
         await s.commit()
@@ -507,15 +503,24 @@ async def pay_undo(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         sid = e.student_id
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         name = who.staff.full_name
+    for b in bosses:
+        if b != tg:
+            await send(bot, b, f"↩️ To'lov darhol bekor qilindi ({name}):\n{desc}")
+    for ftg, text in family:
+        await send(bot, ftg, text)
+    return {"sid": sid}
+
+
+@router.callback_query(F.data.startswith("pxu:"))
+async def pay_undo(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
+    r = await undo_own_payment(bot, c.from_user.id, int(c.data.split(":")[1]))
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
     await c.answer("Bekor qilindi")
     await c.message.edit_text(c.message.html_text.split("\n\n➡️")[0] + "\n\n↩️ <b>Bekor qilindi</b> (teskari yozuv qo'shildi).")
-    for b in bosses:
-        if b != c.from_user.id:
-            await send(bot, b, f"↩️ To'lov darhol bekor qilindi ({name}):\n{desc}")
-    for tg, text in family:
-        await send(bot, tg, text)
     await c.message.answer("✏️ To'g'ri summani kiriting:")
-    await _open_student(c.message, state, sid, edit=False)
+    await _open_student(c.message, state, r["sid"], edit=False)
 
 
 async def _next_series(state: FSMContext, d: dict) -> None:
@@ -829,12 +834,13 @@ async def pay_reject(c: CallbackQuery, bot: Bot) -> None:
 @router.message(F.text == K.B_DEBTS)
 async def debts(m: Message) -> None:
     who = await _who(m.from_user.id)
-    if _is(who, "admin") and not await S.admin_may_see_debts():
-        await m.answer("Qarzdorlarni ko'rish uchun rahbar ruxsat berishi kerak.")
-        return
-    if not _is(who, "moliya", "rahbar", "admin"):
-        return
+    role = "rahbar" if _is(who, "rahbar") and who.staff.current_role == "rahbar" else ("moliya" if _is(who, "moliya") else "")
     t = today()
+    okay, why = S.debt_list_state(role, t)
+    if not okay:
+        if role or _is(who, "admin"):
+            await m.answer("🔒 " + why)
+        return
     async with Session() as s:
         items = await S.student_debtors(s, t.year, t.month)
         old = await S.left_debts(s, before=date(t.year, t.month, 1))
@@ -853,7 +859,7 @@ async def debts(m: Message) -> None:
         for st in old:
             e = st.enrollment
             out.append(f"• <b>{e.student.full_name}</b> — {S.fmt_som(st.debt)}\n   {e.group.name}, ketgan {e.left_date:%d.%m.%Y}")
-    if who.staff.current_role == "rahbar" or t.day > 25:
+    if True:
         out.append(f"\nJami: {len(items) + len(old)} ta, "
                    f"{S.fmt_som(sum(x.debt for x in items) + sum(x.debt for x in old))}")
     text = "\n".join(out)

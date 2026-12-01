@@ -564,11 +564,24 @@ async def staff_with_role(s: AsyncSession, role: str) -> list[Staff]:
     return [x for x in rows if role in x.role_list()]
 
 
+DEBT_FROM_DAY = 25      # qarzdorlar ro'yxati moliyaga oyning shu kunidan KEYIN (26-sanadan) ochiladi
+
+
 async def admin_may_see_debts() -> bool:
-    from app.db.session import Session
-    async with Session() as s:
-        row = await s.get(Setting, "admin_sees_debts")
-        return bool(row and row.value.get("on"))
+    """Admin qarzdorlarni ko'rmaydi (oldingi rahbar sozlamasi endi hisobga olinmaydi)."""
+    return False
+
+
+def debt_list_state(role: str, d: date) -> tuple[bool, str]:
+    """Qarzdorlar RO'YXATI kimga va qachon ochiq: rahbar — doim; moliya — oyning 25-sanasidan keyin; boshqalar — hech qachon.
+    (o'quvchi kartasidagi bitta o'quvchining qarzi bundan mustasno: to'lov qabul qilishda kerak.)"""
+    if role == "rahbar":
+        return True, ""
+    if role == "moliya":
+        if d.day > DEBT_FROM_DAY:
+            return True, ""
+        return False, f"Qarzdorlar ro'yxati oyning {DEBT_FROM_DAY + 1}-sanasidan ochiladi."
+    return False, "Qarzdorlar ro'yxati faqat moliya va rahbar uchun."
 
 
 

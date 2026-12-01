@@ -57,15 +57,11 @@ async def settings_menu(m: Message, state: FSMContext) -> None:
     if not await _boss(m.from_user.id):
         return
     await state.clear()
-    async with Session() as s:
-        row = await s.get(Setting, "admin_sees_debts")
-    on = bool(row and row.value.get("on"))
     kb = IM(inline_keyboard=[
         [IB(text="💰 Xodimlar oyligi", callback_data="set:pay")],
         [IB(text="🪙 Coin miqdorlari", callback_data="set:coins")],
         [IB(text="🏷 Narx toifalari", callback_data="set:tiers")],
         [IB(text="🧾 O'zgarishlar tarixi", callback_data="set:audit:0")],
-        [IB(text=f"👁 Admin qarzdorlarni ko'radi: {'HA' if on else 'YO`Q'}", callback_data="set:admdebt")],
         [IB(text="💳 Moliyadagi xarajat puli", callback_data="set:petty")],
         [IB(text="📐 Moliya foizi va doimiy xarajatlar", callback_data="set:nums")],
         [IB(text="🔐 PIN-kod (pul amallari)", callback_data="set:pin")],
@@ -74,20 +70,6 @@ async def settings_menu(m: Message, state: FSMContext) -> None:
     ])
     await m.answer("🛠 <b>Sozlamalar</b>\nHar bir o'zgarish kiritilgan paytdan kuchga kiradi va tarixga yoziladi.",
                    reply_markup=kb)
-
-
-@router.callback_query(F.data == "set:admdebt")
-async def toggle_admin_debts(c: CallbackQuery) -> None:
-    boss = await _boss(c.from_user.id)
-    if not boss:
-        return
-    async with Session() as s:
-        row = await s.get(Setting, "admin_sees_debts") or Setting(key="admin_sees_debts", value={"on": False})
-        row.value = {"on": not row.value.get("on")}
-        s.add(row)
-        await S.audit(s, boss, "sozlama", admin_sees_debts=row.value["on"])
-        await s.commit()
-    await c.answer(f"Admin qarzdorlarni ko'radi: {'HA' if row.value['on'] else 'YO`Q'}", show_alert=True)
 
 
 # ---------- xodimlar oyligi ----------

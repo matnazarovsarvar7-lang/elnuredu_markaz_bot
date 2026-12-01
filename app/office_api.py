@@ -61,8 +61,7 @@ async def _card_staff(req: web.Request):
         role = role_of(who.staff)
         money = role in ("moliya", "rahbar")
         if role == "admin":
-            row = await s.get(Setting, "admin_sees_debts")
-            money = bool(row and (row.value or {}).get("on"))
+            money = False               # admin pul/qarz ma'lumotini ko'rmaydi
     return d, role, money, None
 
 

@@ -266,10 +266,10 @@ function vAdmin() {
 const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
 const cnt = (n) => `<span class="badge ${n ? '' : 'g'}">${n}</span>`;
 function vFin() {
-  const hero = `<section class="hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 Fraunces,serif">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div></section>`;
+  const hero = `<section class="hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 Fraunces,serif">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div>${D.cash !== undefined && D.cash !== null ? `<div class="mut">Topshirilmagan naqd: <b>${som(D.cash)}</b></div>` : ''}</section>`;
   const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
   const ho = `<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('ho')">💼 Kassani topshirish</button>`;
-  return hero + list + ho + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.</span></div>`;
+  return hero + list + ho + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.${D.debts_open ? '' : ` Qarzdorlar ro‘yxati oyning ${D.debts_from}-sanasidan ochiladi.`}</span></div>`;
 }
 function vBoss() {
   const hero = `<section class="hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
@@ -362,13 +362,24 @@ function pyPay(method) {
     PY.busy = true; render();
     const r = await api('/o/api/fin/pay', {sid: s.sid, eid: s.eid, amount: a, method});
     PY.busy = false;
-    if (r.ok) { PY.msg = `Saqlandi ✅ ${s.name} · ${som(a)}.` + (r.pending ? ' Rahbar tasdig‘i kutilmoqda.' : '') + (r.debt ? ` Qolgan qarz: ${som(r.debt)}.` : ' Qarz yo‘q ✅'); PY.sel = null; PY.q = ''; PY.items = null; PY.err = ''; DB = null; }
+    if (r.ok) { PY.msg = `Saqlandi ✅ ${s.name} · ${som(a)}.` + (r.pending ? ' Rahbar tasdig‘i kutilmoqda.' : '') + (r.debt ? ` Qolgan qarz: ${som(r.debt)}.` : ' Qarz yo‘q ✅'); PY.undo = r.pid ? {pid: r.pid, sid: s.sid, name: s.name} : null; PY.sel = null; PY.q = ''; PY.items = null; PY.err = ''; DB = null; }
     else PY.err = r.error || 'Xatolik';
     render();
   });
 }
+async function pyUndo() {
+  const u = PY.undo; if (!u || PY.busy) return;
+  ask(`${u.name}: to‘lov bekor qilinsinmi?`, async () => {
+    PY.busy = true; render();
+    const r = await api('/o/api/fin/pay/undo', {pid: u.pid});
+    PY.busy = false;
+    if (r.ok) { PY.undo = null; DB = null; await pyOpen(u.sid); PY.msg = 'Bekor qilindi ↩️ To‘g‘ri summani qayta kiriting.'; render(); return; }
+    PY.err = r.error || 'Xatolik'; PY.undo = null; render();
+  });
+}
 function vPay() {
   const msg = PY.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.msg)}</span></div>` : '';
+  const undo = PY.undo && !PY.sel ? `<button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" ${PY.busy ? 'disabled' : ''} onclick="pyUndo()">↩️ Xato kiritildi — bekor qilish (15 daqiqa)</button>` : '';
   const err = PY.err ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.err)}</span></div>` : '';
   if (PY.sel) {
     const s = PY.sel, d = PY.busy ? 'disabled' : '', gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
@@ -386,7 +397,7 @@ function vPay() {
       <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="pyBack()">Orqaga</button>`;
   }
   const list = PY.items === null ? '' : PY.items.length ? `<section class="card">${PY.items.map((x) => `<div class="row" onclick="pyOpen(${x.sid})" style="cursor:pointer"><span style="font-size:14px">${esc(x.label)}</span><span class="badge n">Ochish</span></div>`).join('')}</section>` : '<div class="empty">Topilmadi. Boshqacha yozib ko‘ring.</div>';
-  return `${msg}${err}<section class="card"><div class="k">To‘lov kiritish</div><div class="h2">O‘quvchini toping</div><input id="pq" value="${esc(PY.q)}" oninput="pyType(this.value)" autocomplete="off" placeholder="Ism yoki familiya (kamida 2 harf)" style="width:100%;font:16px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff"></section>${list}`;
+  return `${msg}${undo}${err}<section class="card"><div class="k">To‘lov kiritish</div><div class="h2">O‘quvchini toping</div><input id="pq" value="${esc(PY.q)}" oninput="pyType(this.value)" autocomplete="off" placeholder="Ism yoki familiya (kamida 2 harf)" style="width:100%;font:16px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff"></section>${list}`;
 }
 async function loadDb() { const r = await api('/o/api/fin/debts', {}); DB = r.ok ? r : {items: [], old: [], total: null, err: r.error || 'Xatolik'}; if (tab === 'debt') render(); }
 function vDebt() {
@@ -504,8 +515,8 @@ function navItems() {
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
   if (r === 'rahbar') return [home, ['td', 'shield', 'Tasdiqlar'], ['pay', 'wallet', 'To‘lov'], mj, ['more', 'users', 'Boshqa']];
   const my = ['my', 'wallet', 'Oyligim'];
-  if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ['debt', 'doc', 'Qarz'], ['talk', 'chat', 'Xarajat'], mj, my];
-  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ['stu', 'users', 'O‘quvchi'], ...(D.debts !== null ? [['debt', 'doc', 'Qarz']] : []), mj, my];
+  if (r === 'moliya') return [home, ['pay', 'wallet', 'To‘lov'], ...(D.debts_open ? [['debt', 'doc', 'Qarz']] : []), ['talk', 'chat', 'Xarajat'], mj, my];
+  if (r === 'admin') return [home, ['ld', 'users', 'Arizalar'], ['stu', 'users', 'O‘quvchi'], mj, my];
   return [home, ['pl', 'cal', 'Darslar'], ['exm', 'doc', 'Nazorat'], mj, my];
 }
 function vMore() {
