@@ -1,5 +1,10 @@
 /* ELNUR EDU Design v2 — mavzu va umumiy ko'rinish yordamchilari. window.ELNUR_SEASON server tomonidan qo'yiladi. */
 (function () {
+  try {  // Fraunces (sarlavha) + Inter (matn): sahifani to'smaydi, yuklanmasa tizim shrifti ishlaydi
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.media = 'print'; l.onload = function () { l.media = 'all'; };
+    l.href = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap';
+    document.head.appendChild(l);
+  } catch (e) {}
   var tg = window.Telegram && window.Telegram.WebApp, root = document.documentElement;
   function isDark() {
     if (tg && tg.colorScheme) return tg.colorScheme === 'dark';

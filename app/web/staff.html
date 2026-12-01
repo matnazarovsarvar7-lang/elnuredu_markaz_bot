@@ -14,7 +14,7 @@
 .head{display:flex;align-items:center;gap:12px}
 .av{width:46px;height:46px;border-radius:50%;background:var(--e-accent);color:var(--e-accent-ink);font:700 16px var(--e-font);display:flex;align-items:center;justify-content:center;flex:none}
 .head .t{flex:1;min-width:0}.head small{display:block;font-size:12px;color:var(--muted)}
-.head b{display:block;font:600 18px/1.2 var(--e-font);color:var(--navy)}
+.head b{display:block;font:600 18px/1.2 var(--e-serif);color:var(--navy)}
 .badge{font:600 12px var(--e-font);padding:7px 10px;border-radius:999px;white-space:nowrap;background:var(--e-warn-bg);color:var(--e-warn)}
 .badge.g{background:var(--e-ok-bg);color:var(--green)}.badge.r{background:var(--e-bad-bg);color:var(--red)}.badge.n{background:var(--soft);color:var(--navy)}
 .chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto}
@@ -26,7 +26,7 @@
 .bar{height:8px;border-radius:99px;background:rgba(246,241,231,.18);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .card{margin-top:14px;background:var(--paper);border:1px solid var(--soft);border-radius:var(--e-r-lg);box-shadow:var(--e-shadow);padding:16px;display:flex;flex-direction:column;gap:10px}
 .k{font:600 11px var(--e-font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.h2{font:600 20px/1.2 var(--e-font);color:var(--navy)}
+.h2{font:600 20px/1.2 var(--e-serif);color:var(--navy)}
 .sub{font-size:13px;color:var(--muted)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
 .row+.row{border-top:1px solid var(--soft)}
@@ -53,7 +53,7 @@ async function load() {
   try { if (new URLSearchParams(location.search).get('late')) go('late'); } catch (e) {}
   try { const q = new URLSearchParams(location.search).get('att'); if (q && D.lessons && D.lessons.some((x) => x.g === +q && !x.cancelled)) openAtt(+q); } catch (e) {}
 }
-function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px var(--e-font);color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
+function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px var(--e-serif);color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
@@ -249,7 +249,7 @@ const item = (icn, t, s, r) => `<div class="row"><div style="display:flex;gap:12
 const back = '<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="tg && tg.close()">Botga qaytish</button>';
 function vTeacher() {
   const L = D.lessons, next = L.find((x) => !x.ended && !x.cancelled);
-  const hero = `<section class="hero e-hero"><div class="hk">Bugungi darslar · ${esc(D.today)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${L.length}</span><span class="mut">ta dars</span></div>
+  const hero = `<section class="hero e-hero"><div class="hk">Bugungi darslar · ${esc(D.today)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${L.length}</span><span class="mut">ta dars</span></div>
     <div class="mut">${next ? 'Keyingisi: ' + esc(next.time) + ' · ' + esc(next.name) : (L.length ? 'Bugungi darslar tugagan' : 'Bugun darsingiz yo‘q')}</div>${L.length ? '<div class="mut">Darsni bosing: davomat → uy vazifasi → «Dars tugadi».</div>' : ''}</section>`;
   const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => `<div ${x.cancelled ? '' : `onclick="openAtt(${x.g})" style="cursor:pointer"`}>` + item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(roomT(x.room)) : ''), `<span class="badge ${x.cancelled || x.late ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.late ? 'Yakunlang' : x.marked ? 'Davomat bor' : 'Davomat olish'}</span>`) + '</div>').join('')}</section>` : '';
   const wait = `<section class="card"><div class="k">Sizni kutmoqda</div>${item('doc', 'Ko‘rib chiqiladigan testlar', D.review ? 'Botda «📝 Nazoratlar»' : 'Hozircha yo‘q', D.review ? `<span class="badge">${D.review}</span>` : '')}</section>`;
@@ -260,21 +260,21 @@ function vTeacher() {
 }
 function vAdmin() {
   const n = D.leads + D.pays;
-  const hero = `<section class="hero e-hero"><div class="hk">Bugun kutilmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${n}</span><span class="mut">ta ish</span></div><div class="mut">Yangi arizalar va to‘lov cheklari. «Arizalar» bo‘limida hal qiling.</div></section>`;
+  const hero = `<section class="hero e-hero"><div class="hk">Bugun kutilmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${n}</span><span class="mut">ta ish</span></div><div class="mut">Yangi arizalar va to‘lov cheklari. «Arizalar» bo‘limida hal qiling.</div></section>`;
   const list = `<section class="card">${item('users', 'Yangi arizalar', 'Botda «🧲 Arizalar»', `<span class="badge ${D.leads ? '' : 'g'}">${D.leads}</span>`)}${item('wallet', 'To‘lov cheklari', 'Tasdiq kutmoqda', `<span class="badge ${D.pays ? '' : 'g'}">${D.pays}</span>`)}${D.debts !== null ? item('doc', 'Qarzdorlar', 'Shu oy', `<span class="badge ${D.debts ? 'r' : 'g'}">${D.debts}</span>`) : ''}</section>`;
   return hero + list + back + `<div class="priv">${ic('shield')}<span>Telefon raqamlar faqat vakolatli xodimga ko‘rinadi va bu ekranda ko‘rsatilmaydi.</span></div>`;
 }
 const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
 const cnt = (n) => `<span class="badge ${n ? '' : 'g'}">${n}</span>`;
 function vFin() {
-  const hero = `<section class="hero e-hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 var(--e-font)">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div>${D.cash !== undefined && D.cash !== null ? `<div class="mut">Topshirilmagan naqd: <b>${som(D.cash)}</b></div>` : ''}</section>`;
+  const hero = `<section class="hero e-hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 var(--e-serif)">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)}</div>${D.cash !== undefined && D.cash !== null ? `<div class="mut">Topshirilmagan naqd: <b>${som(D.cash)}</b></div>` : ''}</section>`;
   const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
   const ho = `<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('ho')">💼 Kassani topshirish</button>`;
   const dbt = D.debts_open ? `<button class="btn" style="margin-top:10px;background:transparent;color:var(--e-ink);border-color:var(--e-line)" onclick="go('debt')">🧾 Qarzdorlar ro‘yxati</button>` : '';
   return hero + list + ho + dbt + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.${D.debts_open ? '' : ` Qarzdorlar ro‘yxati oyning ${D.debts_from}-sanasidan ochiladi.`}</span></div>`;
 }
 function vBoss() {
-  const hero = `<section class="hero e-hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
+  const hero = `<section class="hero e-hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
   const wait = `<section class="card"><div class="k">Tafsilot</div>${item('wallet', 'To‘lov cheklari', 'Tasdiq', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul', cnt(D.hos))}${item('users', 'Avans so‘rovi', 'Tasdiq', cnt(D.avs))}${item('doc', 'Xarajat', 'Tasdiq', cnt(D.exs))}${item('doc', 'Test so‘rovi', 'Ko‘rib chiqish', cnt(D.tests))}</section>`;
   const f = D.funnel, base = f.start || 1, names = [['start', 'Botga kirdi'], ['go', '«Boshlash» bosdi'], ['consent', 'Rozilik berdi'], ['name', 'Ism yozdi'], ['phone', 'Raqam yubordi'], ['done', 'Profil tayyor']];
   const fun = `<section class="card"><div class="k">Yangi foydalanuvchilar yo‘li</div>${names.map(([k, t]) => `<div><div class="row" style="border:0;min-height:30px"><span style="font-size:14px">${t}</span><b>${f[k]}</b></div><div class="bar" style="background:var(--soft)"><i style="width:${Math.round(100 * f[k] / base)}%"></i></div></div>`).join('')}</section>`;
@@ -329,10 +329,10 @@ function vTd() {
   const msg = TDERR ? `<div class="priv" style="margin-top:14px"><span>${esc(TDERR)}</span></div>` : '';
   if (!TD.length) return msg + '<div class="empty">Tasdiq kutayotgan narsa yo‘q ✅</div>';
   return msg + vPin() + TD.map((x) => x.k !== 'pay' ? `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.title)}</div></div>
-    <div class="h2">${esc(x.who)}</div><div style="font:600 22px var(--e-font);color:var(--navy)">${som(x.amount)}</div>
+    <div class="h2">${esc(x.who)}</div><div style="font:600 22px var(--e-serif);color:var(--navy)">${som(x.amount)}</div>
     <div class="sub">${esc(x.sub || '')}</div>${x.k === 'exk' ? `<div class="sub">Kichik kassada yetmaydi: rahbar kassasidan ${som(x.need)} beriladi.</div>` : ''}${btns(x)}</section>`
     : `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov cheki</div><span class="badge">${esc(x.method)}</span></div>
-    <div class="h2">${esc(x.name)}</div><div style="font:600 22px var(--e-font);color:var(--navy)">${som(x.total)}</div>
+    <div class="h2">${esc(x.name)}</div><div style="font:600 22px var(--e-serif);color:var(--navy)">${som(x.total)}</div>
     <div class="sub">${esc(x.month)} · ${esc(x.date)}</div>${x.items.map((i) => `<div class="row"><span style="font-size:14px">${esc(i.g)}</span><b style="font-size:14px">${som(i.a)}</b></div>`).join('')}
     ${x.shared ? `<div class="sub">${esc(x.shared)}</div>` : ''}
     ${x.receipt ? `<a href="${esc(x.receipt)}" target="_blank" rel="noopener"><img src="${esc(x.receipt)}" alt="Chek rasmi" loading="lazy" style="width:100%;max-height:360px;object-fit:contain;border-radius:14px;background:var(--soft)"></a>` : '<div class="sub">Chek rasmi yo‘q — rahbar tekshiradi.</div>'}
@@ -408,7 +408,7 @@ function vDebt() {
   const rows = DB.items.map((x) => `<div class="row"><div><div style="font-size:14px;font-weight:600">${esc(x.name)}</div><div class="sub">${esc(x.g)}</div></div><b style="font-size:14px">${som(x.debt)}</b></div>`).join('');
   const old = DB.old.length ? `<div class="k" style="margin-top:6px">🚪 Guruhdan ketganlar</div>` + DB.old.map((x) => `<div class="row"><div><div style="font-size:14px;font-weight:600">${esc(x.name)}</div><div class="sub">${esc(x.g)}, ketgan ${esc(x.left)}</div></div><b style="font-size:14px">${som(x.debt)}</b></div>`).join('') : '';
   if (!DB.items.length && !DB.old.length) return `<div class="empty">${esc(DB.month)}: qarzdor yo‘q ✅</div>`;
-  return `<section class="hero e-hero"><div class="hk">Qarzdorlar · ${esc(DB.month)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${DB.items.length + DB.old.length}</span><span class="mut">ta</span></div>${DB.total !== null ? `<div class="mut">Jami: ${som(DB.total)}</div>` : ''}</section><section class="card">${rows}${old}</section>`;
+  return `<section class="hero e-hero"><div class="hk">Qarzdorlar · ${esc(DB.month)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${DB.items.length + DB.old.length}</span><span class="mut">ta</span></div>${DB.total !== null ? `<div class="mut">Jami: ${som(DB.total)}</div>` : ''}</section><section class="card">${rows}${old}</section>`;
 }
 
 let LD = null, LDMSG = '';
@@ -456,7 +456,7 @@ function vLd() {
     ${x.phone ? `<a href="tel:${esc(x.phone.replace(/[^+\d]/g, ''))}" style="font:600 16px var(--e-font);color:var(--navy)">☎ ${esc(x.phone)}</a>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${x.st === 'yangi' ? `<button class="btn" style="${gold}" onclick="ldSet(${x.id}, 'boglanildi')">Bog‘lanildi</button>` : '<span></span>'}<button class="btn" onclick="ldSet(${x.id}, 'oquvchi')">O‘quvchi bo‘ldi</button></div>
     <button class="btn" style="background:transparent;color:var(--navy)" onclick="ldSet(${x.id}, 'rad')">Rad etildi</button></section>`).join('');
-  return vLn() + `<section class="hero e-hero"><div class="hk">Arizalar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${LD.items.length}</span><span class="mut">ta ochiq</span></div><div class="mut">Shu oy: ${LD.month_total} ta, o‘quvchi bo‘lgani: ${LD.month_conv} ta</div></section>${msg}${rows || '<div class="empty">Ochiq ariza yo‘q ✅</div>'}`;
+  return vLn() + `<section class="hero e-hero"><div class="hk">Arizalar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${LD.items.length}</span><span class="mut">ta ochiq</span></div><div class="mut">Shu oy: ${LD.month_total} ta, o‘quvchi bo‘lgani: ${LD.month_conv} ta</div></section>${msg}${rows || '<div class="empty">Ochiq ariza yo‘q ✅</div>'}`;
 }
 
 let EX = null, EXS = {cat: '', amount: '', note: '', method: 'naqd', blob: null, fname: '', nochek: false, busy: false, msg: '', err: ''};
@@ -565,7 +565,7 @@ function vMq() {
     ${MQW.msg ? `<div class="sub">${esc(MQW.msg)}</div>` : ''}<button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" ${MQW.busy ? 'disabled' : ''} onclick="mqwSend()">Rahbarga yuborish</button></section>
     ${(MQ.mine || []).map((x) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Mening murojaatim №${x.id}</div><span class="badge ${x.stl.startsWith('💬') || x.stl.startsWith('✅') ? 'g' : ''}">${esc(x.date)}</span></div><div style="white-space:pre-wrap;font-size:15px">${esc(x.text)}</div>${x.answer ? `<div style="font-size:14px;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap">💬 ${esc(x.answer)}</div>` : `<div class="sub">${esc(x.stl)}</div>`}</section>`).join('')}` : '';
   if (MQ.can_write && !MQ.items.length) return write;
-  return write + `<section class="hero e-hero"><div class="hk">Murojaatlar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-font)">${MQ.new}</span><span class="mut">ta javob kutmoqda</span></div></section>${msg}${cards || '<div class="empty">Murojaat yo‘q ✅</div>'}`;
+  return write + `<section class="hero e-hero"><div class="hk">Murojaatlar</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${MQ.new}</span><span class="mut">ta javob kutmoqda</span></div></section>${msg}${cards || '<div class="empty">Murojaat yo‘q ✅</div>'}`;
 }
 function vTalk() {
   if (['moliya', 'rahbar'].includes(D.role)) return vExp(); return `<section class="card"><div class="k">Amallar</div><div class="h2">Ishni botda davom ettiring</div><div class="sub">Davomat, to‘lov kiritish va boshqa amallar bot menyusida.</div>${back}</section>`; }
@@ -731,7 +731,7 @@ function vStu() {
     if (SC.err) return `<div class="priv" style="margin-top:14px"><span>${esc(SC.err)}</span></div><button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="stuBack()">Orqaga</button>`;
     const gr = SC.groups.map((g) => item('users', esc(g.name), esc(g.days) + (g.time ? ' · ' + esc(g.time) : '') + (g.room ? ' · ' + esc(g.room) : ''), SC.money ? `<span class="badge ${g.debt > 0 ? 'r' : 'g'}">${g.debt > 0 ? 'Qarz ' + som(g.debt) : 'To‘langan'}</span>` : '')).join('');
     const att = SC.att.length ? SC.att.map((x) => `<span class="badge ${x.mark === 'y' ? 'r' : x.mark === 'l' ? '' : 'g'}" style="margin:2px">${esc(x.d)} ${esc(x.t)}</span>`).join('') : '<div class="sub">Hali davomat yo‘q</div>';
-    return `<section class="hero e-hero"><div class="hk">O‘quvchi kartasi</div><div style="font:600 24px/1.2 var(--e-font)">${esc(SC.name)}</div><div class="mut">Coin: ${SC.coins}${SC.att_pct !== null ? ' · Shu oy davomat: ' + SC.att_pct + '%' : ''}${SC.money && SC.debt ? ' · Qarz: ' + som(SC.debt) : ''}</div></section>
+    return `<section class="hero e-hero"><div class="hk">O‘quvchi kartasi</div><div style="font:600 24px/1.2 var(--e-serif)">${esc(SC.name)}</div><div class="mut">Coin: ${SC.coins}${SC.att_pct !== null ? ' · Shu oy davomat: ' + SC.att_pct + '%' : ''}${SC.money && SC.debt ? ' · Qarz: ' + som(SC.debt) : ''}</div></section>
       <section class="card"><div class="k">Guruhlar</div>${gr || '<div class="sub">Guruh yo‘q</div>'}</section>
       <section class="card"><div class="k">Oxirgi davomat</div><div>${att}</div></section>
       ${SC.grades.length ? `<section class="card"><div class="k">Oxirgi baholar</div><div>${SC.grades.map((x) => `<span class="badge g" style="margin:2px">${esc(x.d)} ${esc(x.g)}</span>`).join('')}</div></section>` : ''}
@@ -753,7 +753,7 @@ function vRep() {
   if (RP.err) return tabs + `<div class="priv" style="margin-top:14px"><span>${esc(RP.err)}</span></div>`;
   const m = RP.money, a = RP.att;
   const row = (l, v, b) => b ? `<div class="row"><span style="font-size:15px">${l}</span><b style="color:var(--navy)">${v}</b></div>` : `<div class="row" style="padding-left:14px"><span class="mut" style="font-size:14px">${l}</span><span class="mut" style="font-size:14px">${v}</span></div>`;
-  return tabs + `<section class="hero e-hero"><div class="hk">${esc(RP.label)} · ${esc(RP.from)}${RP.from !== RP.to ? ' – ' + esc(RP.to) : ''}</div><div style="font:600 32px/1 var(--e-font)">${som(m.sof)}</div><div class="mut">Sof natija (tushum − chiqim)</div></section>
+  return tabs + `<section class="hero e-hero"><div class="hk">${esc(RP.label)} · ${esc(RP.from)}${RP.from !== RP.to ? ' – ' + esc(RP.to) : ''}</div><div style="font:600 32px/1 var(--e-serif)">${som(m.sof)}</div><div class="mut">Sof natija (tushum − chiqim)</div></section>
     <section class="card"><div class="k">Pul</div>${row('Tushum', som(m.tushum), 1)}${row('Naqd', som(m.naqd))}${row('Karta', som(m.karta))}${row('Xizmat sotuvi', som(m.xizmat))}${row('Chiqim', som(m.chiqim), 1)}${row('Xarajat', som(m.xarajat))}${row('Oylik/avans', som(m.oylik))}${m.kutilmoqda ? row('Tasdiq kutmoqda', som(m.kutilmoqda)) : ''}</section>
     <section class="card"><div class="k">Darslar</div>${row('Davomat', a.pct === null ? '—' : a.pct + '%')}${row('Kelmagan belgilar', a.absent)}${row('O‘tilgan darslar', RP.lessons.held)}${row('Bekor qilingan', RP.lessons.cancelled)}${row('Yangi o‘quvchilar', RP.new)}</section>
     <section class="card"><div class="k">Qarz (shu oy, hozirgi holat)</div>${row('Jami qarz', som(RP.debt), 1)}</section>
@@ -767,7 +767,7 @@ function vOrg() {
   if (ORG.err) return `<div class="priv" style="margin-top:14px"><span>${esc(ORG.err)}</span></div>`;
   const gs = ORG.groups.map((g) => item('users', esc(g.name), esc(g.days) + (g.time ? ' · ' + esc(g.time) : '') + (g.room ? ' · ' + esc(g.room) : '') + '<br>' + (g.teacher ? esc(g.teacher) : 'o‘qituvchi yo‘q') + (g.assistant ? ' + ' + esc(g.assistant) : ''), `<span class="badge">${g.n}</span>`)).join('');
   const st = ORG.staff.map((x) => item('users', esc(x.name), esc(x.roles.join(', ')) + (x.groups ? ' · ' + x.groups + ' ta guruh' : ''), `<span class="badge ${x.app ? 'g' : ''}">${x.app ? 'Botda' : 'Ulanmagan'}</span>`)).join('');
-  return `<section class="hero e-hero"><div class="hk">Markaz</div><div style="display:flex;gap:24px"><div><span style="font:600 32px/1 var(--e-font)">${ORG.staff.length}</span><div class="mut">xodim</div></div><div><span style="font:600 32px/1 var(--e-font)">${ORG.groups.length}</span><div class="mut">guruh</div></div></div></section>
+  return `<section class="hero e-hero"><div class="hk">Markaz</div><div style="display:flex;gap:24px"><div><span style="font:600 32px/1 var(--e-serif)">${ORG.staff.length}</span><div class="mut">xodim</div></div><div><span style="font:600 32px/1 var(--e-serif)">${ORG.groups.length}</span><div class="mut">guruh</div></div></div></section>
     <section class="card"><div class="k">Guruhlar</div>${gs || '<div class="sub">Guruh yo‘q</div>'}</section>
     <section class="card"><div class="k">Xodimlar</div>${st}</section>
     <div class="priv">${ic('shield')}<span>Telefon va oylik bu yerda ko‘rsatilmaydi.</span></div>`;
@@ -812,7 +812,7 @@ function vBpay() {
     <div class="row"><span>Hisoblandi</span><b>${som(r.gross)}</b></div>${r.avans ? `<div class="row"><span>Avans</span><span>−${som(r.avans)}</span></div>` : ''}${r.bonus ? `<div class="row"><span>Bonus</span><span>+${som(r.bonus)}</span></div>` : ''}${r.penalty ? `<div class="row"><span>Jarima</span><span>−${som(r.penalty)}</span></div>` : ''}
     <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(r.net)}</b></div><div class="row"><span class="mut">Berilgan / qoldi</span><span class="badge ${r.left === 0 && r.net > 0 ? 'g' : ''}">${som(r.paid)} / ${som(r.left)}</span></div>
     ${BPY.closed && r.pr && r.left > 0 ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'naqd')">Naqd berish</button><button class="btn" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'karta')">Kartadan</button></div>` : ''}</section>`).join('');
-  return vBg() + tabs + `<section class="hero e-hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 var(--e-font)">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div></section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
+  return vBg() + tabs + `<section class="hero e-hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 var(--e-serif)">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div></section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
     <div class="priv">${ic('shield')}<span>Oylik oy yopilgach (so‘nggi kun 14:00) beriladi. Katta summada PIN so‘raladi.</span></div>`;
 }
 
@@ -838,7 +838,7 @@ function myGot(id) { ask('Pulni oldingizmi?', () => myCall('got', {id}, () => 'R
 function vMy() {
   if (MY === null) { loadMy(); return '<div class="empty">Yuklanmoqda…</div>'; }
   if (MY.err) return `<div class="priv" style="margin-top:14px"><span>${esc(MY.err)}</span></div>`;
-  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink);font:600 20px var(--e-font);margin-top:8px';
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink);font:600 20px var(--e-serif);margin-top:8px';
   const note = (MYS.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(MYS.msg)}</span></div>` : '') + (MYS.err ? `<div class="priv" style="margin-top:14px;background:var(--e-bad-bg)"><span>${esc(MYS.err)}</span></div>` : '');
   const d = MYS.busy ? 'disabled' : '';
   const stc = {tasdiq: 'g', berildi: 'g', olindi: 'g', rad: 'r'};
@@ -853,7 +853,7 @@ function vMy() {
     <div class="row"><span class="mut">Holati</span><span class="badge ${sl.paid ? 'g' : ''}">${sl.paid ? 'Berilgan' : sl.asked ? 'So‘rov kutmoqda' : 'Berilmagan'}</span></div>
     ${sl.can_ask ? `<button class="btn" style="margin-top:10px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" ${d} onclick="mySalaryAsk()">Oylikni so‘rash</button>` : ''}</section>` : '';
   const hist = MY.history.length ? `<section class="card"><div class="k">Oldingi oylar</div>${MY.history.map((h) => `<div class="row"><span>${esc(h.month)}</span><b>${som(h.net)}</b></div>`).join('')}</section>` : '';
-  return `${note}<section class="hero e-hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 var(--e-font)">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
+  return `${note}<section class="hero e-hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 var(--e-serif)">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
     <section class="card"><div class="k">Avanslarim</div>${avs || '<div class="sub">Hali avans olinmagan</div>'}</section>${form}${slip}${hist}
     ${MY.grace && MY.grace.on ? `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(MY.grace.until)} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig‘iladi.</span></div>` : ''}
     <section class="card"><div class="k">Bonus ballarim · shu oy</div><div class="sub">Ballar ishingizga qarab yig‘iladi. «Jarimasiz oy» kabi bonuslar oy yakunida qo‘shiladi.</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>
@@ -1129,7 +1129,7 @@ function vAth() {
      <div>${['k', 'l', 'y'].map((m) => btn(x.lid, 'mark', m, M[m], x.mark === m)).join('')}</div>
      ${x.mark === 'k' || x.mark === 'l' ? `<div>${['done', 'part', 'none'].map((m) => btn(x.lid, 'hw', m, 'Vazifa: ' + HW[m], x.hw === m)).join('')}</div><div>${['alo', 'yaxshi', 'qoniqarli', 'yomon', 'x'].map((m) => btn(x.lid, 'grade', m, GR[m], x.grade === m || (m === 'x' && !x.grade))).join('')}</div>` : ''}
      ${x.mark === 'y' ? `<div>${Object.keys(RS).map((m) => btn(x.lid, 'reason', m, RS[m], x.reason === ({kasal: 'Kasal', oila: 'Oilaviy sabab', maktab: 'Maktab tadbiri', sababsiz: 'Sababsiz', javobsiz: 'Telefonni ko‘tarmadi', boshqa: 'Boshqa'})[m])).join('')}</div>${x.reason ? `<div class="sub">Sabab: ${esc(x.reason)}</div>` : ''}` : ''}</section>`).join('');
-  return `<section class="hero e-hero"><div class="hk">Davomat tarixi · ${esc(ATH.group)}</div><div style="font:600 22px/1.2 var(--e-font)">${esc(ATH.name)}</div><div class="mut">${st.n} dars · ✅ ${st.k} · 🕒 ${st.l} · ❌ ${st.y}${st.att !== null ? ' · davomat ' + st.att + '%' : ''}${st.hw !== null ? ' · vazifa ' + st.hw + '%' : ''}</div></section>
+  return `<section class="hero e-hero"><div class="hk">Davomat tarixi · ${esc(ATH.group)}</div><div style="font:600 22px/1.2 var(--e-serif)">${esc(ATH.name)}</div><div class="mut">${st.n} dars · ✅ ${st.k} · 🕒 ${st.l} · ❌ ${st.y}${st.att !== null ? ' · davomat ' + st.att + '%' : ''}${st.hw !== null ? ' · vazifa ' + st.hw + '%' : ''}</div></section>
     ${ATH.enrs.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ATH.enrs.map((e) => `<button class="btn" style="padding:6px 10px;font-size:13px;${e.eid === ATH.eid ? 'background:var(--e-primary);color:var(--e-primary-ink)' : 'background:transparent;color:var(--navy)'}" onclick="athNav(${e.eid},null)">${esc(e.group)}</button>`).join('')}</div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0"><button class="btn" style="padding:6px 12px;background:transparent;color:var(--navy)" ${i > 0 ? `onclick="athNav(${ATH.eid},'${ATH.months[i - 1]}')"` : 'disabled'}>◀️</button><b>${esc(ATH.title)}${ATH.closed ? ' 🔒 yopilgan' : ''}</b><button class="btn" style="padding:6px 12px;background:transparent;color:var(--navy)" ${i < ATH.months.length - 1 ? `onclick="athNav(${ATH.eid},'${ATH.months[i + 1]}')"` : 'disabled'}>▶️</button></div>
     ${ATH.closed ? '<div class="sub">Oy yopilgan: tuzatish mumkin — o‘qituvchi/admin bonusiga farq keyingi oyga qo‘shiladi.</div>' : ''}${ATHMSG ? `<div class="sub" style="margin:6px 0">${esc(ATHMSG)}</div>` : ''}${ls || '<div class="empty">Bu oyda dars yo‘q</div>'}

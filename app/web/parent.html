@@ -13,9 +13,9 @@
 
 .wrap{max-width:480px;margin:0 auto;padding:20px 16px 40px}
 .brand{font:600 12px var(--e-font);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-h1{margin:6px 0 0;font:600 26px/1.2 var(--e-font)}
+h1{margin:6px 0 0;font:600 26px/1.2 var(--e-serif)}
 .hero{padding:22px 18px;text-align:center}
-.hero .n{font:600 56px/1 var(--e-font)}.hero .n small{font-size:18px;color:var(--e-hero-mut)}
+.hero .n{font:600 56px/1 var(--e-serif)}.hero .n small{font-size:18px;color:var(--e-hero-mut)}
 .lv{display:inline-block;align-self:center;margin-top:10px;padding:6px 14px;border-radius:999px;background:rgba(233,162,59,.18);border:1px solid rgba(233,162,59,.45);font-weight:700;color:var(--gold)}
 .card{margin-top:14px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
 .k{font:600 11px var(--e-font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -34,7 +34,7 @@ const num = (x) => String(Math.round(x * 10) / 10).replace(/\.0$/, '');
   const id = location.pathname.split('/').pop();
   const r = await fetch('/o/api/pview?i=' + encodeURIComponent(id)).then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
   const a = document.getElementById('app');
-  if (!r.ok) { a.innerHTML = `<div class="brand">ELNUR EDU</div><div class="err"><b style="font:600 22px var(--e-font);color:var(--navy)">Havola ochilmadi</b><p>${esc(r.error || 'Xatolik')}</p><p>Yangi havolani farzandingizdan so‘rang.</p></div>`; return; }
+  if (!r.ok) { a.innerHTML = `<div class="brand">ELNUR EDU</div><div class="err"><b style="font:600 22px var(--e-serif);color:var(--navy)">Havola ochilmadi</b><p>${esc(r.error || 'Xatolik')}</p><p>Yangi havolani farzandingizdan so‘rang.</p></div>`; return; }
   a.innerHTML = `<div class="brand">ELNUR EDU · farzandingiz natijasi</div>
     <h1>${r.name ? esc(r.name) : 'Farzandingiz'}</h1>
     <div style="color:var(--muted);font-size:14px;margin-top:4px">${esc(r.title)} · ${esc(r.date)}</div>

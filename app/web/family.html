@@ -11,9 +11,9 @@
 /* eski nomlar -> yagona dizayn tokenlari (qorong'i mavzu avtomatik) */
 :root{--navy:var(--e-ink);--gold:var(--e-accent);--gold-d:var(--e-warn);--soft:var(--e-line);--muted:var(--e-mut);--green:var(--e-ok);--red:var(--e-bad)}
 .head{display:flex;align-items:center;gap:12px}
-.av{width:48px;height:48px;border-radius:50%;background:var(--e-accent);color:var(--e-accent-ink);font:800 17px var(--e-font);display:flex;align-items:center;justify-content:center;flex:none}
+.av{width:48px;height:48px;border-radius:50%;background:var(--e-accent);color:var(--e-accent-ink);font:700 17px var(--e-font);display:flex;align-items:center;justify-content:center;flex:none}
 .head .t{flex:1;min-width:0}.head small{display:block;font-size:14px;color:var(--muted)}
-.head b{display:block;font:800 19px/1.2 var(--e-font);letter-spacing:-.01em}
+.head b{display:block;font:600 19px/1.2 var(--e-serif);letter-spacing:-.01em}
 .badge{font:700 12px var(--e-font);padding:7px 11px;border-radius:999px;white-space:nowrap;background:var(--e-warn-bg);color:var(--e-warn)}
 .badge.g{background:var(--e-ok-bg);color:var(--e-ok)}.badge.r{background:var(--e-bad-bg);color:var(--e-bad)}.badge.n{background:var(--e-soft);color:var(--e-mut)}
 .chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -24,7 +24,7 @@
 .hero .bar{height:8px;border-radius:99px;background:rgba(246,241,231,.2);overflow:hidden}.hero .bar i{display:block;height:100%;background:var(--e-accent)}
 .card{margin-top:14px;padding:16px;border-radius:var(--e-r-lg);background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--e-shadow);display:flex;flex-direction:column;gap:10px}
 .k{font:700 12px var(--e-font);letter-spacing:.08em;text-transform:uppercase;color:var(--e-mut)}
-.h2{font:800 20px/1.25 var(--e-font);letter-spacing:-.01em;color:var(--e-ink)}
+.h2{font:600 20px/1.25 var(--e-serif);letter-spacing:-.01em;color:var(--e-ink)}
 .sub{font-size:14px;color:var(--muted)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px}
 .row+.row{border-top:1px solid var(--e-line)}
@@ -71,7 +71,7 @@ function hdr() {
 }
 function chips() { return D.kids.length > 1 ? `<div class="chips">${D.kids.map((k, i) => `<button class="chip ${i === kid ? 'on' : ''}" onclick="pick(${i})">${esc(k.name.split(' ')[0])}</button>`).join('')}</div>` : ''; }
 function vHome(k) {
-  const t = k.today.length ? k.today.map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><div style="font:800 20px/1.25 var(--e-font)">${esc(x.group)}</div><div class="mut">${esc(x.time)}${x.cancelled ? ' · bekor qilingan' : ''}</div></div>${x.mark ? `<span class="badge ${MK[x.mark][1]}">${MK[x.mark][0]}</span>` : '<span class="badge n">Hali belgilanmagan</span>'}</div>`).join('') : '<div style="font:800 20px/1.25 var(--e-font)">Bugun dars yo‘q</div>';
+  const t = k.today.length ? k.today.map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><div style="font:600 20px/1.25 var(--e-serif)">${esc(x.group)}</div><div class="mut">${esc(x.time)}${x.cancelled ? ' · bekor qilingan' : ''}</div></div>${x.mark ? `<span class="badge ${MK[x.mark][1]}">${MK[x.mark][0]}</span>` : '<span class="badge n">Hali belgilanmagan</span>'}</div>`).join('') : '<div style="font:600 20px/1.25 var(--e-serif)">Bugun dars yo‘q</div>';
   const who = D.role === 'parent' ? esc(k.name) : 'Siz';
   const hero = `<section class="hero e-hero">${ny()}<div class="hk">Bugun · ${who}</div>${t}${k.att_pct !== null ? `<div class="bar"><i style="width:${k.att_pct}%"></i></div><div class="mut">Shu oy davomat: ${k.att_pct}%</div>` : '<div class="mut">Shu oy davomat hali yo‘q</div>'}</section>`;
   const pay = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov</div><span class="badge ${k.debt ? 'r' : 'g'}">${k.debt ? 'Qarz bor' : 'To‘langan'}</span></div><div class="h2">${k.debt ? 'Qoldi: ' + som(k.debt) + ((k.debt_months || []).length ? ' (' + k.debt_months.map((x) => x.slice(5) + '.' + x.slice(0, 4)).join(', ') + ' oy uchun)' : '') : 'Bu oy uchun qarz yo‘q'}</div><div class="sub">Summa va tarix faqat siz va markaz xodimlariga ko‘rinadi.</div>${k.debt && D.role === 'parent' ? '<button class="btn gold" onclick="go(\'pay\')">To‘lov chekini yuborish</button>' : ''}</section>`;
@@ -192,7 +192,7 @@ function vRate(k) {
   if (RT.err) return `<div class="priv"><span>${esc(RT.err)}</span></div>`;
   const mine = RT.filter((x) => x.kid === k.id);
   if (!mine.length) return '<div class="empty">Hozircha reyting yo‘q.</div>';
-  return mine.map((x) => x.ready ? `<section class="hero e-hero"><div class="hk">${esc(x.group)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:800 44px/1 var(--e-font)">${x.rank}</span><span class="mut">-o‘rin / ${x.n} o‘quvchi</span></div><div class="mut">${x.score} ball · ${esc(x.level)}${x.trend ? (x.trend > 0 ? ' · ↑+' + x.trend : ' · ↓' + x.trend) : ''}</div></section>
+  return mine.map((x) => x.ready ? `<section class="hero e-hero"><div class="hk">${esc(x.group)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 44px/1 var(--e-serif)">${x.rank}</span><span class="mut">-o‘rin / ${x.n} o‘quvchi</span></div><div class="mut">${x.score} ball · ${esc(x.level)}${x.trend ? (x.trend > 0 ? ' · ↑+' + x.trend : ' · ↓' + x.trend) : ''}</div></section>
     <section class="card"><div class="k">Tafsilot</div>${x.ex !== null ? `<div class="row"><span>📝 Nazoratlar</span><b>${x.ex}%</b></div>` : ''}${x.hw !== null ? `<div class="row"><span>📚 Uy vazifasi (${x.n_hw} ta dars)</span><b>${x.hw}%</b></div>` : ''}<div class="row"><span>👥 Guruh o‘rtachasi</span><b>${x.avg}</b></div>${x.partial ? '<div class="sub">Dastlabki baho: nazorat va vazifalar ko‘paygan sari aniqlashadi.</div>' : ''}<div class="sub">Ball = nazoratlar 60% + uy vazifasi 40%. Boshqa o‘quvchilar ismi ko‘rsatilmaydi.</div></section>`
     : `<section class="card"><div class="k">${esc(x.group)}</div><div class="sub">Reyting ma‘lumot yig‘ilgach chiqadi (${esc(x.need)}).</div></section>`).join('');
 }
@@ -209,7 +209,7 @@ function vShop(k) {
   if (!m) return '<div class="empty">Market hozircha mavjud emas.</div>';
   const msg = SHM ? `<div class="priv" style="margin-top:14px"><span>${esc(SHM)}</span></div>` : '';
   const prods = m.products.map((p) => `<div class="row"><span style="font-size:15px">${p.ok ? '🎁' : '🔒'} ${esc(p.name)}<br><span class="sub">${p.coins} coin</span></span><button class="btn" style="width:auto;padding:8px 18px;${p.ok ? 'background:var(--e-accent);color:var(--e-accent-ink)' : ''}" ${p.ok ? '' : 'disabled'} onclick="shopBuy(${m.kid}, ${p.id}, '${esc(p.name).replace(/'/g, '')}', ${p.coins})">Olish</button></div>`).join('');
-  return `${msg}<section class="hero e-hero"><div class="hk">Market · ${esc(m.name)}</div><div style="font:800 40px/1 var(--e-font)">${m.free}</div><div class="mut">coin${m.free !== m.coins ? ` (yana ${m.coins - m.free} tasi band)` : ''}</div></section>
+  return `${msg}<section class="hero e-hero"><div class="hk">Market · ${esc(m.name)}</div><div style="font:600 40px/1 var(--e-serif)">${m.free}</div><div class="mut">coin${m.free !== m.coins ? ` (yana ${m.coins - m.free} tasi band)` : ''}</div></section>
     ${m.block ? `<div class="priv"><span>⚠️ ${esc(m.block)}</span></div>` : ''}
     <section class="card"><div class="k">Sovg‘alar</div>${prods || '<div class="sub">Hozircha sovg‘alar yo‘q.</div>'}</section>
     ${m.orders.length ? `<section class="card"><div class="k">Buyurtmalarim</div>${m.orders.map((o) => `<div class="row"><span>${esc(o.name)}</span><span class="sub">${esc(o.st)}</span></div>`).join('')}</section>` : ''}`;

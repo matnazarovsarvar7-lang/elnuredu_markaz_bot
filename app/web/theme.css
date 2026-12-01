@@ -4,20 +4,21 @@
 :root{
   --e-navy:#0E2A47;--e-navy2:#16395E;--e-gold:#E9A23B;--e-gold-d:#8A5A0B;
   --e-bg:#F6F1E7;--e-card:#FFFDF8;--e-soft:#EDE5D6;--e-line:#E3D9C6;
-  --e-ink:#1B2733;--e-mut:#5A6773;--e-on:#FFFFFF;
-  --e-ok:#1F7A4D;--e-ok-bg:#DDEFE4;--e-bad:#B3412F;--e-bad-bg:#F6DDD8;--e-warn:#8A5A0B;--e-warn-bg:#FBEBCB;
+  --e-ink:#0E2A47;--e-mut:#5B6676;--e-on:#FFFFFF;
+  --e-ok:#1F6B4A;--e-ok-bg:#E1EFE6;--e-bad:#B86A1C;--e-bad-bg:#F8E8D4;--e-warn:#8A5A14;--e-warn-bg:#FBF0DE;
   --e-primary:#0E2A47;--e-primary-ink:#F6F1E7;--e-accent:#E9A23B;--e-accent-ink:#1B2733;
-  --e-hero1:#0E2A47;--e-hero2:#1B4A7A;--e-hero-ink:#F6F1E7;--e-hero-mut:#B9C6D6;
+  --e-hero1:#0E2A47;--e-hero2:#143459;--e-hero-ink:#F6F1E7;--e-hero-mut:#C9D3E0;
   --e-fs-xs:12px;--e-fs-sm:14px;--e-fs-md:16px;--e-fs-lg:20px;--e-fs-xl:28px;--e-fs-num:36px;
   --e-r-sm:12px;--e-r-md:16px;--e-r-lg:24px;--e-tap:48px;
-  --e-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+  --e-serif:Fraunces,Georgia,"Times New Roman",serif;
+  --e-font:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
   --e-shadow:0 1px 2px rgba(14,42,71,.06),0 6px 18px rgba(14,42,71,.06);
   --e-safe-b:env(safe-area-inset-bottom,0px);--e-nav-h:68px;
 }
 :root[data-theme="dark"]{
   --e-bg:#0B1622;--e-card:#12233A;--e-soft:#1A3050;--e-line:#243C5A;
   --e-ink:#E8EEF5;--e-mut:#9FB0C4;
-  --e-ok:#5CC796;--e-ok-bg:#12372A;--e-bad:#F08A78;--e-bad-bg:#3E1D18;--e-warn:#F2B75E;--e-warn-bg:#3A2A0C;
+  --e-ok:#5CC796;--e-ok-bg:#12372A;--e-bad:#F2A25C;--e-bad-bg:#3E1D18;--e-warn:#F2B75E;--e-warn-bg:#3A2A0C;
   --e-primary:#E9A23B;--e-primary-ink:#1B2733;--e-accent:#E9A23B;--e-accent-ink:#1B2733;
   --e-hero1:#10253F;--e-hero2:#1B4A7A;--e-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
 }
@@ -30,10 +31,10 @@ body.e,.e-body{margin:0;background:var(--e-bg);color:var(--e-ink);font:var(--e-f
 
 /* ---- matn ---- */
 .e-k{font:600 var(--e-fs-xs)/1.2 var(--e-font);letter-spacing:.06em;text-transform:uppercase;color:var(--e-mut)}
-.e-h1{font:800 var(--e-fs-xl)/1.15 var(--e-font);letter-spacing:-.02em;margin:0}
-.e-h2{font:700 var(--e-fs-lg)/1.25 var(--e-font);letter-spacing:-.01em;margin:0}
+.e-h1{font:600 var(--e-fs-xl)/1.15 var(--e-serif);margin:0}
+.e-h2{font:600 var(--e-fs-lg)/1.25 var(--e-serif);margin:0}
 .e-sub{font-size:var(--e-fs-sm);color:var(--e-mut)}
-.e-num{font:800 var(--e-fs-num)/1 var(--e-font);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.e-num{font:600 var(--e-fs-num)/1 var(--e-serif);font-variant-numeric:tabular-nums}
 
 /* ---- kartalar ---- */
 .e-card{background:var(--e-card);border:1px solid var(--e-line);border-radius:var(--e-r-lg);padding:16px;box-shadow:var(--e-shadow);margin-top:14px}
