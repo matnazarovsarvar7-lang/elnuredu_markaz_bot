@@ -3,6 +3,7 @@ haqiqatan bajarish uchun oxiriga --apply qo'shing.
 
   docker compose exec bot python -m app.ops.dec1 fizika [--from "NOM"] [--to "NOM"] [--apply]
   docker compose exec bot python -m app.ops.dec1 chiqar "Familiya Ism" [--apply]
+  docker compose exec bot python -m app.ops.dec1 sinov [--guruh "NOM"]... [--oquvchi "ISM"]... [--apply]
   docker compose exec bot python -m app.ops.dec1 qarz fayl.csv [--month 2026-11] [--unit 1000] [--apply]
 
 qarz fayli: har qatorda «Familiya Ism;summa». Mos kelmagan yoki aniq bo'lmagan o'quvchi YOZILMAYDI — ro'yxatda ko'rsatiladi.
@@ -15,10 +16,10 @@ import csv
 from datetime import date, datetime
 from difflib import SequenceMatcher
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 from app import services as S
-from app.db.models import Attendance, Enrollment, Exam, Group, Lesson, Payment, Student
+from app.db.models import Attendance, Base, Enrollment, Exam, Group, Lesson, Payment, Student
 from app.db.session import Session
 
 OLD_DEBT_BATCH = "eski-qarz"
@@ -107,6 +108,65 @@ async def chiqar(s, query: str, apply: bool, today: date | None = None) -> list[
     return log
 
 
+# ------------------------------------------------------------------ sinov guruh va sinov o'quvchilarni butunlay o'chirish
+SINOV_WORDS = ("sinov", "test", "demo", "namuna", "sinash", "тест")
+
+
+def _is_sinov_name(name: str | None) -> bool:
+    n = (name or "").lower()
+    return any(w in n for w in SINOV_WORDS)
+
+
+async def _cascade(s, table, ids: list, apply: bool, counts: dict) -> None:
+    """`table` dagi `ids` qatorlari va ularga bog'langan HAMMA qatorlar (FK bo'yicha pastga) — sanaydi, apply bo'lsa o'chiradi."""
+    if not ids:
+        return
+    pk = list(table.primary_key.columns)
+    for t in Base.metadata.sorted_tables:
+        for fk in t.foreign_keys:
+            if fk.column.table is not table or fk.column.name != (pk[0].name if len(pk) == 1 else None):
+                continue
+            tpk = list(t.primary_key.columns)
+            if len(tpk) == 1:
+                child = [r[0] for r in (await s.execute(select(tpk[0]).where(fk.parent.in_(ids)))).all()]
+                await _cascade(s, t, child, apply, counts)
+            else:
+                n = (await s.execute(select(func.count()).select_from(t).where(fk.parent.in_(ids)))).scalar() or 0
+                counts[t.name] = counts.get(t.name, 0) + n
+                if apply and n:
+                    await s.execute(delete(t).where(fk.parent.in_(ids)))
+    counts[table.name] = counts.get(table.name, 0) + len(ids)
+    if apply:
+        await s.execute(delete(table).where(pk[0].in_(ids)))
+
+
+async def sinov(s, groups: list[str], students: list[str], apply: bool) -> list[str]:
+    """Sinov guruhlari (nomida «sinov/test/demo/namuna» yoki --guruh bilan aytilgan) va ularning o'quvchilari (faqat sinov
+    guruhlarida bo'lganlar, nomi sinovga o'xshaganlar yoki --oquvchi bilan aytilganlar) bazadan BUTUNLAY o'chiriladi."""
+    gs = [g for g in (await s.execute(select(Group))).scalars()
+          if _is_sinov_name(g.name) or _is_sinov_name(g.subject) or g.name in groups]
+    gids = {g.id for g in gs}
+    log = ["Sinov guruhlari: " + (", ".join(f"«{g.name}»" for g in gs) if gs else "topilmadi")]
+    stu_ids: dict[int, str] = {}
+    for st in (await s.execute(select(Student))).scalars():
+        enrs = list((await s.execute(select(Enrollment.group_id).where(Enrollment.student_id == st.id))).scalars())
+        only_test = bool(enrs) and all(g in gids for g in enrs)
+        if only_test or _is_sinov_name(st.full_name) or st.full_name in students:
+            if enrs and not all(g in gids for g in enrs):
+                log.append(f"⚠️ «{st.full_name}» sinovga o'xshaydi, lekin boshqa guruhda ham bor — O'CHIRILMADI (kerak bo'lsa: chiqar).")
+                continue
+            stu_ids[st.id] = st.full_name
+    log.append("Sinov o'quvchilari: " + (", ".join(stu_ids.values()) if stu_ids else "topilmadi"))
+    counts: dict[str, int] = {}
+    await _cascade(s, Student.__table__, list(stu_ids), apply, counts)
+    await _cascade(s, Group.__table__, list(gids), apply, counts)
+    if apply:
+        await s.commit()
+    log.append("O'chiriladigan yozuvlar: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "yo'q"))
+    log.append("Haqiqiy o'quvchilar va guruhlarga tegilmaydi. Ota-ona hisoblari (Parent) saqlanadi.")
+    return log
+
+
 # ------------------------------------------------------------------ o'tgan oy qarzlari
 def parse_debts(path: str, unit: int) -> list[tuple[str, int]]:
     out = []
@@ -168,13 +228,16 @@ async def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("fizika"); a.add_argument("--from", dest="src"); a.add_argument("--to", dest="dst")
     b = sub.add_parser("chiqar"); b.add_argument("name")
+    d = sub.add_parser("sinov"); d.add_argument("--guruh", action="append", default=[]); d.add_argument("--oquvchi", action="append", default=[])
     c = sub.add_parser("qarz"); c.add_argument("file"); c.add_argument("--month", default="2026-11"); c.add_argument("--unit", type=int, default=1000)
-    for p in (a, b, c):
+    for p in (a, b, c, d):
         p.add_argument("--apply", action="store_true")
     args = ap.parse_args()
     async with Session() as s:
         if args.cmd == "fizika":
             out = await fizika(s, args.src, args.dst, args.apply)
+        elif args.cmd == "sinov":
+            out = await sinov(s, args.guruh, args.oquvchi, args.apply)
         elif args.cmd == "chiqar":
             out = await chiqar(s, args.name, args.apply)
         else:

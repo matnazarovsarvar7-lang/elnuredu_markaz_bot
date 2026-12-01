@@ -113,8 +113,9 @@ async def test_payroll_screen(env):
     r = d["rows"][0]
     assert (r["net"], r["paid"], r["left"]) == (800_000, 300_000, 500_000)
     assert "Oklad" in BP.row_text(r, "2026-11") and "500" in BP.summary_text(d)
-    r = await BP.render(1, "2026-11")
-    assert r[0].startswith("💸") and len(r[1].inline_keyboard) == 2
+    r = await BP.render(1, "2026-11")      # 2026-12 dan oldingi oy ko'rsatilmaydi — joriy oyga qaytadi
+    assert r[0].startswith("💸") and "oktyabr" not in r[0] and "noyabr" not in r[0]
+    assert not any(b.callback_data.startswith("bpy:m:") for row in r[1].inline_keyboard for b in row)
     assert await BP.render(2, "2026-11") is None
 
 

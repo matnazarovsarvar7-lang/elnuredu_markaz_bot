@@ -70,16 +70,10 @@ async def _tests_menu(m: Message, tg: int) -> None:
         st = await _staff(s, tg)
     if not st or st.current_role not in ("rahbar", "oqituvchi", "yordamchi"):
         return
-    from app.bot.exams import HUB_TEXT, SRC_BOSS, SRC_TEACHER, hub_external_rows, hub_keyboard
-    n_req = 0
-    if st.current_role == "rahbar":
-        async with Session() as s:
-            n_req = len(await pending_requests(s))
-    rows = hub_keyboard(st.current_role, n_req) + hub_external_rows()
-    await m.answer(HUB_TEXT.format(src=SRC_BOSS if st.current_role == "rahbar" else SRC_TEACHER) +
-                   "\n\nTest o'tgach: «📋 Testlar holati» → «📷 Tekshirish» — javob varaqlarini rasmga olasiz, bot tekshiradi. "
-                   "Har o'quvchiga alohida varaq tayyorlanib, adminga chop etishga yuboriladi.",
-                   reply_markup=IM(inline_keyboard=rows))
+    from app.bot.exams import HUB_TEXT, hub_counts, hub_keyboard
+    async with Session() as s:
+        n_req, n_plan = await hub_counts(s, st, st.current_role)
+    await m.answer(HUB_TEXT, reply_markup=IM(inline_keyboard=hub_keyboard(st.current_role, n_req, n_plan)))
 
 
 async def _groups_for(s, st: Staff) -> list[Group]:

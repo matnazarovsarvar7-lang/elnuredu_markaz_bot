@@ -23,6 +23,9 @@ MONTH_UZ = ["", "yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avg
             "noyabr", "dekabr"]
 
 
+FIRST_MONTH = "2026-12"  # rasmiy ishga tushgan oy: undan oldingi oylar ko'rsatilmaydi
+
+
 def now() -> datetime:
     return datetime.now(TZ)
 
@@ -96,23 +99,36 @@ def row_text(r: dict, month: str) -> str:
 
 
 def summary_text(d: dict) -> str:
-    head = [f"💸 <b>Oylik berish · {month_title(d['month'])}</b>",
-            "✅ Oy yopilgan — summalar aniq." if d["closed"] else "⏳ Oy hali yopilmagan — summalar bugungacha, taxminiy."]
-    if not d["rows"]:
-        return "\n".join(head + ["", "Xodim yo'q yoki hisob hali tuzilmagan."])
+    head = [f"💸 <b>Oylik berish — {month_title(d['month'])}</b>",
+            "Oy yopilgan, summalar aniq." if d["closed"] else
+            "Hozirgacha ishlab topilgani. Aniq summa oy oxirida chiqadi."]
+    rows = [r for r in d["rows"] if r["net"] > 0]
+    if not rows:
+        return "\n".join(head + ["", "Hozircha hisoblangan oylik yo'q."])
     lines = []
-    for r in d["rows"]:
-        mark = "✅" if r["net"] > 0 and r["left"] == 0 else ("⏳" if r["net"] > 0 else "▫️")
+    for r in rows:
+        mark = "✅" if r["left"] == 0 else "⏳"
         lines.append(f"{mark} {r['staff'].full_name} — <b>{S.fmt_som(r['net'])}</b>"
                      + (f" (berildi {S.fmt_som(r['paid'])})" if r["paid"] and r["left"] else ""))
-    head += ["", *lines, "", f"Jami: <b>{S.fmt_som(d['total'])}</b> · Berilgan: {S.fmt_som(d['paid'])} · "
-                                 f"Qoldi: <b>{S.fmt_som(d['left'])}</b>"]
+    head += ["", *lines, "", f"Jami: <b>{S.fmt_som(d['total'])}</b>", f"Berilgan: {S.fmt_som(d['paid'])}",
+             f"Berilishi kerak: <b>{S.fmt_som(d['left'])}</b>", "", "Xodimni bossangiz — batafsil hisob va «Berish»."]
     return "\n".join(head)
 
 
-def months_kb(cur: str) -> list[IB]:
+def valid_months(cur: str) -> list[str]:
     prev, pp = PR.prev_month(cur), PR.prev_month(PR.prev_month(cur))
-    return [IB(text=f"{'• ' if m == cur else ''}{MONTH_UZ[int(m[5:])]}", callback_data=f"bpy:m:{m}") for m in (pp, prev, cur)]
+    return [m for m in (pp, prev, cur) if m >= FIRST_MONTH]
+
+
+def clamp_month(month: str | None, cur: str) -> str:
+    return month if month and month in valid_months(cur) else cur
+
+
+def months_kb(cur: str) -> list[IB]:
+    ms = valid_months(cur)
+    if len(ms) < 2:
+        return []
+    return [IB(text=f"{'• ' if m == cur else ''}{MONTH_UZ[int(m[5:])]}", callback_data=f"bpy:m:{m}") for m in ms]
 
 
 async def _boss(s, tg: int) -> Staff | None:
@@ -125,9 +141,9 @@ async def render(tg: int, month: str | None = None) -> tuple[str, IM] | None:
         if not await _boss(s, tg):
             return None
         base = PR.current_month(now().replace(tzinfo=None))
-        month = month or base
+        month = clamp_month(month, base)
         d = await month_rows(s, month)
-    kb = [months_kb(base)]
+    kb = [months_kb(base)] if months_kb(base) else []
     for r in d["rows"]:
         if r["net"] > 0:
             kb.append([IB(text=f"{'✅' if r['left'] == 0 else '👤'} {r['staff'].full_name} · {S.fmt_som(r['net'])}",
@@ -156,6 +172,7 @@ async def payroll_month(c: CallbackQuery) -> None:
 @router.callback_query(F.data.startswith("bpy:s:"))
 async def payroll_staff(c: CallbackQuery) -> None:
     _, _, sid, month = c.data.split(":")
+    month = clamp_month(month, PR.current_month(now().replace(tzinfo=None)))
     async with Session() as s:
         if not await _boss(s, c.from_user.id):
             await c.answer("Faqat rahbar.", show_alert=True)

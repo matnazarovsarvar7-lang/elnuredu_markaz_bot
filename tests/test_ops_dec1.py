@@ -97,3 +97,40 @@ async def test_reklama_segments_and_optout(sess):
         assert c["faol"]["total"] == 3 and c["lead"]["reach"] == 1
         rows = await RK.base_rows(s)
         assert len(rows) == 3
+
+
+async def test_sinov_removes_only_test_data(sess):
+    from app.db.models import Attendance, Lesson
+    async with sess() as s:
+        g = Group(name="Sinov guruh", subject="Test", days="toq", start_time=time(10))
+        s.add(g); await s.flush()
+        stu = Student(full_name="Sinov Bola", tier=2)
+        s.add(stu); await s.flush()
+        e = Enrollment(student_id=stu.id, group_id=g.id, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1), tier=2)
+        s.add(e); await s.flush()
+        les = Lesson(group_id=g.id, date=date(2026, 11, 3))
+        s.add(les); await s.flush()
+        s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark="k"))
+        s.add(Payment(enrollment_id=e.id, month="2026-11", amount=100000, method="naqd", status="tasdiq", paid_date=date(2026, 11, 2)))
+        await s.commit()
+    async with sess() as s:
+        dry = await dec1.sinov(s, [], [], False)
+        assert any("Sinov Bola" in x for x in dry) and not any("Haydarov" in x for x in dry)
+        assert (await s.execute(select(Student).where(Student.full_name == "Sinov Bola"))).scalar_one()
+    async with sess() as s:
+        await dec1.sinov(s, [], [], True)
+    async with sess() as s:
+        names = {x.full_name for x in (await s.execute(select(Student))).scalars()}
+        assert "Sinov Bola" not in names and "Haydarov Momojon" in names and len(names) == 3
+        assert not (await s.execute(select(Group).where(Group.name == "Sinov guruh"))).first()
+        assert (await s.execute(select(Group).where(Group.name == "Fizika toq"))).scalar_one()
+        assert not (await s.execute(select(Payment))).first() and not (await s.execute(select(Attendance))).first()
+        assert len((await s.execute(select(Enrollment))).scalars().all()) == 3
+
+
+def test_exams_hub_is_simple():
+    from app.bot.exams import hub_keyboard
+    for role in ("rahbar", "oqituvchi"):
+        kb = hub_keyboard(role, 2, 3)
+        assert len(kb) == 5 and all(len(r) == 1 for r in kb)
+        assert all(b.callback_data != "noop" for r in kb for b in r)

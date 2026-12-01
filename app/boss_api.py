@@ -35,13 +35,13 @@ async def pay(req: web.Request) -> web.Response:
     if err is not None:
         return err
     base = PR.current_month(BP.now().replace(tzinfo=None))
-    month = str(d.get("month") or base)
+    month = BP.clamp_month(str(d.get("month") or ""), base)
     async with OA.Session() as s:
         data = await BP.month_rows(s, month)
     rows = [{"name": r["staff"].full_name, "roles": r["roles"], "lines": [[n, v] for n, v in r["lines"]], "gross": r["gross"],
              "avans": r["avans"], "bonus": r["bonus"], "penalty": r["penalty"], "net": r["net"], "paid": r["paid"],
              "left": r["left"], "estimate": r["estimate"]} for r in data["rows"]]
-    months = [PR.prev_month(PR.prev_month(base)), PR.prev_month(base), base]
+    months = BP.valid_months(base)
     return web.json_response({"ok": True, "month": month, "title": BP.month_title(month), "closed": data["closed"],
                               "rows": rows, "total": data["total"], "paid": data["paid"], "left": data["left"],
                               "months": [{"m": m, "t": BP.month_title(m)} for m in months]},
