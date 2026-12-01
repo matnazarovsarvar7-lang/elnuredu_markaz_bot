@@ -119,7 +119,7 @@ async def _family(req: web.Request):
 
 async def homework(req: web.Request) -> web.Response:
     """Farzandning har guruhidagi oxirgi uy vazifasi (botdagi «📚 Uy vazifasi» bilan bir xil mantiq)."""
-    from app.bot.homework import files_of, hw_for, latest_homework
+    from app.bot.homework import hw_for, latest_homework
     d, tg, par, kids, err = await _family(req)
     if err is not None:
         return err

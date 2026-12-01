@@ -1,7 +1,7 @@
 """Kursga yozilish arizalari (lidlar) va rahbar uchun «Hozirgi holat»."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import Attendance, Group, Lead, Lesson, Payment, Staff, Task
+from app.db.models import Attendance, Group, Lead, Lesson, Payment, Task
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app import services as S

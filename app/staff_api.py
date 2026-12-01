@@ -19,7 +19,7 @@ from app import family_api as F
 from app import online_api as OA
 from app import services as S
 from app.config import settings
-from app.db.models import CashHandover, Attendance, Expense, Group, Lead, Lesson, Payment, Payout, Setting, Student, Test
+from app.db.models import CashHandover, Attendance, Expense, Group, Lead, Lesson, Payment, Payout, Student, Test
 
 SPAGE = Path(__file__).parent / "web" / "staff.html"
 ROLES = ("oqituvchi", "yordamchi", "admin", "moliya", "rahbar")

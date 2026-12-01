@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from aiogram import Bot, F, Router
-from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
+from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton as IB
 from sqlalchemy import select
 
 from app import services as S

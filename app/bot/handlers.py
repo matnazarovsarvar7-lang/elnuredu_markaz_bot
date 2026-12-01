@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from aiogram import Bot, F, Router
 from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.orm import selectinload
@@ -360,7 +360,7 @@ async def notify_absent(bot: Bot, lesson_id: int) -> None:
         kb = IM(inline_keyboard=[[IB(text=v, callback_data=f"ab:{aid}:{k}")] for k, v in REASONS.items()])
         for adm in admins:
             await send(bot, adm, f"📞 Darsga kelmadi: <b>{name}</b>\n{g.name} · {les.date:%d.%m}\nTel: {phones}\n"
-                                 "Qo'ng'iroq qilib, sababini tanlang (bugun 20:00 gacha):", reply_markup=kb)
+                                 "Qo'ng'iroq qilib, sababini tanlang" + (" (bugun 20:00 gacha):" if les.date == datetime.now().date() else ":"), reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("ab:"))

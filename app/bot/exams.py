@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import Appeal, Enrollment, Exam, ExamResult, Group, Staff, StaffLeave, StaffPoint, Student
+from app.db.models import Appeal, Enrollment, Exam, ExamResult, Group, Staff, StaffLeave, Student
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app import services as S

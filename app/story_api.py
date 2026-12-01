@@ -18,7 +18,6 @@ from app import online_api as OA
 from app.config import settings
 from app.db.models import Moc, MocSeat, Setting
 from app.logic import goal as G
-from app.logic import moc as M
 from app.logic import story as ST
 
 

@@ -10,7 +10,6 @@ from sqlalchemy.orm import selectinload
 
 from app.db.models import (Attendance, AuditLog, BonusLedger, CashClose, Enrollment, Expense, Group, Lead, Lesson,
                            Payment, Payout, Payroll, ServiceSale, Setting, Staff, StaffPoint)
-from app.logic.money import Discount, teacher_share_base
 
 UTC_SHIFT = timedelta(hours=5)          # Toshkent = UTC+5 (yozgi vaqt yo'q)
 CLOSE_HOUR = 14

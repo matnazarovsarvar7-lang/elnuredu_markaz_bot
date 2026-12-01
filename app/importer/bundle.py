@@ -1,7 +1,6 @@
 """Boshlang'ich ma'lumotlar paketi (JSON): kodda saqlanmaydi, rahbar botga fayl qilib yuboradi."""
 from __future__ import annotations
 
-import json
 from datetime import date, time
 
 from sqlalchemy import func, select

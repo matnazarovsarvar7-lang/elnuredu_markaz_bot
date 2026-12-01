@@ -9,12 +9,11 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
 
 from app.bot import keyboards as K
 from app.bot.notify import send, send_photo
 from app.config import settings
-from app.db.models import Order, Product, Setting, Staff, Student
+from app.db.models import Order, Product, Setting, Student
 from app.db.session import Session
 from app.logic.money import is_market_debtor, new_student_deadline
 from app import services as S

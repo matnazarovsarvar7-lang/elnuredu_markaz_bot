@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 from app.bot.notify import send
 from app.config import settings
 from app.db.models import (Attendance, CoinTx, Enrollment, ExamResult, Exam, Group, Lesson, Product, Setting, Staff,
-                           StaffPoint, StockCount, Student, SurveyAnswer)
+                           StockCount, Student, SurveyAnswer)
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app import services as S

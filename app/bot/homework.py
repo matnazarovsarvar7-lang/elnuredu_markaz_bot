@@ -11,9 +11,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeybo
 from sqlalchemy import select
 
 from app.bot import keyboards as K
-from app.bot.notify import send, send_photo, mark_blocked
+from app.bot.notify import send, mark_blocked
 from app.config import settings
-from app.db.models import Enrollment, Group, Lesson, Staff, Student
+from app.db.models import Group, Lesson, Staff, Student
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day, nth_lesson_on_or_after
 from app import services as S

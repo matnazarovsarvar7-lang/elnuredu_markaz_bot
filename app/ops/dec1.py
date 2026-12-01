@@ -5,26 +5,21 @@ haqiqatan bajarish uchun oxiriga --apply qo'shing.
   docker compose exec bot python -m app.ops.dec1 chiqar "Familiya Ism" [--apply]
   docker compose exec bot python -m app.ops.dec1 sinov [--guruh "NOM"]... [--oquvchi "ISM"]... [--apply]
   docker compose exec bot python -m app.ops.dec1 tarix [--oldin 2026-12-01] [--apply]
-  docker compose exec bot python -m app.ops.dec1 qarz fayl.csv [--month 2026-11] [--unit 1000] [--apply]
 
-qarz fayli: har qatorda «Familiya Ism;summa». Mos kelmagan yoki aniq bo'lmagan o'quvchi YOZILMAYDI — ro'yxatda ko'rsatiladi.
-Telefon raqami chiqarilmaydi."""
+Eski qarzlar import qilinmaydi: hisob-kitob 1-dekabrdan, qarzdorlik 5-dekabrdan."""
 from __future__ import annotations
 
 import argparse
 import asyncio
-import csv
-from datetime import date, datetime
+from datetime import date
 from difflib import SequenceMatcher
 
 from sqlalchemy import delete, func, select
 
 from app import services as S
 from app.db.models import (Achievement, AuditLog, Attendance, Base, Certificate, CoinTx, Enrollment, Exam, Freeze, Group,
-                           Lesson, Moc, Murojaat, Order, Payment, Setting, StaffLeave, StaffPoint, Student, SurveyAnswer, Test)
+                           Lesson, Moc, Murojaat, Order, Setting, StaffLeave, StaffPoint, Student, SurveyAnswer, Test)
 from app.db.session import Session
-
-OLD_DEBT_BATCH = "eski-qarz"
 
 
 # ------------------------------------------------------------------ fizika toq -> juft
@@ -238,62 +233,6 @@ async def tarix(s, cutoff: date, apply: bool) -> list[str]:
     return log
 
 
-# ------------------------------------------------------------------ o'tgan oy qarzlari
-def parse_debts(path: str, unit: int) -> list[tuple[str, int]]:
-    out = []
-    with open(path, encoding="utf-8") as f:
-        for row in csv.reader(f, delimiter=";"):
-            if len(row) >= 2 and row[0].strip() and row[1].strip().replace(" ", "").isdigit():
-                out.append((row[0].strip(), int(row[1].replace(" ", "")) * unit))
-    return out
-
-
-async def qarz(s, items: list[tuple[str, int]], month: str, apply: bool) -> list[str]:
-    y, m = map(int, month.split("-"))
-    log, missing = [], []
-    for name, amount in items:
-        found = await find_students(s, name, 0.75)
-        best = found[0] if found else None
-        sure = best and (best[1] == 1.0 or (best[1] >= 0.9 and (len(found) == 1 or found[1][1] < best[1] - 0.05)))
-        if not sure:
-            missing.append((name, amount, found[:3]))
-            continue
-        st, ratio = best
-        enrs = list((await s.execute(select(Enrollment).where(Enrollment.student_id == st.id, Enrollment.active)
-                                     .order_by(Enrollment.join_date))).scalars())
-        for e in enrs:
-            await s.refresh(e, ["group", "student"])
-        tag = f"{name} → bazada «{st.full_name}»" + ("" if ratio == 1.0 else f" ({ratio:.0%} o'xshash — tekshiring)")
-        if len(enrs) != 1:
-            log.append(f"❓ {tag}: faol guruhi {len(enrs)} ta — qaysi guruh qarzi ekani aniq emas, YOZILMADI.")
-            continue
-        e = enrs[0]
-        ms = await S.month_status(s, e, y, m)
-        if amount > ms.payable:
-            log.append(f"⚠️ {tag}: qarz {S.fmt_som(amount)} {month} oy to'lovidan ({S.fmt_som(ms.payable)}) katta — YOZILMADI, tekshiring.")
-            continue
-        need = ms.payable - amount                 # shuncha to'langan bo'lishi kerak
-        delta = need - ms.paid
-        if delta == 0:
-            log.append(f"= {tag}: qarz allaqachon {S.fmt_som(ms.debt)} — o'zgarish yo'q.")
-            continue
-        if delta < 0:
-            log.append(f"⚠️ {tag}: bazada {S.fmt_som(ms.paid)} to'langan, qarz {S.fmt_som(ms.debt)}; ro'yxat {S.fmt_som(amount)} — YOZILMADI, tekshiring.")
-            continue
-        log.append(f"✅ {tag}: {month} oy to'lovi {S.fmt_som(ms.payable)}, qarz {S.fmt_som(amount)} (oldindan to'langan deb {S.fmt_som(delta)} yoziladi)")
-        if apply:
-            # tarixiy yozuv: kassa, tushum, o'qituvchi ulushi va coinga ta'sir qilmaydi (created_at eski, usul «kochirish»)
-            s.add(Payment(enrollment_id=e.id, month=month, amount=delta, method="kochirish", status="tasdiq",
-                          paid_date=date(y, m, 1), batch=OLD_DEBT_BATCH, created_at=datetime(y - (m == 1), (m - 2) % 12 + 1, 1)))
-    if apply:
-        await s.commit()
-    if missing:
-        log.append("\n❌ BOTDA TOPILMADI yoki ANIQ EMAS (yozilmadi):")
-        for name, amount, cand in missing:
-            log.append(f"  • {name} — {S.fmt_som(amount)}" + (" · o'xshashlar: " + ", ".join(f"{x.full_name} ({r:.0%})" for x, r in cand) if cand else ""))
-    return log
-
-
 async def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -301,8 +240,7 @@ async def main() -> None:
     b = sub.add_parser("chiqar"); b.add_argument("name")
     d = sub.add_parser("sinov"); d.add_argument("--guruh", action="append", default=[]); d.add_argument("--oquvchi", action="append", default=[])
     e = sub.add_parser("tarix"); e.add_argument("--oldin", default="2026-12-01")
-    c = sub.add_parser("qarz"); c.add_argument("file"); c.add_argument("--month", default="2026-11"); c.add_argument("--unit", type=int, default=1000)
-    for p in (a, b, c, d, e):
+    for p in (a, b, d, e):
         p.add_argument("--apply", action="store_true")
     args = ap.parse_args()
     async with Session() as s:
@@ -312,10 +250,8 @@ async def main() -> None:
             out = await sinov(s, args.guruh, args.oquvchi, args.apply)
         elif args.cmd == "tarix":
             out = await tarix(s, date.fromisoformat(args.oldin), args.apply)
-        elif args.cmd == "chiqar":
-            out = await chiqar(s, args.name, args.apply)
         else:
-            out = await qarz(s, parse_debts(args.file, args.unit), args.month, args.apply)
+            out = await chiqar(s, args.name, args.apply)
     print(("BAJARILDI" if args.apply else "KO'RISH (hech narsa yozilmadi; bajarish uchun --apply)") + "\n" + "\n".join(out))
 
 

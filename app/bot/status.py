@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import Attendance, Enrollment, Freeze, Group, Lesson, Payment, Staff, StaffPoint, Student
+from app.db.models import Attendance, Enrollment, Freeze, Group, Lesson, Payment, Staff, Student
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day, lesson_dates
 from app import services as S

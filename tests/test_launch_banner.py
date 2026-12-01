@@ -16,11 +16,13 @@ def test_banner_png_all_kinds():
         assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 5000
 
 
-def test_launch_button_in_boss_menu_only():
-    boss = [b.text for row in K.staff_menu("rahbar", False).keyboard for b in row]
-    teacher = [b.text for row in K.staff_menu("oqituvchi", False).keyboard for b in row]
-    assert K.B_LAUNCH in boss and K.B_LAUNCH not in teacher
-    assert K.B_LAUNCH in K.menu_texts()
+def test_launch_not_in_menus_but_command_works():
+    """«🚀 Ishga tushirish» menyudan olib tashlangan (rahbar so'ragan) — /boshlash buyrug'i orqali ochiladi."""
+    for role in ("rahbar", "oqituvchi", "moliya", "admin"):
+        assert K.B_LAUNCH not in [b.text for row in K.staff_menu(role, False).keyboard for b in row]
+    from app.bot import golive as G
+    names = [h.callback.__name__ for h in G.router.message.handlers]
+    assert "launch_menu" in names
 
 
 async def test_celebrate_sends_personal_banner_to_each_staff(monkeypatch):

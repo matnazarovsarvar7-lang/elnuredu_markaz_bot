@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app import family_api as F
 from app import online_api as OA
 from app import services as S
-from app.db.models import Attendance, Group, Lesson
+from app.db.models import Attendance, Lesson
 from app.staff_api import role_of
 
 WHO = ("oqituvchi", "yordamchi", "rahbar")

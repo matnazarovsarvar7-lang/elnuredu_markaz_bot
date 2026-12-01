@@ -16,8 +16,7 @@ from sqlalchemy import delete, select
 from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import (Attendance, Enrollment, Exam, ExamResult, Group, Lesson, Staff, Student, Test,
-                           TestPaper, TestQuestion)
+from app.db.models import (Enrollment, Exam, ExamResult, Group, Staff, Student, Test, TestPaper, TestQuestion)
 from app.db.session import Session
 from app.logic import papers as P
 from app.logic import sheets as SH
@@ -1042,7 +1041,7 @@ async def scan_photo(m: Message, state: FSMContext, bot: Bot) -> None:
         from app.logic.omr import read_sheet2
         r2 = read_sheet2(data)
         if r2.seat_id:
-            from app.bot.moc import store, _line
+            from app.bot.moc import store
             from app.db.models import MocSeat
             async with Session() as s:
                 st = await _staff(s, m.from_user.id)

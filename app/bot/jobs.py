@@ -1,7 +1,7 @@
 """Avtomatik vazifalar: qarz eslatmalari, davomat eslatmasi, rahbarga kechki hisobot."""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import Attendance, Group, Lesson, Payment, Setting, Staff
+from app.db.models import Attendance, Group, Lesson, Payment, Staff
 from app.db.session import Session
 from app.logic.calendar import is_lesson_day
 from app.logic.money import reminder_day
@@ -225,7 +225,6 @@ def setup(bot: Bot) -> AsyncIOScheduler:
 
 async def late_penalties(bot: Bot) -> None:
     """20:05 — bugun davomat yoki uy vazifasi o'z vaqtida kiritilmagan bo'lsa mas'ulga −1 ball (ruxsatda emas)."""
-    from app.db.models import StaffPoint
     from app.bot.exams import on_leave
     from app.bot.homework import responsible_id
     t = now().date()

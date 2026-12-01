@@ -15,7 +15,7 @@ from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
 from app.db.models import (Attendance, CashClose, CashHandover, Enrollment, Group, Lesson, Payment, Setting, Staff,
-                           StaffPoint, Student)
+                           Student)
 from app.db.session import Session
 from app import services as S
 

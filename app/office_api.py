@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from app import family_api as F
 from app import online_api as OA
 from app import services as S
-from app.db.models import Lead, Setting, Student
+from app.db.models import Lead, Student
 from app.staff_api import role_of
 
 OPEN = ("yangi", "boglanildi")

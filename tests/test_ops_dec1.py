@@ -1,4 +1,4 @@
-"""1-dekabr ma'lumot ishlari: fizika toq→juft, o'quvchini chiqarish, o'tgan oy qarzlari, Reklama hisoblari."""
+"""1-dekabr ma'lumot ishlari: fizika toq→juft, o'quvchini chiqarish, Reklama hisoblari."""
 from datetime import date, datetime, time
 
 import pytest
@@ -55,29 +55,6 @@ async def test_chiqar_keeps_record(sess):
         st = (await s.execute(select(Student).where(Student.full_name == "Yorbayev Kamron"))).scalar_one()
         assert st.status == "ketgan"
         assert not (await s.execute(select(Enrollment).where(Enrollment.student_id == st.id, Enrollment.active))).first()
-
-
-async def test_qarz_matches_and_reports_missing(sess):
-    items = [("Haydarov Momojon", 250_000), ("Bahromova Sabina", 300_000), ("Yoq Odam", 100_000), ("Sultonov Behruz", 50_000)]
-    async with sess() as s:
-        log = await dec1.qarz(s, items, "2026-11", False)
-        assert (await s.execute(select(Payment))).first() is None          # ko'rish — yozilmaydi
-        assert any("Yoq Odam" in x for x in log) and any("Sultonov Behruz" in x for x in log)
-    async with sess() as s:
-        await dec1.qarz(s, items, "2026-11", True)
-        await dec1.qarz(s, items, "2026-11", True)                           # ikkinchi marta — takror yozilmaydi
-    async with sess() as s:
-        st = (await s.execute(select(Student).where(Student.full_name == "Bahromova Sabina"))).scalar_one()
-        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == st.id))).scalar_one()
-        await s.refresh(e, ["group", "student"])
-        ms = await S.month_status(s, e, 2026, 11)
-        assert ms.debt == 300_000 and ms.payable == 300_000
-        h = (await s.execute(select(Student).where(Student.full_name == "Haydarov Momojon"))).scalar_one()
-        eh = (await s.execute(select(Enrollment).where(Enrollment.student_id == h.id))).scalar_one()
-        await s.refresh(eh, ["group", "student"])
-        assert (await S.month_status(s, eh, 2026, 11)).debt == 250_000
-        pays = (await s.execute(select(Payment))).scalars().all()
-        assert len(pays) == 1 and pays[0].created_at.year == 2026 and pays[0].created_at.month == 10
 
 
 async def test_reklama_segments_and_optout(sess):

@@ -24,7 +24,6 @@ import hashlib
 import hmac
 import json
 import logging
-import re
 import time
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -593,6 +592,8 @@ def add_routes(app: web.Application) -> None:
     exams_api.add_routes(app)
     from app import tests_api
     tests_api.add_routes(app)
+    from app import late_api
+    late_api.add_routes(app)
     from app import mypay_api
     mypay_api.add_routes(app)
     from app import me_api

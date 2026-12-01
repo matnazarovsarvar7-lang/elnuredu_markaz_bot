@@ -1,7 +1,7 @@
 """🧾 Xarajatlar (kichik kassa / rahbar tasdig'i, kassa qulfi), 🛒 pullik xizmatlar (kitob, printer), printer hisoblagichi."""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from app.bot import keyboards as K
 from app.bot.notify import send, send_photo
 from app.config import settings
-from app.db.models import Expense, PrinterCount, PrinterUse, Service, ServiceSale, Setting, Staff, StaffPoint
+from app.db.models import Expense, PrinterCount, PrinterUse, Service, ServiceSale, Setting, Staff
 from app.db.session import Session
 from app import services as S
 
@@ -201,7 +201,7 @@ async def enter_expense(bot: Bot, tg: int, cat: str, amount: int, note: str, met
                         link: dict | None = None) -> dict:
     """Xarajat kiritish (moliya/rahbar). Rahbar — darhol (o'z kassasidan); moliya — kichik kassadan, yetmasa rahbarga so'rov.
     Bot ham, Mini App ham shuni chaqiradi."""
-    from app.bot.vault import boss_balance, boss_can_pay, low_petty_alert, money_line, petty_balance
+    from app.bot.vault import boss_can_pay, low_petty_alert, money_line, petty_balance
     if not (0 < amount <= 200_000_000) or method not in ("naqd", "bank", "karta"):
         return {"err": "Summa yoki usul noto'g'ri."}
     t = now().date()

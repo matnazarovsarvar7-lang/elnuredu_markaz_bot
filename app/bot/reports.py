@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.db.models import (Enrollment, Expense, Group, Payment, Payout, Service, ServiceSale, Staff, Student)
+from app.db.models import (Enrollment, Expense, Payment, Payout, Service, ServiceSale, Staff)
 from app.db.session import Session
 from app import services as S
 

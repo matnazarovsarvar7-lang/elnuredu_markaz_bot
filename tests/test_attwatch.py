@@ -48,12 +48,12 @@ async def env(monkeypatch):
     yield sess, Bot(), box, ids, gid
 
 
-async def _lesson(sess, gid, day, marks: dict[int, str], confirmed=True):
+async def _lesson(sess, gid, day, marks: dict[int, str], confirmed=True, reason=None):
     async with sess() as s:
         les = Lesson(group_id=gid, date=day, confirmed_at=datetime.combine(day, time(18, 0)) if confirmed else None)
         s.add(les); await s.flush()
         for eid, m in marks.items():
-            s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark=m, absence_reason="kasal" if m == "y" else None))
+            s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark=m, absence_reason=reason if m == "y" else None))
         await s.commit()
 
 
@@ -95,13 +95,15 @@ async def test_absent_list_for_admin(env):
     await _lesson(sess, gid, date(2026, 12, 1), {ids[0]: "y", ids[1]: "k", ids[2]: "k", ids[3]: "k"})
     await _lesson(sess, gid, date(2026, 12, 2), {ids[0]: "y", ids[1]: "y", ids[2]: "k", ids[3]: "k"})
     async with sess() as s:
+        from sqlalchemy import update
+        await s.execute(update(Attendance).where(Attendance.enrollment_id == ids[1], Attendance.mark == "y").values(absence_reason="kasal"))
         await S.record_payment(s, (await s.get(Enrollment, ids[1])), 350_000, "naqd", date(2026, 12, 2), "2026-12", None)
         await s.commit()
     await AW.absent_list(bot)
     admin_msgs = [m for m in bot.sent if m[0] == 2]
     assert len(admin_msgs) == 1
     txt = admin_msgs[0][1]
-    assert "Ali" in txt and "Bobur" in txt and "+998901112233" in txt and "kasal" in txt
+    assert "Ali" in txt and "Bobur" not in txt and "+998901112233" in txt            # Bobur sababi aniqlangan — qayta so'ralmaydi
     assert "to'lov hisoblanmaydi" in txt                                        # Ali: 0 keldi, 2 kelmadi, to'lamagan
     assert any(c.callback_data == f"en:{ids[0]}" for row in admin_msgs[0][2].inline_keyboard for c in row)
     boss = [m for m in bot.sent if m[0] == 1]

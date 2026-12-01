@@ -9,7 +9,7 @@ import copy
 import re
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 
 from app.db.models import Setting
 

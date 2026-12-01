@@ -26,7 +26,7 @@ from app import services as S
 from app.bot import keyboards as K
 from app.bot import online as O
 from app.bot.notify import send
-from app.db.models import Moc, MocSeat, Parent, Setting, Staff, Student
+from app.db.models import Moc, MocSeat, Parent, Setting, Student
 from app.db.session import Session
 from app.logic import moc as M
 

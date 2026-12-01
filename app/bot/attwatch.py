@@ -2,7 +2,7 @@
 
 • 21:00 — bugun davomat olinmagan guruhlar → rahbarga.        • 09:05 — kechagi hali olinmagan → rahbarga va mas'ulga.
 • Oyning oxirgi 3 kuni 19:20 — oydagi davomat bo'shliqlari (guruh, kunlar) → rahbarga.
-• 20:45 — bugun kelmagan o'quvchilar ro'yxati → ADMINga (qo'ng'iroq qilib sababini aniqlaydi); «to'lov hisoblanmaydi» belgisi bilan.
+• 20:45 — bugun kelgan, lekin sababi hali aniqlanmagan o'quvchilar ro'yxati → ADMINga (har kelmaganga alohida xabar `notify_absent` darsdan keyin boradi); «to'lov hisoblanmaydi» belgisi bilan.
 • Oldindan to'lagan o'quvchi 1 darsga kelib to'xtasa → rahbarga (qaytarish yoki keyingi oyga o'tkazish — qarori rahbarniki).
 • 21:20 — yangi o'quvchi 1-darsga keldi → mas'ul o'qituvchiga «davom etadimi?» (nsd:); «o'ylayapti/ketdi» → adminga.
 Har xabar bir marta (Setting kaliti bilan)."""
@@ -65,6 +65,17 @@ def _resp(g: Group) -> int | None:
     return responsible_id(g, "attendance")
 
 
+async def _late_kb(bot: Bot) -> IM | None:
+    """Rahbar uchun «davomatni kiritish» tugmasi — Mini App'ning «O'tgan kun davomati» bo'limini ochadi."""
+    from aiogram.types import WebAppInfo
+    from app.bot.cabinet import _uname
+    from app.staff_api import staff_url
+    base = staff_url(await _uname(bot))
+    if not base:
+        return None
+    return IM(inline_keyboard=[[IB(text="✍️ Davomatni kiritish", web_app=WebAppInfo(url=base + ("&" if "?" in base else "?") + "late=1"))]])
+
+
 # ---------- 1. Davomat olinmagan darslar ----------
 async def missing_on(s, day: date) -> list[tuple[Group, Staff | None]]:
     """Shu kuni darsi bo'lgan, lekin davomat olinmagan (va bekor/to'xtatilmagan, mas'ul ruxsatda emas) guruhlar."""
@@ -112,7 +123,7 @@ async def morning_missing(bot: Bot) -> None:
     if rows:
         await _chunks(bot, bosses, f"🔴 <b>Kechagi ({day:%d.%m}) davomat hali olinmagan</b>",
                       [f"• {g.name} — {r.full_name if r else 'mas’ul yo‘q'}" for g, r in rows]
-                      + ["", "Davomatni o'qituvchi bilan aniqlab kiriting (o'tgan kunni faqat rahbar kiritadi)."])
+                      + ["", "Davomatni o'qituvchi bilan aniqlab kiriting (o'tgan kunni faqat rahbar kiritadi)."], await _late_kb(bot))
 
 
 # ---------- 2. Oy oxirida bo'shliqlar ----------
@@ -141,7 +152,7 @@ async def month_end_gaps(bot: Bot) -> None:
     if gaps:
         await _chunks(bot, bosses, "🧾 <b>Oy yopilishidan oldin: davomat olinmagan darslar</b>",
                       [f"• {g}: " + ", ".join(f"{d:%d.%m}" for d in ds) for g, ds in gaps.items()]
-                      + ["", "Bo'sh dars to'lov qoidasi va o'qituvchi bonusini buzadi — oy yopilguncha kiriting."])
+                      + ["", "Bo'sh dars to'lov qoidasi va o'qituvchi bonusini buzadi — oy yopilguncha kiriting."], await _late_kb(bot))
     else:
         for b in bosses:
             await send(bot, b, "✅ Bu oy hamma darsning davomati olingan.")
@@ -151,7 +162,8 @@ async def month_end_gaps(bot: Bot) -> None:
 async def absent_rows(s, day: date) -> list[dict]:
     rows = (await s.execute(select(Attendance, Enrollment).join(Lesson, Lesson.id == Attendance.lesson_id)
                             .join(Enrollment, Enrollment.id == Attendance.enrollment_id)
-                            .where(Lesson.date == day, Lesson.cancelled.is_(False), Attendance.mark == "y", Enrollment.active)
+                            .where(Lesson.date == day, Lesson.cancelled.is_(False), Attendance.mark == "y", Enrollment.active,
+                                   Attendance.absence_reason.is_(None))
                             .options(selectinload(Enrollment.student).selectinload(Student.parents), selectinload(Enrollment.group))
                             )).all()
     out = []

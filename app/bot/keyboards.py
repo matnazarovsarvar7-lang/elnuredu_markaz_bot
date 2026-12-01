@@ -98,7 +98,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
                     [B_TODAY, B_SCAN],
                     [B_SEC_EDU, B_SEC_FIN],
                     [B_PAYROLL, B_SEC_ADM],
-                    [B_LAUNCH] + tail])
+                    tail])
     rows: list[list[str]] = []
     if role in ("oqituvchi", "yordamchi"):           # testlar — «Nazoratlar» ichida, kutubxona — «Chop etish» ichida
         rows.append([B_TODAY, B_EXAMS])

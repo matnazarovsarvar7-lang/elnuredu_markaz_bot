@@ -54,13 +54,14 @@ async function load() {
   const r = await fetch('/o/api/staff/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}).then((x) => x.json()).catch(() => ({ok: false, retry: true, error: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.'}));
   if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik', r.retry);
   D = r; render();
+  try { if (new URLSearchParams(location.search).get('late')) go('late'); } catch (e) {}
   try { const q = new URLSearchParams(location.search).get('att'); if (q && D.lessons && D.lessons.some((x) => x.g === +q && !x.cancelled)) openAtt(+q); } catch (e) {}
 }
 function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -513,7 +514,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['exm', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -525,7 +526,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''}, MQW = {text: '', busy: false, msg: ''};
 function mqwText(v) { MQW.text = v; }
@@ -633,13 +634,14 @@ function vPl() {
   const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif;margin-top:8px';
   const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
   const msg = PLF.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(PLF.msg)}</span></div>` : '';
+  const lateBtn = `<button class="btn" style="margin-top:14px;background:transparent;color:var(--navy)" onclick="go('late')">🕓 O‘tgan kun davomati</button>`;
   const dis = PLF.busy ? 'disabled' : '';
   const wait = PL.wait.map((x) => `<div class="row" style="display:block"><div style="font-size:15px"><b>${esc(x.name)}</b> · ${esc(x.date)}</div><div class="sub">Sabab: ${esc(x.reason)}</div>${PL.boss ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="${gold}" ${dis} onclick="plDecide(${x.l}, true)">Tasdiqlash</button><button class="btn" style="background:transparent;color:var(--navy)" ${dis} onclick="plDecide(${x.l}, false)">Rad</button></div>` : '<div class="sub">Rahbar javobini kutmoqda…</div>'}</div>`).join('');
   const need = PL.need.map((x) => `<div class="row" style="display:block"><div style="font-size:15px"><b>${esc(x.name)}</b> · ${esc(x.date)} o‘rniga</div><div class="sub">${dm(x.last)} gacha o‘tilishi shart</div>
     <label class="sub" style="margin-top:6px">Sana</label><input id="md${x.l}" type="date" max="${x.last}" style="${inp}"><label class="sub" style="margin-top:6px">Vaqt (ixtiyoriy)</label><input id="mt${x.l}" type="time" style="${inp}"><button class="btn" style="margin-top:8px;${gold}" ${dis} onclick="plMakeup(${x.l})">Qo‘shimcha dars belgilash</button></div>`).join('');
   const gr = PL.groups.map((g) => `<div class="row" style="display:block"><div style="font-size:15px"><b>${esc(g.name)}</b></div>${g.days.length ? `<select id="cd${g.g}" style="${inp}">${g.days.map((d) => `<option value="${d}">${dm(d)}</option>`).join('')}</select><input id="cr${g.g}" maxlength="200" placeholder="Bekor qilish sababi" style="${inp}"><button class="btn" style="margin-top:8px;background:transparent;color:var(--navy)" ${dis} onclick="plCancel(${g.g})">Darsni bekor qilish</button>` : '<div class="sub">Yaqin kunlarda dars yo‘q</div>'}</div>`).join('');
   const fx = PL.fix.map((x) => `<div onclick="openFix(${x.l})" style="cursor:pointer">${item('cal', esc(x.name), esc(x.date) + ' · davomatni tuzatish', '')}</div>`).join('');
-  return `<section class="hero"><div class="hk">Darslar</div><div class="mut">Bekor qilish, qo‘shimcha dars, davomat tuzatish</div></section>${msg}
+  return `<section class="hero"><div class="hk">Darslar</div><div class="mut">Bekor qilish, qo‘shimcha dars, davomat tuzatish</div></section>${msg}${lateBtn}
     ${wait ? `<section class="card"><div class="k">Bekor qilish so‘rovlari</div>${wait}</section>` : ''}
     ${need ? `<section class="card"><div class="k">Qo‘shimcha dars kerak</div>${need}</section>` : ''}
     ${fx ? `<section class="card"><div class="k">Davomatni tuzatish</div>${fx}</section>` : ''}
@@ -859,6 +861,62 @@ function vMy() {
     ${MY.grace && MY.grace.on ? `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(MY.grace.until)} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig‘iladi.</span></div>` : ''}
     <section class="card"><div class="k">Bonus ballarim · shu oy</div><div class="sub">Ballar ishingizga qarab yig‘iladi. «Jarimasiz oy» kabi bonuslar oy yakunida qo‘shiladi.</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>
     <div class="priv">${ic('shield')}<span>Kunlik ishlagan summa ko‘rsatilmaydi — u faqat so‘rov yuborganingizda tekshiriladi.</span></div>`;
+}
+
+
+// ---- O'tgan kun davomati: davomat olinmay qolgan darslar (rahbar kiritadi; o'qituvchi ruxsat so'raydi) ----
+let LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''};
+async function loadLt() { const r = await api('/o/api/st/late/list', {}); LT.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'late') render(); }
+const LST = {kutilmoqda: ['Ruxsat kutilmoqda', ''], ruxsat: ['Ruxsat berilgan', 'g'], rad: ['Rad etilgan', 'r']};
+function ltAsk(g, day) { LT.ask = {g, day}; LT.reason = ''; LT.msg = ''; LT.err = ''; render(); }
+async function ltSend() {
+  if (LT.busy) return; if (LT.reason.trim().length < 3) { LT.err = 'Sababini yozing.'; render(); return; }
+  LT.busy = true; LT.err = ''; render();
+  const r = await api('/o/api/st/late/request', {g: LT.ask.g, day: LT.ask.day, reason: LT.reason}); LT.busy = false;
+  if (r.ok) { LT.ask = null; LT.data = null; LT.msg = 'So‘rov rahbarga yuborildi ✅'; } else LT.err = r.error || 'Xatolik';
+  render();
+}
+async function ltOpen(g, day) {
+  LT.open = {g, day, loading: true}; LT.msg = ''; LT.err = ''; render();
+  const r = await api('/o/api/st/late/open', {g, day});
+  if (!r.ok) { LT.open = null; LT.err = r.error || 'Xatolik'; render(); return; }
+  LT.open = {g, day, ...r}; render();
+}
+function ltTgl(e) { const r = LT.open.rows.find((x) => x.e === e); r.m = NEXTM[r.m]; render(); }
+function ltAllK() { LT.open.rows.forEach((x) => { x.m = 'k'; }); render(); }
+function ltSave() {
+  if (LT.busy || !LT.open) return;
+  ask(`${LT.open.group} · ${LT.open.date} davomati saqlansinmi?`, async () => {
+    LT.busy = true; LT.err = ''; render();
+    const marks = {}; LT.open.rows.forEach((x) => { marks[x.e] = x.m; });
+    const r = await api('/o/api/st/late/save', {g: LT.open.g, day: LT.open.day, marks}); LT.busy = false;
+    if (r.ok) { LT.msg = `Davomat saqlandi ✅ Keldi ${r.counts.k}, kechikdi ${r.counts.l}, kelmadi ${r.counts.y}.`; LT.open = null; LT.data = null; } else LT.err = r.error || 'Xatolik';
+    render();
+  });
+}
+function vLate() {
+  if (LT.data === null) { loadLt(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (LT.data.err) return `<div class="priv" style="margin-top:14px"><span>${esc(LT.data.err)}</span></div>`;
+  const note = (LT.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(LT.msg)}</span></div>` : '') + (LT.err ? `<div class="priv" style="margin-top:14px;background:#F6DDD8"><span>${esc(LT.err)}</span></div>` : '');
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
+  const inp = 'width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:15px Inter,sans-serif;margin-top:8px';
+  const bk = '<button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="LT.open=null;LT.ask=null;LT.err=\'\';render()">← Ro‘yxatga qaytish</button>';
+  if (LT.open) {
+    const O = LT.open; if (O.loading) return '<div class="empty">Yuklanmoqda…</div>';
+    const rows = O.rows.length ? O.rows.map((x) => `<div class="row"><span style="font-size:15px">${esc(x.name)}</span><span class="badge ${MK[x.m][1]}" onclick="ltTgl(${x.e})" style="cursor:pointer;padding:10px 12px">${MK[x.m][0]}</span></div>`).join('') : '<div class="sub">Guruhda o‘quvchi yo‘q.</div>';
+    return `${note}<section class="card"><div class="k">${esc(O.date)}</div><div class="h2">${esc(O.group)}</div><div class="sub">Hammasi «Keldi» turibdi — faqat kelmaganini yoki kechikkanini bosing. Saqlangach o‘zgartirib bo‘lmaydi.</div>
+      <button class="chip" onclick="ltAllK()">✓ Hammasi keldi</button>${rows}</section>
+      <button class="btn" style="margin-top:14px;${gold}" ${LT.busy ? 'disabled' : ''} onclick="ltSave()">Saqlash</button>${bk}`;
+  }
+  if (LT.ask) {
+    return `${note}<section class="card"><div class="k">Ruxsat so‘rash</div><div class="sub">Davomat o‘z vaqtida olinmagan. Rahbar ruxsat bersa kiritasiz.</div>
+      <input value="${esc(LT.reason)}" oninput="LT.reason=this.value" placeholder="Sabab (masalan: telefon o‘chib qolgan edi)" style="${inp}">
+      <button class="btn" style="margin-top:10px;${gold}" ${LT.busy ? 'disabled' : ''} onclick="ltSend()">Rahbarga yuborish</button></section>${bk}`;
+  }
+  const rows = LT.data.items.map((x) => `<div class="row" style="flex-wrap:wrap"><span>${esc(x.date)} · ${esc(x.group)}</span><span style="display:flex;gap:8px;align-items:center">${x.state && LST[x.state] ? `<span class="badge ${LST[x.state][1]}">${LST[x.state][0]}</span>` : ''}
+    ${x.can_enter ? `<button class="chip" onclick="ltOpen(${x.g},'${x.day}')">✍️ Kiritish</button>` : ''}${x.can_ask ? `<button class="chip" onclick="ltAsk(${x.g},'${x.day}')">Ruxsat so‘rash</button>` : ''}</span></div>`).join('');
+  return `${note}<section class="hero"><div class="hk">O‘tgan kun davomati</div><div class="mut">${LT.data.boss ? 'Davomat olinmay qolgan darslar — o‘zingiz kiritasiz.' : 'Davomat olinmay qolgan darslaringiz. Kiritish uchun rahbardan ruxsat kerak.'}</div></section>
+    <section class="card"><div class="k">Oxirgi 14 kun</div>${rows || '<div class="sub">Davomati olinmagan dars yo‘q ✅</div>'}</section>`;
 }
 
 // ---- Nazoratlar (o'qish) ----
@@ -1093,7 +1151,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}${l}</button>`).join('');
 }

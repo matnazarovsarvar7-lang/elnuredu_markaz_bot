@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from aiogram import F, Router
+from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import delete, func, or_, select
@@ -262,8 +263,9 @@ async def welcome_new_staff(bot, st) -> bool:
 
 
 @router.message(F.text == K.B_LAUNCH)
+@router.message(Command("boshlash"))
 async def launch_menu(m: Message) -> None:
-    """Asosiy menyudagi «🚀 Ishga tushirish» — «Haqiqiy ishni boshlash» tasdiq oynasini ochadi."""
+    """/boshlash — «Haqiqiy ishni boshlash» (yoki ishga tushgan bo'lsa «🧹 tozalash») oynasini ochadi. Asosiy menyudan olib tashlangan."""
     if not await _boss(m.from_user.id):
         return
     async with Session() as s:

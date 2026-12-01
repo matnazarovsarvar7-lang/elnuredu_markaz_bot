@@ -9,7 +9,6 @@ Bot chekni botdagidek saqlaydi (file_unique_id — takroriy chekni aniqlash uchu
 """
 from __future__ import annotations
 
-import io
 import secrets
 import time
 
