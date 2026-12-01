@@ -377,6 +377,8 @@ async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) 
         await s.commit()
     if counts["y"]:
         await notify_absent(bot, lid)
+        from app.bot.streak import check
+        await check(bot, [e for e, m in marks.items() if m == "y"])
     return {"ok": True, "counts": counts}
 
 

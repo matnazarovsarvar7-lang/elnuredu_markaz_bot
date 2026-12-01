@@ -80,7 +80,7 @@ async def teacher_share(s, st: Staff, start: datetime, end: datetime) -> tuple[i
             c_ = (Payment.created_at > a_) & (Payment.created_at <= b_)
             cond = c_ if cond is None else (cond | c_)
         rows = (await s.execute(select(Payment, Enrollment).join(Enrollment, Enrollment.id == Payment.enrollment_id)
-                                .where(Enrollment.group_id == g.id, Payment.status == "tasdiq", Payment.amount > 0,
+                                .where(Enrollment.group_id == g.id, Payment.status == "tasdiq", Payment.amount != 0,
                                        cond).options(selectinload(Enrollment.student)))).all()
         base = 0
         for p, e in rows:
@@ -93,11 +93,8 @@ async def teacher_share(s, st: Staff, start: datetime, end: datetime) -> tuple[i
                 base += round(p.amount * 100 / payable_full) if payable_full > 0 else p.amount
             else:
                 base += p.amount        # ijtimoiy: shartli to'lov to'liq narxda yozilgan
-        # qaytarilgan pullar (manfiy) ulushdan ayiriladi
-        refunds = (await s.execute(select(func.coalesce(func.sum(Payment.amount), 0)).join(
-            Enrollment, Enrollment.id == Payment.enrollment_id).where(
-            Enrollment.group_id == g.id, Payment.amount < 0, Payment.status == "tasdiq", cond))).scalar()
-        share = round((base + int(refunds)) * st.percent / 100)
+        # qaytarilgan/bekor qilingan to'lovlar (manfiy) ham xuddi shu qoida bilan (chegirmali bo'lsa to'liq narxga keltirilib) ayiriladi
+        share = round(base * st.percent / 100)
         if share:
             lines.append((f"{g.name}: {st.percent:g}% ulush", share))
             total += share

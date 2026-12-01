@@ -87,15 +87,16 @@ async def test_missing_row_created_and_roles(env):
     assert (await AH.apply_change(FakeBot(), 2, ids["eid"], ids["l2"], mark="k")).get("err")   # o'qituvchi — mumkin emas
 
 
-async def test_closed_month_locked_and_view(env):
+async def test_closed_month_editable_and_view(env):
     sess, ids, _ = env
     async with sess() as s:
         s.add(Setting(key="closed_2026-11", value={"at": "x"}))
         await s.commit()
-    assert (await AH.apply_change(FakeBot(), 1, ids["eid"], ids["l1"], mark="k")).get("err")
+    r = await AH.apply_change(FakeBot(), 1, ids["eid"], ids["l1"], mark="k")      # yopilgan oy ham tuzatiladi
+    assert r.get("ok"), r
     text, kb = await AH.view_month(1, ids["eid"], "2026-11")
     assert "oy yopilgan" in text and "Butun tarix" in text
-    assert not any(b.callback_data.startswith("ahe:") for row in kb.inline_keyboard for b in row)
+    assert any(b.callback_data.startswith("ahe:") for row in kb.inline_keyboard for b in row)
     assert isinstance(await AH.view_month(2, ids["eid"]), str)
 
 
@@ -115,3 +116,98 @@ async def test_payroll_screen(env):
     r = await BP.render(1, "2026-11")
     assert r[0].startswith("💸") and len(r[1].inline_keyboard) == 2
     assert await BP.render(2, "2026-11") is None
+
+
+async def test_closed_month_edit_carries_teacher_bonus(env):
+    from app.db.models import BonusLedger
+    sess, ids, _ = env
+    async with sess() as s:
+        s.add(Setting(key="closed_2026-11", value={"at": "x"}))
+        s.add(BonusLedger(staff_id=ids["tid"], month="2026-11", role="oqituvchi", points=0, value=5_000, amount=0, status="tolandi"))
+        await s.commit()
+    r = await AH.apply_change(FakeBot(), 1, ids["eid"], ids["l1"], mark="k")
+    assert r.get("ok")
+    async with sess() as s:
+        rows = (await s.execute(select(BonusLedger).where(BonusLedger.role == "qoldiq"))).scalars().all()
+    assert len(rows) == 1 and rows[0].staff_id == ids["tid"] and rows[0].amount > 0 and rows[0].month == "2026-12"
+    # qayta bir xil belgi — ikkinchi marta qo'shilmaydi
+    await AH.apply_change(FakeBot(), 1, ids["eid"], ids["l1"], mark="k")
+    async with sess() as s:
+        assert len((await s.execute(select(BonusLedger).where(BonusLedger.role == "qoldiq"))).scalars().all()) == 1
+
+
+async def test_absence_streak_warns_then_freezes(env, monkeypatch):
+    from app.bot import streak as ST
+    from app.db.models import Freeze
+    sess, ids, sent = env
+    from app.bot import status as STS
+    monkeypatch.setattr(ST, "Session", sess)
+    monkeypatch.setattr(STS, "Session", sess)
+    monkeypatch.setattr(STS, "send", lambda bot, tg, text, **kw: _rec(sent, tg, text))
+    monkeypatch.setattr(STS, "today", lambda: date(2026, 12, 3))
+    monkeypatch.setattr(ST, "send", lambda bot, tg, text, **kw: _rec(sent, tg, text))
+    monkeypatch.setattr(ST, "today", lambda: date(2026, 12, 3))
+    async with sess() as s:
+        s.add(Staff(full_name="Moliya", tg_id=3, roles="moliya", current_role="moliya", phone="+998900000003"))
+        g = (await s.execute(select(Group))).scalars().first()
+        l3 = await S.get_or_create_lesson(s, g.id, date(2026, 12, 2))
+        l4 = await S.get_or_create_lesson(s, g.id, date(2026, 12, 3))
+        from app.db.models import Lesson
+        await S.save_attendance(s, await s.get(Lesson, ids["l2"]), {ids["eid"]: "y"}, await s.get(Staff, 2))
+        await s.commit()
+        l3id, l4id = l3.id, l4.id
+    # 11-18 y, 12-01 y -> 2 ta
+    await ST.check(FakeBot(), [ids["eid"]])
+    assert {t for t, _ in sent} >= {1, 3} and any("2 dars" in x for _, x in sent)
+    n = len(sent)
+    await ST.check(FakeBot(), [ids["eid"]])
+    assert len(sent) == n                                        # takror yuborilmaydi
+    async with sess() as s:
+        await S.save_attendance(s, await s.get(Lesson, l3id), {ids["eid"]: "y"}, await s.get(Staff, 2))
+        await s.commit()
+    await ST.check(FakeBot(), [ids["eid"]])
+    async with sess() as s:
+        fz = (await s.execute(select(Freeze))).scalars().all()
+    assert len(fz) == 1 and fz[0].recalc == "kutilmoqda" and fz[0].start == date(2026, 12, 2)
+    assert any("qayta hisob" in x.lower() for _, x in sent)
+
+
+async def _rec(sent, tg, text):
+    sent.append((tg, text))
+
+
+def test_staff_html_has_boss_views():
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "app" / "web" / "staff.html").read_text(encoding="utf-8")
+    for k in ("vBpay", "vAth", "/o/api/boss/pay", "/o/api/boss/ath", "/o/api/boss/ate", "athOpen(SC_SID)"):
+        assert k in h
+    # JS sintaksisi
+    import re, subprocess, tempfile
+    js = re.search(r"<script>(.*)</script>", h, re.S).group(1)
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+        f.write(js)
+    r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+async def test_boss_web_api(env, monkeypatch):
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+    from app import boss_api as BA
+    from app import online_api as OA
+    from tests.test_goal import _init
+    sess, ids, sent = env
+    monkeypatch.setattr(OA, "Session", sess)
+    app = web.Application()
+    BA.add_routes(app)
+    async with TestClient(TestServer(app)) as c:
+        async def post(path, tg, **kw):
+            return await (await c.post(path, json={"init": _init(tg), **kw})).json()
+        assert not (await post("/o/api/boss/pay", 2))["ok"]                       # o'qituvchi — rad
+        r = await post("/o/api/boss/pay", 1)
+        assert r["ok"] and r["rows"] and r["rows"][0]["name"] == "Ustoz"
+        r = await post("/o/api/boss/ath", 1, sid=ids["sid"])
+        assert r["ok"] and r["stats"]["n"] >= 1 and r["lessons"]
+        assert not (await post("/o/api/boss/ate", 2, eid=ids["eid"], lid=ids["l1"], mark="k"))["ok"]
+        r = await post("/o/api/boss/ate", 1, eid=ids["eid"], lid=ids["l1"], mark="k")
+        assert r["ok"] and r["notes"]

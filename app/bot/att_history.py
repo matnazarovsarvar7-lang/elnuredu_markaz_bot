@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from app import services as S
 from app.bot.notify import send
 from app.config import settings
-from app.db.models import Attendance, Enrollment, Group, Lesson, Student
+from app.db.models import Attendance, Enrollment, Group, Lesson, Staff, Student
 from app.db.session import Session
 
 router = Router()
@@ -120,15 +120,14 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
     if st["missing"]:
         head.append(f"⚠️ Davomati belgilanmagan darslar: {st['missing']} ta")
     ms = stats(mrows)
-    head.append(f"\n<b>{month_title(month)}</b>" + (" 🔒 oy yopilgan — tahrirlanmaydi" if closed else "")
+    head.append(f"\n<b>{month_title(month)}</b>" + (" 🔒 oy yopilgan — tuzatish mumkin: o'qituvchi/admin bonusiga farq keyingi oyga qo'shiladi" if closed else "")
                 + (f" · davomat {ms['att']}%" if ms["att"] is not None else ""))
     head += [lesson_line(les, a) for les, a in reversed(mrows)] or ["Bu oyda dars yo'q."]
     kb = []
-    if not closed:
-        for les, a in reversed(mrows):
-            if not les.cancelled:
-                kb.append([IB(text=f"✏️ {les.date:%d.%m} · {MARK_NAME.get(a.mark if a else None, 'belgilanmagan')}",
-                              callback_data=f"ahe:{eid}:{les.id}")])
+    for les, a in reversed(mrows):
+        if not les.cancelled:
+            kb.append([IB(text=f"{_locked(closed)}✏️ {les.date:%d.%m} · {MARK_NAME.get(a.mark if a else None, 'belgilanmagan')}",
+                          callback_data=f"ahe:{eid}:{les.id}")])
     i = months.index(month)
     nav = []
     if i > 0:
@@ -168,6 +167,59 @@ async def view_edit(tg: int, eid: int, lid: int) -> tuple[str, IM] | str:
     return "\n".join(txt), IM(inline_keyboard=kb)
 
 
+# ---------------------------------------------------------------- yopilgan oyni tuzatish: keyingi oyga farq
+async def _kpi_targets(s, les: Lesson) -> list[tuple[Staff, str]]:
+    """Davomat ko'rsatkichi bonus ballariga ta'sir qiladigan xodimlar: guruh o'qituvchisi, yordamchisi, adminlar."""
+    from app import payroll as PR
+    g = await s.get(Group, les.group_id)
+    out: list[tuple[Staff, str]] = []
+    for sid, role in ((g.teacher_id, "oqituvchi"), (g.assistant_id, "yordamchi")):
+        st = await s.get(Staff, sid) if sid else None
+        if st and PR.has_role(st, role):
+            out.append((st, role))
+    for st in await S.staff_with_role(s, "admin"):
+        out.append((st, "admin"))
+    return out
+
+
+async def _kpi_snapshot(s, les: Lesson) -> dict[tuple[int, str], int]:
+    from app import payroll as PR
+    month = ym(les.date)
+    return {(st.id, role): (await PR.kpi_points(s, st, role, month))[0] for st, role in await _kpi_targets(s, les)}
+
+
+async def _carry_kpi(bot: Bot, lid: int, before: dict[tuple[int, str], int]) -> list[str]:
+    """Tuzatishdan keyingi bonus ballari farqi → keyingi (joriy) oyning «qoldiq» yozuviga (so'm bilan).
+    Yopilgan oyning o'z yozuvi o'zgarmaydi; farq ikki marta hisoblanmaydi (har safar oldin/keyin solishtiriladi)."""
+    from app import payroll as PR
+    from app.db.models import BonusLedger
+    notes, tell = [], []
+    async with Session() as s:
+        les = await s.get(Lesson, lid)
+        month = ym(les.date)
+        after = await _kpi_snapshot(s, les)
+        cur = PR.current_month(datetime.now(TZ).replace(tzinfo=None))
+        for (sid, role), pts in after.items():
+            delta = pts - before.get((sid, role), pts)
+            if not delta:
+                continue
+            row = (await s.execute(select(BonusLedger).where(BonusLedger.staff_id == sid, BonusLedger.month == month,
+                                                             BonusLedger.role == role))).scalars().first()
+            if not row or not row.value:
+                continue
+            amount = delta * row.value
+            s.add(BonusLedger(staff_id=sid, month=cur, role="qoldiq", points=0, value=0, amount=amount, status="yigilmoqda"))
+            st = await s.get(Staff, sid)
+            notes.append(f"{st.full_name}: {month} bonus balli {delta:+d} ({S.fmt_som(amount)}) → {cur} hisobiga")
+            if st.tg_id:
+                tell.append((st.tg_id, f"✏️ {month} oyi davomati rahbar tomonidan tuzatildi. Bonusingizga {S.fmt_som(amount)} "
+                                       f"({delta:+d} ball) farq {cur} oyi hisobiga qo'shildi."))
+        await s.commit()
+    for tg, text in tell:
+        await send(bot, tg, text)
+    return notes
+
+
 # ---------------------------------------------------------------- o'zgartirish (to'liq qayta hisob bilan)
 async def apply_change(bot: Bot, tg: int, eid: int, lid: int, *, mark: str | None = None, hw: str | None = None,
                        grade=_KEEP, reason: str | None = None) -> dict:
@@ -183,9 +235,11 @@ async def apply_change(bot: Bot, tg: int, eid: int, lid: int, *, mark: str | Non
         enr = await s.get(Enrollment, eid, options=[selectinload(Enrollment.student)])
         if not les or not enr or enr.group_id != les.group_id:
             return {"err": "Dars topilmadi."}
-        err = await FX.lesson_fix_error(s, st, les)
+        err = await FX.lesson_fix_error(s, st, les, allow_closed=True)
         if err:
             return {"err": err}
+        closed = await FX.month_closed(s, les.date) and les.date != today()
+        before = await _kpi_snapshot(s, les) if closed else {}
         att = (await s.execute(select(Attendance).where(Attendance.lesson_id == lid, Attendance.enrollment_id == eid))).scalar_one_or_none()
         if not att:                                           # o'quvchi o'sha dars yozuvida yo'q edi — yozuv ochiladi
             att = Attendance(lesson_id=lid, enrollment_id=eid, mark=None)
@@ -195,7 +249,7 @@ async def apply_change(bot: Bot, tg: int, eid: int, lid: int, *, mark: str | Non
         student_name, gname, ldate, parent_ids = enr.student.full_name, "", les.date, await S.parent_tg_ids(s, enr.student_id)
         gname = (await s.get(Group, les.group_id)).name
     if mark and mark != old[0]:
-        r = await FX.fix_attendance(bot, tg, lid, {eid: mark})     # coin qaytarish, ota-ona xabari, admin qo'ng'irog'i
+        r = await FX.fix_attendance(bot, tg, lid, {eid: mark}, allow_closed=True)     # coin qaytarish, ota-ona xabari, admin qo'ng'irog'i
         if r.get("err"):
             return r
         notes.append(f"davomat: {MARK_NAME.get(old[0], 'belgilanmagan')} → {MARK_NAME[mark]}")
@@ -220,6 +274,8 @@ async def apply_change(bot: Bot, tg: int, eid: int, lid: int, *, mark: str | Non
             await S.audit(s, st, "davomat_tarix_tahrir", student=student_name, group=gname, date=f"{ldate}",
                           before={"mark": old[0], "hw": old[1], "grade": old[2], "reason": old[3]}, changes=notes)
         await s.commit()
+    if notes and closed:
+        notes += await _carry_kpi(bot, les.id, before)
     if notes and not (mark and mark != old[0]):            # davomat o'zgarmagan — ota-onaga alohida xabar (u fix_attendance'da ketgan)
         for t in parent_ids:
             await send(bot, t, f"✏️ <b>Yozuv tuzatildi</b>\n{gname} · {ldate:%d.%m}\n{student_name}: " + "; ".join(notes))
@@ -283,7 +339,7 @@ async def edit_view(c: CallbackQuery) -> None:
         return
     from app.bot.fixes import lesson_fix_error
     async with Session() as s:
-        err = await lesson_fix_error(s, await _boss(s, c.from_user.id), await s.get(Lesson, int(lid)))
+        err = await lesson_fix_error(s, await _boss(s, c.from_user.id), await s.get(Lesson, int(lid)), allow_closed=True)
     if err:
         await c.answer(err, show_alert=True)
         return

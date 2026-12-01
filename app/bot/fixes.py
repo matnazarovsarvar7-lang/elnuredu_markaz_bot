@@ -60,11 +60,11 @@ async def _bosses(s) -> list[int]:
 # =====================================================================
 # 🟡 1, 6. Davomat va vazifa tekshiruvini tuzatish
 # =====================================================================
-async def lesson_fix_error(s, st: Staff | None, les: Lesson) -> str | None:
+async def lesson_fix_error(s, st: Staff | None, les: Lesson, allow_closed: bool = False) -> str | None:
     if not st:
         return "Ruxsat yo'q."
     if st.current_role == "rahbar":
-        if les.date != today() and await month_closed(s, les.date):
+        if not allow_closed and les.date != today() and await month_closed(s, les.date):
             return "Bu oy yopilgan (oylik hisoblangan) — tuzatib bo'lmaydi."
         return None
     if les.date != today():
@@ -139,7 +139,7 @@ async def att_fix_toggle(c: CallbackQuery) -> None:
     await c.message.edit_reply_markup(reply_markup=_att_kb(lid, rows, FIX_ATT[lid]))
 
 
-async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str]) -> dict:
+async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str], allow_closed: bool = False) -> dict:
     """Davomatni tuzatish (bot va Mini App uchun umumiy). Qaytadi: {"err"} yoki {"none"} yoki {"names","changed"}."""
     from app.bot.handlers import REASONS
     async with Session() as s:
@@ -147,7 +147,7 @@ async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str]) -> 
         les = await s.get(Lesson, lid)
         if not les:
             return {"err": "Dars topilmadi."}
-        err = await lesson_fix_error(s, st, les)
+        err = await lesson_fix_error(s, st, les, allow_closed)
         if err:
             return {"err": err}
         g = await s.get(Group, les.group_id)
@@ -194,6 +194,8 @@ async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str]) -> 
         for adm in admins:
             await send(bot, adm, f"📞 Darsga kelmadi (davomat tuzatildi): <b>{name}</b>\n{gname} · {ldate:%d.%m}\n"
                                  f"Tel: {phones}\nQo'ng'iroq qilib, sababini tanlang:", reply_markup=kb)
+    from app.bot.streak import check
+    await check(bot, [e for e, m in changed.items() if m == "y"])
     return {"names": {names[e]: m for e, m in changed.items()}, "changed": changed, "by_id": {e: names[e] for e in changed}}
 
 

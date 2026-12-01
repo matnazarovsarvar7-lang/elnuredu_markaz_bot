@@ -202,7 +202,7 @@ async def fz_save(m: Message, state: FSMContext, bot: Bot) -> None:
         await _ask_finance(bot, fid)
 
 
-async def _ask_finance(bot: Bot, fid: int) -> None:
+async def _ask_finance(bot: Bot, fid: int, extra: str = "", to_boss: bool = False) -> None:
     async with Session() as s:
         f = await s.get(Freeze, fid)
         e = await s.get(Enrollment, f.enrollment_id, options=[selectinload(Enrollment.group), selectinload(Enrollment.student)])
@@ -214,8 +214,10 @@ async def _ask_finance(bot: Bot, fid: int) -> None:
         await s.rollback()
         fin = [x.tg_id for x in await S.staff_with_role(s, "moliya") if x.tg_id] or \
               [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
+        if to_boss:
+            fin = list(dict.fromkeys(fin + [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]))
     name, gname, fs, fe, why = info
-    text = (f"🧾 <b>Qayta hisob</b>\n{name} · {gname}\nMuzlatish: {fs:%d.%m} – {fe:%d.%m} "
+    text = (extra + "\n\n" if extra else "") + (f"🧾 <b>Qayta hisob</b>\n{name} · {gname}\nMuzlatish: {fs:%d.%m} – {fe:%d.%m} "
             f"({why})\n{mth:02d}-oy to'lovi: {S.fmt_som(full.payable)} → <b>{S.fmt_som(reduced.payable)}</b>\n"
             "Rad etilsa — to'liq summa qoladi.")
     kb = IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"fzok:{fid}"),
@@ -733,7 +735,7 @@ async def risk_job(bot: Bot) -> None:
         to = {x.tg_id for r in ("rahbar", "admin") for x in await S.staff_with_role(s, r) if x.tg_id}
     if not alerts:
         return
-    lines = [f"• {n} · {g} — {k} dars ketma-ket" + (" (muzlatish masalasini ko'ring)" if k == 3 else "")
+    lines = [f"• {n} · {g} — {k} dars ketma-ket" + (" (avtomatik muzlatildi)" if k == 3 else "")
              for n, g, k in alerts]
     for x in to:
         await send(bot, x, "⚠️ <b>Ketish xavfi</b>\n" + "\n".join(lines))

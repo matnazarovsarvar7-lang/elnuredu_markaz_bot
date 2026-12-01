@@ -11,7 +11,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeybo
 from sqlalchemy import delete, func, or_, select
 
 from app.db.models import (BonusLedger, CashClose, CashHandover, CoinTx, Expense, KassaMove, Payment, Payout,
-                           Payroll, ServiceSale, Setting, Student)
+                           Payroll, ServiceSale, Setting, Staff, Student)
 from app.db.session import Session
 from app import services as S
 
@@ -114,7 +114,28 @@ async def golive_do(c: CallbackQuery, state: FSMContext) -> None:
     await c.answer()
     from app.bot.vault import ensure_started
     await ensure_started()                       # barcha kassalar shu daqiqadan 0 dan
+    await _celebrate(c.bot, c.from_user.id)
     await c.message.edit_text("✅ <b>Bot haqiqiy ishga o'tdi.</b>\nSinov pul yozuvlari o'chirildi, barcha kassalar 0 dan boshlandi.\n\n"
                               "Endi:\n1. Moliya haqiqiy to'lovlarni kiritadi.\n"
                               "2. Moliya pulni topshiradi — siz ✅ Qabul qildim.\n"
                               "3. Moliyaga xarajat uchun pul bersangiz — 💼 Kassa → 💳 Moliyaga xarajat puli berish.")
+
+
+LAUNCH_TEXT = ("🎉🎊 <b>ELNUR EDU rasman yangi davrga o'tdi!</b> 🎊🎉\n\n"
+               "Bugundan markazimizdagi barcha ish — davomat, uy vazifasi, nazorat, to'lov, kassa, oylik va bonus — "
+               "shu bot orqali yuritiladi. Hisoblar 0 dan boshlandi: har bir ish o'z vaqtida kiritilsa, "
+               "hamma narsa adolatli va shaffof hisoblanadi.\n\n"
+               "1. Menyudagi ishlaringizni kiriting.\n2. Qiyin bo'lsa — «ℹ️ Yordam» yoki video yo'riqnoma.\n"
+               "Omad va ulkan natijalar tilaymiz! 🚀")
+
+
+async def _celebrate(bot, boss_tg: int) -> None:
+    """Tantanali xabar: barcha xodimlarga (rahbarning o'ziga ham)."""
+    from app.bot.notify import send
+    async with Session() as s:
+        tgs = {x.tg_id for x in (await s.execute(select(Staff).where(Staff.active))).scalars() if x.tg_id}
+    for tg in tgs | {boss_tg}:
+        try:
+            await send(bot, tg, LAUNCH_TEXT)
+        except Exception:
+            pass
