@@ -201,22 +201,59 @@ async def _my_exams(s, staff: Staff, role: str) -> list[tuple[Exam, Group]]:
     return list((await s.execute(q.order_by(Exam.date))).all())
 
 
+HUB_TEXT = (
+    "📝 <b>Nazoratlar</b>\n\n"
+    "🏫 <b>1. MARKAZ NAZORATI</b> (ichki tizim)\n"
+    "Guruhingizdagi reja bo'yicha nazorat — natijasi botda, ota-onaga o'zi boradi. Test manbasini tanlang:\n"
+    "{src}\n"
+    "🌐 <b>2. TASHQI TIZIM</b> (markazdan tashqari)\n"
+    "• Tashqi test — tayyor kanal/bot tekshirgan natijani yuklaysiz\n"
+    "• Boshqa imtihonlar — MOC, online MOC, olimpiada, attestatsiya"
+)
+SRC_TEACHER = ("• 📨 Rahbardan so'rash — mavzu/kitob rasmini yuborasiz, rahbar test tuzib beradi\n"
+               "• 📎 O'z tayyor fayl — .txt yoki PDF test + kalitni o'zingiz yuklaysiz\n")
+SRC_BOSS = ("• 📥 Kelgan so'rovlar — o'qituvchilar so'ragan testlar\n"
+            "• 📎 O'z tayyor fayl — .txt yoki PDF test + kalit\n")
+
+
+def hub_keyboard(role: str, n_req: int = 0) -> list[list[IB]]:
+    rows = [[IB(text="━━ 🏫 MARKAZ NAZORATI: test manbasi ━━", callback_data="noop")]]
+    if role == "rahbar":
+        rows.append([IB(text=f"📥 Kelgan so'rovlar ({n_req})", callback_data="tsr:list")])
+    else:
+        rows.append([IB(text="📨 Rahbardan test so'rash", callback_data="tsq:new")])
+    rows.append([IB(text="📎 O'z faylim (.txt)", callback_data="tsu:new"), IB(text="📄 PDF test", callback_data="mq:pdf")])
+    rows.append([IB(text="📋 Testlar holati", callback_data="tsl:list")])
+    return rows
+
+
+def hub_external_rows() -> list[list[IB]]:
+    return [[IB(text="━━ 🌐 TASHQI TIZIM ━━", callback_data="noop")],
+            [IB(text="🌐 Tashqi test natijasi", callback_data="mq:ext"), IB(text="🎓 Boshqa imtihonlar", callback_data="mq:hub")]]
+
+
 @router.message(F.text == K.B_EXAMS)
 async def exams_list(m: Message) -> None:
     async with Session() as s:
         who = await S.who_by_tg(s, m.from_user.id)
         if not who.staff:
             return
-        rows = await _my_exams(s, who.staff, who.staff.current_role)
-    tests_btn = [IB(text="📚 Testlar: so'rash, yuklash, holati", callback_data="tsm:open")]
-    if not rows:
-        await m.answer("Hozircha nazorat rejasi yo'q. Reja har yakshanba kechqurun tuziladi.",
-                       reply_markup=IM(inline_keyboard=[tests_btn]))
-        return
-    kb = [[IB(text=f"{STATUS[e.status][:1]} {fmt_day(e.date)} · {g.name}" + (" · oylik" if e.monthly else ""),
-              callback_data=f"ex:{e.id}")] for e, g in rows]
-    await m.answer("📝 <b>Nazoratlar</b> (o'tgan, shu va kelasi hafta). Tanlang:",
-                   reply_markup=IM(inline_keyboard=[tests_btn] + kb))
+        role = who.staff.current_role
+        rows = await _my_exams(s, who.staff, role)
+        n_req = 0
+        if role == "rahbar":
+            from app.bot.tests_flow import pending_requests
+            n_req = len(await pending_requests(s))
+    text = HUB_TEXT.format(src=SRC_BOSS if role == "rahbar" else SRC_TEACHER)
+    kb = hub_keyboard(role, n_req)
+    if rows:
+        kb.append([IB(text="━━ 📅 Reja bo'yicha nazoratlar ━━", callback_data="noop")])
+        kb += [[IB(text=f"{STATUS[e.status][:1]} {fmt_day(e.date)} · {g.name}" + (" · oylik" if e.monthly else ""),
+                   callback_data=f"ex:{e.id}")] for e, g in rows]
+    else:
+        text += "\n\n📅 Hozircha reja bo'yicha nazorat yo'q (reja har yakshanba kechqurun tuziladi)."
+    kb += hub_external_rows()
+    await m.answer(text, reply_markup=IM(inline_keyboard=kb))
 
 
 async def exam_card(eid: int) -> tuple[str, IM]:

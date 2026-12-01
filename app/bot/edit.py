@@ -208,6 +208,8 @@ async def _student_card(sid: int, role: str) -> tuple[str, IM]:
     if role in ("moliya", "rahbar"):
         rows.append([IB(text="🏷 Chegirma", callback_data=f"sd:{sid}"), IB(text="🪙 Qo'lda coin", callback_data=f"mcn:{sid}")])
         rows.append([IB(text="💵 To'lovlar (bekor qilish)", callback_data=f"pl:{sid}")])
+    if role == "rahbar":
+        rows.append([IB(text="📅 Davomat tarixi (tahrirlash)", callback_data=f"ahs:{sid}")])
     if role in ("rahbar", "admin", "moliya", "oqituvchi"):
         rows += [[IB(text=f"⚙️ {e.group.name}: muzlatish / chiqarish", callback_data=f"en:{e.id}")] for e in enrs]
     return text, IM(inline_keyboard=rows)

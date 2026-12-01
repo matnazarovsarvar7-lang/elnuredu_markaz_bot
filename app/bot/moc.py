@@ -163,6 +163,17 @@ async def exam_button(m: Message, state: FSMContext) -> None:
     await fn(_Tap(m, ""), state)
 
 
+@router.callback_query(F.data == "mq:hub")
+async def exam_hub_cb(c: CallbackQuery, state: FSMContext) -> None:
+    """📝 Nazoratlar ichidan «Boshqa imtihonlar» — imtihon turlari menyusini ochadi."""
+    await state.clear()
+    await c.answer()
+    async with Session() as s:
+        st = await _staff(s, c.from_user.id)
+    if _role(st) in MAKERS:
+        await c.message.answer(EXAM_HELP, reply_markup=K.exam_menu(_role(st) == "rahbar"))
+
+
 @router.callback_query(F.data == "mq:list")
 async def moc_list_cb(c: CallbackQuery, state: FSMContext) -> None:
     await state.clear()

@@ -70,24 +70,15 @@ async def _tests_menu(m: Message, tg: int) -> None:
         st = await _staff(s, tg)
     if not st or st.current_role not in ("rahbar", "oqituvchi", "yordamchi"):
         return
-    rows = []
-    if st.current_role != "rahbar":
-        rows.append([IB(text="📨 Rahbardan test so'rash", callback_data="tsq:new")])
-    else:
+    from app.bot.exams import HUB_TEXT, SRC_BOSS, SRC_TEACHER, hub_external_rows, hub_keyboard
+    n_req = 0
+    if st.current_role == "rahbar":
         async with Session() as s:
             n_req = len(await pending_requests(s))
-        rows.append([IB(text=f"📥 Kelgan so'rovlar ({n_req})", callback_data="tsr:list")])
-    rows.append([IB(text="📄 Tayyor PDF test", callback_data="mq:pdf")])
-    rows.append([IB(text="📎 Tayyor testni yuklash (.txt)", callback_data="tsu:new")])
-    rows.append([IB(text="📋 Testlar holati", callback_data="tsl:list")])
-    await m.answer("📚 <b>Testlar</b>\n\n"
-                   "• So'rov — mavzu va kitob rasmlarini rahbarga yuborasiz, u test tuzib beradi.\n"
-                   "• Tayyor PDF test — o'z PDF savollaringiz + kalit; bot javob varaqlarini tayyorlab, tekshiradi.\n"
-
-                   "• Tayyor test (.txt) — andoza bo'yicha yozilgan faylni yuklaysiz.\n"
-                   "Bot har bir o'quvchi uchun alohida varaq tayyorlab, adminga chop etishga yuboradi.\n"
-                   "• Test o'tgach — «📋 Testlar holati» → «📷 Tekshirish»: javob varaqlarini rasmga olasiz, "
-                   "bot o'zi tekshiradi.",
+    rows = hub_keyboard(st.current_role, n_req) + hub_external_rows()
+    await m.answer(HUB_TEXT.format(src=SRC_BOSS if st.current_role == "rahbar" else SRC_TEACHER) +
+                   "\n\nTest o'tgach: «📋 Testlar holati» → «📷 Tekshirish» — javob varaqlarini rasmga olasiz, bot tekshiradi. "
+                   "Har o'quvchiga alohida varaq tayyorlanib, adminga chop etishga yuboriladi.",
                    reply_markup=IM(inline_keyboard=rows))
 
 
