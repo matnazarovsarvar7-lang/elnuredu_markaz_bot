@@ -126,7 +126,7 @@ async def product_view(c: CallbackQuery, bot: Bot) -> None:
     if p.coins > free:
         await c.answer(f"Coin yetmaydi: kerak {p.coins}, sizda {free}. Yana {p.coins - free} coin yig'ing!", show_alert=True)
         return
-    kb = IM(inline_keyboard=[[IB(text=f"✅ {p.coins} coin evaziga buyurtma berish", callback_data=f"mo:{sid}:{pid}")]])
+    kb = IM(inline_keyboard=[[IB(text=f"✅ {p.coins} coin — buyurtma berish", callback_data=f"mo:{sid}:{pid}")]])
     text = f"🎁 <b>{p.name}</b>\nNarxi: {p.coins} coin\nBuyurtmadan keyin {free - p.coins} coin qoladi."
     await c.answer()
     if p.photo_file_id:

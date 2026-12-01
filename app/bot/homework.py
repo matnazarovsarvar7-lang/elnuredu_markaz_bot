@@ -96,12 +96,12 @@ def _part_ids(les: Lesson) -> set[int]:
 def prompt_kb(lid: int, given: bool = False) -> IM:
     first = "✏️ Vazifani o'zgartirish" if given else "✍️ Uy vazifasini yozish"
     return IM(inline_keyboard=[[IB(text=first, callback_data=f"hwg:{lid}")],
-                               [IB(text="👥 Kichik guruhga alohida vazifa", callback_data=f"hwp:{lid}")],
-                               [IB(text="💬 Berilgan vazifaga izoh qo'shish", callback_data=f"hwz:{lid}")],
+                               [IB(text="👥 Kichik guruh vazifasi", callback_data=f"hwp:{lid}")],
+                               [IB(text="💬 Vazifaga izoh", callback_data=f"hwz:{lid}")],
                                [IB(text="🚫 Bugun vazifa yo'q", callback_data=f"hwn:{lid}")],
                                [IB(text="⭐ Baho qo'yish (ixtiyoriy)", callback_data=f"bh:{lid}")],
-                               [IB(text="🔔 Dars tugadi — ota-onalarga xabar", callback_data=f"dz:{lid}")],
-                               [IB(text="✏️ Davomat / vazifa tekshiruvini tuzatish", callback_data=f"lfx:{lid}")]])
+                               [IB(text="🔔 Dars tugadi", callback_data=f"dz:{lid}")],
+                               [IB(text="✏️ Davomat va vazifani tuzatish", callback_data=f"lfx:{lid}")]])
 
 
 def responsible_id(g: Group, what: str = "homework") -> int | None:
@@ -416,7 +416,7 @@ async def part_go(c: CallbackQuery, state: FSMContext) -> None:
 
 
 async def send_part_homework(bot: Bot, tg: int, lid: int, students: list[int], text: str | None, files: list | None) -> dict:
-    """Kichik guruhga alohida vazifa (bot ham, Mini App ham shuni chaqiradi)."""
+    """Kichik guruh vazifasi (bot ham, Mini App ham shuni chaqiradi)."""
     async with Session() as s:
         who = await S.who_by_tg(s, tg)
         les = await s.get(Lesson, lid)
@@ -456,7 +456,7 @@ async def _send_part(c: CallbackQuery, bot: Bot, d: dict) -> None:
         return
     tail = ("" if r["main_given"] or not r["rest"] else
             f"\n\n⚠️ Qolgan {r['rest']} o'quvchiga hali vazifa berilmagan: «✍️ Uy vazifasini yozish» — qolganlar uchun, "
-            "yoki yana «👥 Kichik guruhga alohida vazifa».")
+            "yoki yana «👥 Kichik guruh vazifasi».")
     await c.message.edit_text(f"✅ {r['idx'] + 1}-kichik guruh ({r['n']} o'quvchi) vazifasi yuborildi: {r['sent']} ta qabul qiluvchi."
                               + (f"\n⚠️ Botga ulanmaganlar: {r['missing']}" if r["missing"] else "") + tail,
                               reply_markup=prompt_kb(d["lid"], r["main_given"]))

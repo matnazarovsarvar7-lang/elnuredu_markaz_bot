@@ -50,6 +50,7 @@ def _is_boss(st: Staff | None) -> bool:
     return bool(st and st.current_role == "rahbar")
 
 
+BOSH = "bo'sh"
 # ================= 🧪 Testlar menyusi =================
 @router.message(F.text == K.B_TESTS)
 async def tests_menu(m: Message, state: FSMContext) -> None:
@@ -1278,7 +1279,7 @@ async def unsure_pick(c: CallbackQuery) -> None:
             nxt = next((x for x in await scope_papers(s, tid) if _uns(x) and x.id != pid), None)
             enr = await s.get(Enrollment, p.enrollment_id)
             name = (await s.get(Student, enr.student_id)).full_name
-    await c.answer(f"{q}-savol: {ch if ch in 'ABCD' else ('bo‘sh' if ch == '-' else 'ikkita')}")
+    await c.answer(f"{q}-savol: {ch if ch in 'ABCD' else (BOSH if ch == '-' else 'ikkita')}")
     if left:
         await _ask_unsure(c.message, pid, edit=True)
         return

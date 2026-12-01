@@ -591,8 +591,8 @@ async def reg_save(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         name, gname, sid = stu.full_name, g.name, stu.id
     await state.clear()
     kb = IM(inline_keyboard=[[IB(text="➕ Yana yangi o'quvchi", callback_data="rgnew")],
-                             [IB(text="➕ Shu o'quvchini yana bir guruhga", callback_data=f"sag:{sid}")],
-                             [IB(text="🔀 Guruh xato bo'lsa — almashtirish", callback_data=f"rgfx:{eid}")],
+                             [IB(text="➕ Yana bir guruhga qo'shish", callback_data=f"sag:{sid}")],
+                             [IB(text="🔀 Guruhni almashtirish", callback_data=f"rgfx:{eid}")],
                              [IB(text="👤 Kartasini ochish", callback_data=f"st:{sid}")]])
     await c.message.edit_text(f"✅ Saqlandi: <b>{name}</b> → {gname}, {join:%d.%m} dan." +
                               ("\nOta-ona endi o'z raqami bilan botga kira oladi." if new else ""), reply_markup=kb)

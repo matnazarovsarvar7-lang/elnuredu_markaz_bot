@@ -213,7 +213,7 @@ async def hw_send(req: web.Request) -> web.Response:
 
 
 async def hw_part(req: web.Request) -> web.Response:
-    """Kichik guruhga alohida vazifa: {g, students:[enrollment_id], text, tokens} — botdagi `send_part_homework`."""
+    """Kichik guruh vazifasi: {g, students:[enrollment_id], text, tokens} — botdagi `send_part_homework`."""
     from app import upload_api as UP
     from app.bot.homework import send_part_homework
     from app.bot.notify import DOC

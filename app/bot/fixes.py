@@ -89,7 +89,7 @@ async def lesson_fix_menu(c: CallbackQuery) -> None:
         return
     rows = [[IB(text="✏️ Davomatni tuzatish", callback_data=f"atf:{lid}")]]
     if has_hw:
-        rows.append([IB(text="✏️ Vazifa tekshiruvini tuzatish", callback_data=f"hcf:{lid}")])
+        rows.append([IB(text="✏️ Vazifani tuzatish", callback_data=f"hcf:{lid}")])
     await c.answer()
     await c.message.answer(f"✏️ <b>{g.name}</b> · {les.date:%d.%m.%Y} — nimani tuzatamiz?\n"
                            "Coinlar avtomatik qayta hisoblanadi, ota-onaga «tuzatildi» xabari boradi.",

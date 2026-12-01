@@ -106,7 +106,7 @@ async def evening_missing(bot: Bot) -> None:
         await s.commit()
     if rows:
         await _chunks(bot, bosses, f"⏰ <b>Bugun ({day:%d.%m}) davomat olinmagan guruhlar</b>",
-                      [f"• {g.name} — {r.full_name if r else 'mas’ul yo‘q'}" for g, r in rows]
+                      [f"• {g.name} — {r.full_name if r else "mas'ul yo'q"}" for g, r in rows]
                       + ["", "O'qituvchi bilan bog'laning; ertaga ertalab yana eslatiladi."])
 
 
@@ -122,7 +122,7 @@ async def morning_missing(bot: Bot) -> None:
                                      "O'tgan kun davomatini faqat rahbar kiritadi — rahbarga yozing.")
     if rows:
         await _chunks(bot, bosses, f"🔴 <b>Kechagi ({day:%d.%m}) davomat hali olinmagan</b>",
-                      [f"• {g.name} — {r.full_name if r else 'mas’ul yo‘q'}" for g, r in rows]
+                      [f"• {g.name} — {r.full_name if r else "mas'ul yo'q"}" for g, r in rows]
                       + ["", "Davomatni o'qituvchi bilan aniqlab kiriting (o'tgan kunni faqat rahbar kiritadi)."], await _late_kb(bot))
 
 
