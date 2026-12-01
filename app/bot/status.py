@@ -90,7 +90,7 @@ async def enr_menu(c: CallbackQuery) -> None:
         rows.append([IB(text="🔀 Boshqa guruhga ko'chirish", callback_data=f"mv:{eid}")])
         rows.append([IB(text="✏️ Xato guruhga yozilgan — tuzatish", callback_data=f"rgfx:{eid}")])
         rows.append([IB(text="🚪 Guruhdan chiqarish", callback_data=f"lvq:{eid}")])
-    rows.append([IB(text="⬅️ Kartaga qaytish", callback_data=f"st:{e.student_id}")])
+    rows.append([IB(text="👤 O'quvchi kartasi", callback_data=f"st:{e.student_id}")])
     await c.message.edit_text("\n".join(lines), reply_markup=IM(inline_keyboard=rows))
 
 
@@ -296,6 +296,12 @@ def _next_lessons(g: Group, start: date, n: int = 3) -> list[date]:
     return out[:n]
 
 
+def _g_label(g: Group) -> str:
+    """Guruh tugmasi: nom · kunlar · soat (bir xil nomli guruhlarni adashtirmaslik uchun)."""
+    tm = f" · {g.start_time:%H:%M}" if g.start_time else ""
+    return f"{g.name} · {g.days}{tm}"
+
+
 @router.callback_query(F.data.startswith("mv:"))
 async def mv_groups(c: CallbackQuery) -> None:
     eid = int(c.data.split(":")[1])
@@ -309,21 +315,35 @@ async def mv_groups(c: CallbackQuery) -> None:
         await c.answer("Ko'chirish mumkin bo'lgan boshqa guruh yo'q.", show_alert=True)
         return
     await c.answer()
-    kb = [[IB(text=g.name, callback_data=f"mvg:{eid}:{g.id}")] for g in gs]
+    kb = [[IB(text=_g_label(g), callback_data=f"mvg:{eid}:{g.id}")] for g in gs]
     kb.append([IB(text="⬅️ Orqaga", callback_data=f"en:{eid}")])
     await c.message.edit_text(f"🔀 <b>{e.student.full_name}</b> «{e.group.name}» guruhidan qaysi guruhga o'tadi?",
                               reply_markup=IM(inline_keyboard=kb))
 
 
 @router.callback_query(F.data.startswith("mvg:"))
+async def mv_pick_group(c: CallbackQuery) -> None:
+    """Yangi guruh tanlandi — birinchi dars sanasi o'zi qo'yiladi (eng yaqin dars), darrov tasdiq ekrani."""
+    _, eid, gid = c.data.split(":")
+    async with Session() as s:
+        g = await s.get(Group, int(gid))
+    opts = _next_lessons(g, today())
+    if not opts:
+        await c.answer("Bu guruhda yaqin dars topilmadi.", show_alert=True)
+        return
+    await _mv_show_confirm(c, int(eid), int(gid), opts[0])
+
+
+@router.callback_query(F.data.startswith("mvk:"))
 async def mv_date(c: CallbackQuery) -> None:
+    """«Boshqa kun» — birinchi dars sanasini qo'lda tanlash."""
     _, eid, gid = c.data.split(":")
     async with Session() as s:
         g = await s.get(Group, int(gid))
     t = today()
     opts = _next_lessons(g, t)
     kb = [[IB(text=f"{d:%d.%m} ({'bugun' if d == t else 'dars'})", callback_data=f"mvd:{eid}:{gid}:{_d2s(d)}")] for d in opts]
-    kb.append([IB(text="⬅️ Orqaga", callback_data=f"mv:{eid}")])
+    kb.append([IB(text="⬅️ Orqaga", callback_data=f"mvg:{eid}:{gid}")])
     await c.answer()
     await c.message.edit_text(f"📅 «{g.name}» guruhida birinchi darsi qaysi kun?\n"
                               "Eski guruhda shu kundan oldingi darslar hisoblanadi.",
@@ -361,10 +381,14 @@ async def _mv_calc(s, e: Enrollment, last: date) -> tuple[int, int, int, list[tu
 @router.callback_query(F.data.startswith("mvd:"))
 async def mv_confirm(c: CallbackQuery) -> None:
     _, eid, gid, ds = c.data.split(":")
-    d = _s2d(ds)
+    await _mv_show_confirm(c, int(eid), int(gid), _s2d(ds))
+
+
+async def _mv_show_confirm(c: CallbackQuery, eid: int, gid: int, d: date) -> None:
+    ds = _d2s(d)
     async with Session() as s:
-        e = await s.get(Enrollment, int(eid), options=[selectinload(Enrollment.student), selectinload(Enrollment.group)])
-        g = await s.get(Group, int(gid))
+        e = await s.get(Enrollment, eid, options=[selectinload(Enrollment.student), selectinload(Enrollment.group)])
+        g = await s.get(Group, gid)
         last = _mv_last_day(d)
         payable, paid, debt, moves = await _mv_calc(s, e, last)
         name, old_name, new_name = e.student.full_name, e.group.name, g.name
@@ -384,7 +408,9 @@ async def mv_confirm(c: CallbackQuery) -> None:
         lines.append("⚠️ Eski guruhdagi istisno narx yangi guruhga o'tmaydi — oddiy narx bo'ladi.")
     await c.answer()
     await c.message.edit_text("\n".join(lines), reply_markup=IM(inline_keyboard=[
-        [IB(text="✅ Ko'chirish", callback_data=f"mvy:{eid}:{gid}:{ds}"), IB(text="❌ Bekor", callback_data=f"en:{eid}")]]))
+        [IB(text="✅ Ko'chirish", callback_data=f"mvy:{eid}:{gid}:{ds}")],
+        [IB(text="📅 Boshqa kun", callback_data=f"mvk:{eid}:{gid}"), IB(text="⬅️ Boshqa guruh", callback_data=f"mv:{eid}")],
+        [IB(text="❌ Bekor", callback_data=f"en:{eid}")]]))
 
 
 @router.callback_query(F.data.startswith("mvy:"))

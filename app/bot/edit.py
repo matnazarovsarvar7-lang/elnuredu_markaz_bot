@@ -1344,7 +1344,7 @@ async def group_students(c: CallbackQuery) -> None:
             frozen = await S.is_frozen(s, e, t)
             mark = "❄️ muzlatilgan" if frozen else ("✅ to'lagan" if st.debt == 0 else f"qarz {S.fmt_som(st.debt)}")
             tail = labels[e.student_id].split("☎")[-1] if "☎" in labels[e.student_id] else ""
-            rows.append((e.student_id, e.student.full_name, tail, mark, e.student.coins))
+            rows.append((e.id if role in ("rahbar", "admin", "moliya") else -e.student_id, e.student.full_name, tail, mark, e.student.coins))
     money = role in MONEY_ROLES   # to'lov holati faqat moliya va rahbarga ko'rinadi
     paid = sum(1 for r in rows if r[3].startswith("✅"))
     lines = [f"👥 <b>{g.name}</b> — {len(rows)} ta o'quvchi"
@@ -1352,9 +1352,11 @@ async def group_students(c: CallbackQuery) -> None:
     lines += [f"{i}. {n}" + (f" · ☎{tl}" if tl else "")
               + (f" · {mk}" if money else (" · ❄️ muzlatilgan" if mk.startswith("❄️") else "")) + f" · 🪙{cn}"
               for i, (_, n, tl, mk, cn) in enumerate(rows, 1)]
-    kb = [[IB(text=f"{i}. {n}", callback_data=f"st:{sid}")] for i, (sid, n, *_r) in enumerate(rows, 1)][:60]
+    # rahbar/admin/moliya: o'quvchini bossa darrov «Ko'chirish / Chiqarish / Karta» menyusi; boshqalarda — kartasi
+    kb = [[IB(text=f"{i}. {n}", callback_data=(f"en:{k}" if k > 0 else f"st:{-k}"))]
+          for i, (k, n, *_r) in enumerate(rows, 1)][:60]
     await c.answer()
-    await c.message.answer("\n".join(lines) + "\n\nKartani ochish uchun pastdan tanlang:" if rows else
+    await c.message.answer("\n".join(lines) + ("\n\nKo'chirish, chiqarish yoki kartani ochish uchun o'quvchini tanlang:" if role in ("rahbar", "admin", "moliya") else "\n\nKartani ochish uchun pastdan tanlang:") if rows else
                            f"{g.name}: faol o'quvchi yo'q.", reply_markup=IM(inline_keyboard=kb) if kb else None)
 
 
