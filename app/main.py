@@ -43,6 +43,7 @@ from app.bot.nur import router as nur_router
 from app.bot.onboard import router as onboard_router
 from app.bot.olymp import router as olymp_router
 from app.bot.boss_pay import router as boss_pay_router
+from app.bot.reklama import router as reklama_router
 from app.bot.att_history import router as att_history_router
 from app.config import settings
 from app.db.session import init_db
@@ -178,6 +179,7 @@ async def main() -> None:
     dp.include_router(finance_router)
     dp.include_router(salary_router)
     dp.include_router(boss_pay_router)
+    dp.include_router(reklama_router)
     dp.include_router(att_history_router)
     dp.include_router(achieve_router)
     dp.include_router(extra_router)

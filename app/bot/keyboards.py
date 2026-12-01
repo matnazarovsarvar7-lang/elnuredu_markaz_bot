@@ -59,6 +59,7 @@ B_MARKET = "🛍 Market"
 B_DELEGATE = "🤝 Yordamchi"
 B_LEAVE = "🛂 Ruxsat"
 B_PAYROLL = "💸 Oylik berish"
+B_AD = "📣 Reklama"
 B_PARENT_PAY = "💳 To'lov chekini yuborish"
 # rahbar menyusi bo'limlari (pastki menyu almashadi; «⬅️ Asosiy menyu» — qaytish)
 B_SEC_EDU = "🎓 Ta'lim bo'limi"
@@ -129,7 +130,7 @@ SECTIONS = {
     B_SEC_FIN: ("💰 <b>Moliya bo'limi</b>", [[B_CASH, B_REPORT], [B_EXPENSE, B_SERVICES], [B_MARKET, B_STOCK],
                                             [B_BACK]]),
     B_SEC_ADM: ("🏢 <b>Boshqaruv bo'limi</b>", [[B_STAFF, B_GROUPS], [B_TASK_NEW, B_TASKS_ALL], [B_LEADS, B_DELEGATE],
-                                               [B_LEAVE, B_HISTORY], [B_SETTINGS, B_BACK]]),
+                                               [B_LEAVE, B_HISTORY], [B_AD, B_SETTINGS], [B_BACK]]),
 }
 
 
