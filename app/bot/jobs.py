@@ -162,6 +162,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     sch = AsyncIOScheduler(timezone=TZ)
     sch.add_job(debt_reminders, "cron", hour=10, minute=0, args=[bot])
     sch.add_job(attendance_watch, "cron", minute="*/10", args=[bot])
+    from app.bot import attwatch
+    attwatch.register(sch, bot)
     from app.bot.lesson_nudge import lesson_nudge_job
     sch.add_job(lesson_nudge_job, "cron", minute="*/5", args=[bot])
     sch.add_job(evening_report, "cron", hour=21, minute=0, args=[bot])

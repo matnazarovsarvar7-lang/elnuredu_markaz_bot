@@ -188,3 +188,9 @@ async def test_noshow_month_status(monkeypatch):
     # oldingi oy (noyabr) qoidadan tashqari — eski tarix/qarz qo'lda kiritilgan
     assert (await S.month_status(s, enrs[0], 2026, 11)).waived is False
     await s.close(); await eng.dispose()
+
+
+def test_noshow_left_student():
+    w = S.noshow_waived
+    assert w(0, 0, False, left=True) and w(1, 0, False, left=True)      # chiqib ketgan: 2 darsga yetmagan
+    assert not w(2, 0, False, left=True)

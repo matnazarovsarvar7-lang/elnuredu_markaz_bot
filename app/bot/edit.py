@@ -1342,13 +1342,15 @@ async def group_students(c: CallbackQuery) -> None:
         for e in enrs:
             st = await S.month_status(s, e, t.year, t.month)
             frozen = await S.is_frozen(s, e, t)
-            mark = "❄️ muzlatilgan" if frozen else ("✅ to'lagan" if st.debt == 0 else f"qarz {S.fmt_som(st.debt)}")
+            mark = ("❄️ muzlatilgan" if frozen else "🕓 to'lov hisoblanmaydi (2 darsdan kam)" if st.waived
+                    else ("✅ to'lagan" if st.debt == 0 else f"qarz {S.fmt_som(st.debt)}"))
             tail = labels[e.student_id].split("☎")[-1] if "☎" in labels[e.student_id] else ""
             rows.append((e.id if role in ("rahbar", "admin", "moliya") else -e.student_id, e.student.full_name, tail, mark, e.student.coins))
     money = role in MONEY_ROLES   # to'lov holati faqat moliya va rahbarga ko'rinadi
     paid = sum(1 for r in rows if r[3].startswith("✅"))
+    owing = sum(1 for r in rows if r[3].startswith("qarz"))
     lines = [f"👥 <b>{g.name}</b> — {len(rows)} ta o'quvchi"
-             + (f" (to'lagan {paid}, qarzdor {len(rows) - paid})" if money else ""), ""]
+             + (f" (to'lagan {paid}, qarzdor {owing})" if money else ""), ""]
     lines += [f"{i}. {n}" + (f" · ☎{tl}" if tl else "")
               + (f" · {mk}" if money else (" · ❄️ muzlatilgan" if mk.startswith("❄️") else "")) + f" · 🪙{cn}"
               for i, (_, n, tl, mk, cn) in enumerate(rows, 1)]

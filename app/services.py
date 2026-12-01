@@ -365,11 +365,15 @@ async def attendance_in_month(s: AsyncSession, enr_id: int, year: int, month: in
     return d.get("k", 0) + d.get("l", 0), d.get("y", 0)
 
 
-def noshow_waived(attended: int, absent: int, over: bool) -> bool:
+def noshow_waived(attended: int, absent: int, over: bool, left: bool = False) -> bool:
     """Oyda 2 darsdan kam kelgan (umuman kelmagan yoki 1 ta darsga kelib ketgan) o'quvchiga to'lov hisoblanmaydi.
     Oy tugagan bo'lsa — kelganlar soni 2 dan kam; joriy oyda — kamida 2 ta dars kelmagan (hali o'qiyotgan yangi o'quvchi
     to'lovi buzilmasin). Davomat umuman belgilanmagan bo'lsa (o'qituvchi unutgan) — hisoblanadi."""
-    if attended >= NOSHOW_MIN or attended + absent == 0:
+    if attended >= NOSHOW_MIN:
+        return False
+    if left:                                   # shu oyda guruhdan chiqqan: 2 darsga yetmagan — hisoblanmaydi
+        return True
+    if attended + absent == 0:
         return False
     return over or absent >= NOSHOW_ABSENT
 
@@ -389,7 +393,8 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     if payable and not paid and (year, month) >= NOSHOW_FROM:
         att, ab = await attendance_in_month(s, enr.id, year, month)
         td = today()
-        if noshow_waived(att, ab, (year, month) < (td.year, td.month)):
+        left = bool(enr.left_date and (enr.left_date.year, enr.left_date.month) == (year, month))
+        if noshow_waived(att, ab, (year, month) < (td.year, td.month), left):
             payable, waived = 0, True
     return MonthStatus(enr, gross, payable, paid, waived)
 

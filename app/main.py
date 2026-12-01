@@ -15,6 +15,7 @@ from app.bot.homework import router as homework_router
 from app.bot.exams import router as exams_router
 from app.bot.delegate import router as delegate_router
 from app.bot.tests_flow import router as tests_router, scan_router
+from app.bot.attwatch import router as attwatch_router
 from app.bot.status import router as status_router
 from app.bot.cash import router as cash_router
 from app.bot.market import router as market_router
@@ -199,6 +200,7 @@ async def main() -> None:
     dp.include_router(analysis_router)
     dp.include_router(certs_router)
     dp.include_router(tests_router)
+    dp.include_router(attwatch_router)
     dp.include_router(exams_router)
     dp.include_router(delegate_router)
     dp.include_router(edit_router)
