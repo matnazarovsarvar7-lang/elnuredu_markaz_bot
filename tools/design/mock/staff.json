@@ -1,0 +1,72 @@
+{
+ "api": {
+  "staff/home": {
+   "ok": true,
+   "role": "oqituvchi",
+   "name": "Dilnoza Rahimova",
+   "title": "O‘qituvchi",
+   "today": "01.12.2026",
+   "lessons": [
+    {
+     "g": 1,
+     "time": "09:00",
+     "name": "Matematika 9-A",
+     "n": 14,
+     "room": 1,
+     "ended": true,
+     "marked": true
+    },
+    {
+     "g": 2,
+     "time": "11:00",
+     "name": "Algebra 10-B",
+     "n": 12,
+     "room": 2,
+     "marked": false
+    },
+    {
+     "g": 3,
+     "time": "15:00",
+     "name": "Geometriya 8",
+     "n": 10,
+     "room": 1
+    }
+   ],
+   "review": 2,
+   "grace": {
+    "on": true,
+    "until": "15.12"
+   },
+   "total": 5,
+   "pays": 3,
+   "hos": 1,
+   "exs": 1,
+   "avs": 0,
+   "tests": 0,
+   "income": 4250000,
+   "cash": 600000,
+   "debts_open": true,
+   "debts_from": 5,
+   "launch": null,
+   "funnel": {
+    "start": 120,
+    "go": 96,
+    "consent": 80,
+    "name": 70,
+    "phone": 55,
+    "done": 48
+   },
+   "month_conv": 12,
+   "month_total": 30,
+   "leads": 4,
+   "students": 210
+  }
+ },
+ "views": {
+  "oqituvchi": "",
+  "moliya": "D.role='moliya';D.title='Moliya';go('home')",
+  "rahbar": "D.role='rahbar';D.title='Rahbar';go('home')",
+  "boshqa": "D.role='rahbar';D.title='Rahbar';go('more')"
+ },
+ "query": ""
+}

@@ -6,26 +6,26 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>ELNUR EDU · Farzandingiz natijasi</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/o/theme.css">
+<script src="/o/theme.js"></script>
 <style>
-:root{--navy:#0E2A47;--gold:#E9A23B;--paper:#F6F1E7;--card:#FFFDF8;--line:#E3D9C6;--muted:#5B6676;--soft:#EDE5D6}
-*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--navy);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif}
+:root{--navy:var(--e-ink);--gold:var(--e-accent);--paper:var(--e-bg);--card:var(--e-card);--line:var(--e-line);--muted:var(--e-mut);--soft:var(--e-soft)}
+
 .wrap{max-width:480px;margin:0 auto;padding:20px 16px 40px}
-.brand{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-h1{margin:6px 0 0;font:600 26px/1.2 Fraunces,Georgia,serif}
-.hero{margin-top:18px;padding:22px 18px;border-radius:24px;background:linear-gradient(160deg,#0E2A47,#16395E);color:#F6F1E7;text-align:center}
-.hero .n{font:600 56px/1 Fraunces,serif}.hero .n small{font-size:18px;color:#B9C6D6}
-.lv{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:999px;background:rgba(233,162,59,.18);border:1px solid rgba(233,162,59,.45);font-weight:700;color:var(--gold)}
+.brand{font:600 12px var(--e-font);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{margin:6px 0 0;font:600 26px/1.2 var(--e-font)}
+.hero{padding:22px 18px;text-align:center}
+.hero .n{font:600 56px/1 var(--e-font)}.hero .n small{font-size:18px;color:var(--e-hero-mut)}
+.lv{display:inline-block;align-self:center;margin-top:10px;padding:6px 14px;border-radius:999px;background:rgba(233,162,59,.18);border:1px solid rgba(233,162,59,.45);font-weight:700;color:var(--gold)}
 .card{margin-top:14px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-.k{font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.k{font:600 11px var(--e-font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .row{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:14px}
-.tr{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}.tr i{display:block;height:100%;background:var(--navy)}
-.priv{margin-top:14px;display:flex;gap:10px;padding:12px;border-radius:14px;background:#EFE7D4;font-size:12px;line-height:1.5}
+.tr{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}.tr i{display:block;height:100%;background:var(--e-primary)}
+.priv{margin-top:14px;display:flex;gap:10px;padding:12px;border-radius:14px;background:var(--e-soft);font-size:12px;line-height:1.5}
 .err{margin-top:40px;text-align:center;color:var(--muted)}
 </style>
 </head>
-<body>
+<body class="e">
 <div class="wrap" id="app"><div class="err">Yuklanmoqda…</div></div>
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -34,11 +34,11 @@ const num = (x) => String(Math.round(x * 10) / 10).replace(/\.0$/, '');
   const id = location.pathname.split('/').pop();
   const r = await fetch('/o/api/pview?i=' + encodeURIComponent(id)).then((x) => x.json()).catch(() => ({ok: false, error: 'Internet aloqasini tekshiring'}));
   const a = document.getElementById('app');
-  if (!r.ok) { a.innerHTML = `<div class="brand">ELNUR EDU</div><div class="err"><b style="font:600 22px Fraunces,serif;color:var(--navy)">Havola ochilmadi</b><p>${esc(r.error || 'Xatolik')}</p><p>Yangi havolani farzandingizdan so‘rang.</p></div>`; return; }
+  if (!r.ok) { a.innerHTML = `<div class="brand">ELNUR EDU</div><div class="err"><b style="font:600 22px var(--e-font);color:var(--navy)">Havola ochilmadi</b><p>${esc(r.error || 'Xatolik')}</p><p>Yangi havolani farzandingizdan so‘rang.</p></div>`; return; }
   a.innerHTML = `<div class="brand">ELNUR EDU · farzandingiz natijasi</div>
     <h1>${r.name ? esc(r.name) : 'Farzandingiz'}</h1>
     <div style="color:var(--muted);font-size:14px;margin-top:4px">${esc(r.title)} · ${esc(r.date)}</div>
-    <section class="hero"><div class="n">${num(r.total)}<small> / ${num(r.total_max)}</small></div>${r.level ? `<div class="lv">${esc(r.level)}</div>` : ''}</section>
+    <section class="hero e-hero"><div class="n">${num(r.total)}<small> / ${num(r.total_max)}</small></div>${r.level ? `<div class="lv">${esc(r.level)}</div>` : ''}</section>
     ${r.sections.length ? `<section class="card"><div class="k">Bo‘limlar</div>${r.sections.map((s) => `<div class="row"><span>${esc(s.name)}</span><b>${s.pct}%</b></div><div class="tr"><i style="width:${s.pct}%"></i></div>`).join('')}</section>` : ''}
     ${r.weak.length ? `<section class="card"><div class="k">Takrorlash kerak</div>${r.weak.map((w) => `<div class="row"><span>${esc(w)}</span></div>`).join('')}</section>` : ''}
     <div class="priv"><span>🔒</span><span>Bu natijani farzandingiz o‘zi sizga yubordi. Havola ${esc(r.until)} gacha amal qiladi, farzandingiz uni istalgan vaqtda bekor qila oladi. Boshqa qatnashchilar va shaxsiy ma’lumotlar ko‘rinmaydi.</span></div>`;
