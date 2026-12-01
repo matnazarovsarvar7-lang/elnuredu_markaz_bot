@@ -54,6 +54,7 @@ async function load() {
   const r = await fetch('/o/api/staff/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}).then((x) => x.json()).catch(() => ({ok: false, retry: true, error: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.'}));
   if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik', r.retry);
   D = r; render();
+  try { const q = new URLSearchParams(location.search).get('att'); if (q && D.lessons && D.lessons.some((x) => x.g === +q && !x.cancelled)) openAtt(+q); } catch (e) {}
 }
 function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div class="empty"><b style="font:600 22px Fraunces,serif;color:var(--navy)">${esc(t)}</b><p>${esc(m)}</p>${retry ? '<button class="btn" style="width:auto;padding:0 24px" onclick="load()">Qayta urinish</button>' : ''}</div>`; }
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
@@ -69,6 +70,8 @@ async function openAtt(g) {
 }
 const NEXTM = {k: 'y', y: 'l', l: 'k'};
 function tgl(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.m = NEXTM[r.m]; render(); }
+function allK() { if (!ATT || ATT.done || ATT.busy) return; ATT.rows.forEach((x) => { x.m = 'k'; }); render(); }
+function allH() { if (!ATT || ATT.done || ATT.busy) return; ATT.rows.forEach((x) => { x.h = 'done'; }); render(); }
 function tglAH(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.h = NEXTH[r.h || 'done']; render(); }
 function attBack() { ATT = null; render(); }
 function saveAtt() {
@@ -137,6 +140,49 @@ function sendHw() {
     } catch (e) { LES.busy = false; LES.msg = String(e.message || e).slice(0, 160); render(); }
   });
 }
+function ptToggle() { hwTxt(); LES.ptOpen = !LES.ptOpen; LES.ptSel = LES.ptSel || []; render(); }
+function tglPt(e) { if (LES.busy) return; ptTxt(); const s = LES.ptSel || (LES.ptSel = []); const i = s.indexOf(e); if (i < 0) s.push(e); else s.splice(i, 1); render(); }
+function ptTxt() { const e = document.getElementById('pht'); if (e) LES.ptText = e.value; }
+async function ptFile(inp) {
+  ptTxt(); const fs = Array.from(inp.files || []); LES.ptFiles = LES.ptFiles || [];
+  for (const f of fs) {
+    if (LES.ptFiles.length >= 5) { LES.msg = 'Ko‘pi bilan 5 ta fayl'; break; }
+    try { LES.ptFiles.push({blob: f.type === 'application/pdf' ? f : await shrink(f), name: f.name || 'fayl'}); } catch (e) { LES.msg = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm yoki PDF tanlang.'; }
+  }
+  render();
+}
+function ptDel(i) { ptTxt(); LES.ptFiles.splice(i, 1); render(); }
+function sendPt() {
+  ptTxt(); const v = (LES.ptText || '').trim(), fs = LES.ptFiles || [], sel = LES.ptSel || [];
+  if (!sel.length) { LES.msg = 'Kamida bitta o‘quvchini belgilang'; render(); return; }
+  if (!v && !fs.length) { LES.msg = 'Vazifa matnini yozing yoki fayl biriktiring'; render(); return; }
+  ask(`${sel.length} ta o‘quvchiga alohida vazifa yuborilsinmi?`, async () => {
+    LES.busy = true; LES.msg = ''; render();
+    try {
+      const tokens = [];
+      for (const f of fs) {
+        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
+        if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi'); tokens.push(up.token);
+      }
+      const r = await api('/o/api/st/hw/part', {g: LES.g, students: sel, text: v, tokens});
+      if (!r.ok) throw new Error(r.error || 'Xatolik');
+      LES.msg = `${r.n} ta o‘quvchiga alohida vazifa yuborildi (${r.sent} ta qabul qiluvchi).` + (r.rest ? ` Qolgan ${r.rest} o‘quvchiga umumiy vazifa yozing.` : ''); await openLesKeep();
+    } catch (e) { LES.busy = false; LES.msg = String(e.message || e).slice(0, 160); render(); }
+  });
+}
+function ptHtml(d) {
+  const parts = (LES.parts || []).map((p) => `<div class="sub">👥 ${esc(p.title)}: ${p.n} o‘quvchi — ${esc(p.text)}</div>`).join('');
+  if (!(LES.roster || []).length) return parts + '<div class="sub">Hamma o‘quvchiga alohida vazifa berilgan.</div>';
+  if (!LES.ptOpen) return parts + `<button class="chip" ${d} onclick="ptToggle()" style="align-self:flex-start">👥 Kichik guruhga alohida vazifa</button>`;
+  const sel = LES.ptSel || [];
+  return parts + `<div class="k">Kichik guruh: kimga?</div><div class="sub">Belgilanmaganlar umumiy vazifani oladi.</div>
+    ${LES.roster.map((x) => `<div class="row" onclick="tglPt(${x.e})" style="cursor:pointer"><span>${esc(x.name)}</span><span class="badge ${sel.includes(x.e) ? '' : 'n'}">${sel.includes(x.e) ? '✓ Tanlandi' : 'Tanlash'}</span></div>`).join('')}
+    <textarea id="pht" maxlength="900" rows="3" placeholder="Shu o‘quvchilar uchun vazifa" style="width:100%;border-radius:12px;border:1px solid var(--soft);padding:12px;font:15px Inter,sans-serif;background:#fff">${esc(LES.ptText || '')}</textarea>
+    ${(LES.ptFiles || []).map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" ${d} onclick="ptDel(${i})">Olib tashlash</button></div>`).join('')}
+    <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="ptFile(this)"></label>
+    <button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--navy)" ${d} onclick="sendPt()">Tanlanganlarga yuborish (${sel.length})</button>
+    <button class="chip" ${d} onclick="ptToggle()" style="align-self:flex-start">Yopish</button>`;
+}
 const NOHW = {nazorat: 'Nazorat ishi', takror: 'Takrorlash darsi', bayram: 'Bayram/ta’til', boshqa: 'Boshqa sabab'};
 function noHw(code) { lesRun('/o/api/st/hw/none', {code}, (r) => `Saqlandi: bugun vazifa yo‘q — ${r.reason}`, 'Bugun uy vazifasi berilmasinmi?'); }
 function tglP(a) { if (LES.busy) return; const s = LES.sel || (LES.sel = []); const i = s.indexOf(a); if (i < 0) s.push(a); else s.splice(i, 1); render(); }
@@ -157,7 +203,7 @@ function vLes() {
     ${h.given || h.none ? '' : `<div class="sub">Vazifa yo‘qmi?</div><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(NOHW).map(([k, v]) => `<button class="chip" ${d} onclick="noHw('${k}')">${v}</button>`).join('')}</div>`}
     ${(LES.files || []).map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" ${d} onclick="hwDel(${i})">Olib tashlash</button></div>`).join('')}
     <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="hwFile(this)"></label>
-    <div class="sub">Kichik guruhga alohida vazifa — hozircha botda.</div>`}</section>`;
+    ${ptHtml(d)}`}</section>`;
   const sel = LES.sel || [];
   const end = `<section class="card"><div class="k">Dars tugadi</div>
     ${LES.ended ? '<div class="sub">Dars yakunlangan ✅</div>' : '<div class="sub">Chiqqan o‘quvchilarning ota-onalariga xabar boradi.</div>'}
@@ -182,7 +228,8 @@ function vAtt() {
     <span style="display:flex;gap:6px"><span class="badge ${MK[x.m][1]}" ${edit ? `onclick="tgl(${x.e})" style="cursor:pointer;padding:10px 12px"` : ''}>${MK[x.m][0]}</span>${hw && edit ? (x.m === 'y' ? '<span class="badge n" style="padding:10px 12px;opacity:.5">—</span>' : `<span class="badge ${HK[x.h || 'done'][1]}" onclick="tglAH(${x.e})" style="cursor:pointer;padding:10px 12px">${HK[x.h || 'done'][0]}</span>`) : ''}</span></div>`).join('') : '<div class="sub">Guruhda faol o‘quvchi yo‘q.</div>';
   const legend = edit && hw ? `<div class="sub">Chapdagi belgi — <b>davomat</b>, o‘ngdagisi — <b>oldingi uy vazifasi</b> (${esc(ATT.prev)}${ATT.prev_text ? ': ' + esc(ATT.prev_text) : ''}).</div>` : '';
   const can = edit && ATT.rows.length;
-  return stepper(1) + `<section class="card"><div class="k">${esc(ATT.date)}</div><div class="h2">${esc(ATT.group)}</div><div class="sub">${note}</div>${legend}${list}</section>${err}
+  const quick = can ? `<div style="display:flex;gap:8px"><button class="chip" style="flex:1" onclick="allK()">✓ Hammasi keldi</button>${hw ? '<button class="chip" style="flex:1" onclick="allH()">✓ Hammasi bajardi</button>' : ''}</div>` : '';
+  return stepper(1) + `<section class="card"><div class="k">${esc(ATT.date)}</div><div class="h2">${esc(ATT.group)}</div><div class="sub">${note}</div>${legend}${quick}${list}</section>${err}
     ${can ? `<button class="btn" style="margin-top:14px;background:var(--gold);border-color:var(--gold);color:var(--navy)" ${ATT.busy ? 'disabled' : ''} onclick="saveAtt()">Saqlash va davom etish</button>` : ''}
     <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="attBack()">Darslarga qaytish</button>`;
 }
@@ -197,10 +244,12 @@ function vTeacher() {
   const L = D.lessons, next = L.find((x) => !x.ended && !x.cancelled);
   const hero = `<section class="hero"><div class="hk">Bugungi darslar · ${esc(D.today)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 Fraunces,serif">${L.length}</span><span class="mut">ta dars</span></div>
     <div class="mut">${next ? 'Keyingisi: ' + esc(next.time) + ' · ' + esc(next.name) : (L.length ? 'Bugungi darslar tugagan' : 'Bugun darsingiz yo‘q')}</div>${L.length ? '<div class="mut">Darsni bosing: davomat → uy vazifasi → «Dars tugadi».</div>' : ''}</section>`;
-  const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => `<div ${x.cancelled ? '' : `onclick="openAtt(${x.g})" style="cursor:pointer"`}>` + item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(roomT(x.room)) : ''), `<span class="badge ${x.cancelled ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.marked ? 'Davomat bor' : 'Davomat olish'}</span>`) + '</div>').join('')}</section>` : '';
+  const list = L.length ? `<section class="card"><div class="k">Jadval</div>${L.map((x) => `<div ${x.cancelled ? '' : `onclick="openAtt(${x.g})" style="cursor:pointer"`}>` + item('cal', esc(x.time) + ' · ' + esc(x.name), x.n + ' o‘quvchi' + (x.room ? ' · ' + esc(roomT(x.room)) : ''), `<span class="badge ${x.cancelled || x.late ? 'r' : x.ended ? 'g' : x.marked ? '' : 'n'}">${x.cancelled ? 'Bekor' : x.ended ? 'Tugadi' : x.late ? 'Yakunlang' : x.marked ? 'Davomat bor' : 'Davomat olish'}</span>`) + '</div>').join('')}</section>` : '';
   const wait = `<section class="card"><div class="k">Sizni kutmoqda</div>${item('doc', 'Ko‘rib chiqiladigan testlar', D.review ? 'Botda «📝 Nazoratlar»' : 'Hozircha yo‘q', D.review ? `<span class="badge">${D.review}</span>` : '')}</section>`;
   const note = ATTMSG ? `<div class="priv" style="margin-top:14px"><span>${esc(ATTMSG)}</span></div>` : '';
-  return hero + note + list + wait + back + (D.role === 'yordamchi' ? `<div class="priv">${ic('shield')}<span>Yordamchi o‘qituvchi sifatida faqat o‘z guruhlaringiz ko‘rinadi.</span></div>` : '');
+  const late = L.filter((x) => x.late);
+  const warn = late.length ? `<section class="card" style="border-color:var(--red)"><div class="k" style="color:var(--red)">⏳ Dars tugadi bosilmagan</div>${late.map((x) => `<div onclick="openAtt(${x.g})" style="cursor:pointer">` + item('alert', esc(x.name), 'Ota-onalarga «uyga chiqdi» xabari hali bormagan', '<span class="badge r">Yakunlash</span>') + '</div>').join('')}</section>` : '';
+  return hero + note + warn + list + wait + back + (D.role === 'yordamchi' ? `<div class="priv">${ic('shield')}<span>Yordamchi o‘qituvchi sifatida faqat o‘z guruhlaringiz ko‘rinadi.</span></div>` : '');
 }
 function vAdmin() {
   const n = D.leads + D.pays;

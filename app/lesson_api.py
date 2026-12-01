@@ -133,8 +133,15 @@ async def les_state(req: web.Request) -> web.Response:
         need = bool(prev and not prev.no_homework_reason and present and not checked)
         text = (les.homework_text or "")
         given = bool(les.homework_text or les.homework_file_id or les.homework_files or les.homework_parts)
+        from app.bot.homework import _part_ids
+        taken = _part_ids(les)
+        roster = await S.group_roster(s, g.id, les.date)
+        parts = [{"title": p.get("title") or "", "n": len(p.get("students", [])), "text": (p.get("text") or "(faylda)")[:60]}
+                 for p in (les.homework_parts or [])]
         return web.json_response({
             "ok": True, "group": g.name, "ended": bool(les.ended_at),
+            "roster": [{"e": e.id, "name": e.student.full_name} for e in roster if e.id not in taken],
+            "parts": parts,
             "check": {"need": need, "prev": f"{prev.date:%d.%m}" if prev else "",
                       "rows": [{"e": a.enrollment_id, "name": n, "m": "done"} for a, n in present] if need else []},
             "hw": {"given": given, "text": text[:300], "none": les.no_homework_reason or "",
@@ -205,6 +212,45 @@ async def hw_send(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "sent": r["sent"], "missing": r["missing"]})
 
 
+async def hw_part(req: web.Request) -> web.Response:
+    """Kichik guruhga alohida vazifa: {g, students:[enrollment_id], text, tokens} — botdagi `send_part_homework`."""
+    from app import upload_api as UP
+    from app.bot.homework import send_part_homework
+    from app.bot.notify import DOC
+    d, tg, g, lid, err = await _lesson(req)
+    if err is not None:
+        return err
+    try:
+        students = [int(x) for x in (d.get("students") or [])]
+    except (TypeError, ValueError):
+        return OA._err("Tanlov noto'g'ri", 400)
+    text = str(d.get("text") or "").strip()
+    tokens = d.get("tokens") or []
+    if not students:
+        return OA._err("Kamida bitta o'quvchini belgilang", 400)
+    if not isinstance(tokens, list) or len(tokens) > 5:
+        return OA._err("Ko'pi bilan 5 ta fayl biriktiring", 400)
+    if not text and not tokens:
+        return OA._err("Vazifa matnini yozing yoki fayl biriktiring", 400)
+    if len(text) > 900:
+        return OA._err("Matn juda uzun (900 belgidan oshmasin)", 400)
+    got = []
+    for tk in tokens:
+        v = UP.take(tg, str(tk))
+        if not v:
+            for back in got:
+                UP.give_back(tg, back[0], back[1], back[2])
+            return OA._err("Fayl eskirgan. Qaytadan yuklang.", 410)
+        got.append((str(tk), v[0], v[1]))
+    files = [["doc", fid[len(DOC):]] if fid.startswith(DOC) else ["photo", fid] for _, fid, _ in got]
+    r = await send_part_homework(req.app["bot"], tg, lid, students, text or None, files)
+    if r.get("err"):
+        for back in got:
+            UP.give_back(tg, back[0], back[1], back[2])
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "n": r["n"], "sent": r["sent"], "missing": r["missing"], "rest": r["rest"]})
+
+
 async def hw_none(req: web.Request) -> web.Response:
     from app.bot.homework import set_no_homework
     d, tg, g, lid, err = await _lesson(req)
@@ -244,5 +290,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/st/les/state", les_state)
     app.router.add_post("/o/api/st/hw/check", hw_check)
     app.router.add_post("/o/api/st/hw/send", hw_send)
+    app.router.add_post("/o/api/st/hw/part", hw_part)
     app.router.add_post("/o/api/st/hw/none", hw_none)
     app.router.add_post("/o/api/st/end", lesson_end)

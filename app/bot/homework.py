@@ -415,47 +415,51 @@ async def part_go(c: CallbackQuery, state: FSMContext) -> None:
                               "(rasm yoki fayl ham bo'ladi, izohiga matn yozing):")
 
 
-async def _send_part(c: CallbackQuery, bot: Bot, d: dict) -> None:
+async def send_part_homework(bot: Bot, tg: int, lid: int, students: list[int], text: str | None, files: list | None) -> dict:
+    """Kichik guruhga alohida vazifa (bot ham, Mini App ham shuni chaqiradi)."""
     async with Session() as s:
-        who = await S.who_by_tg(s, c.from_user.id)
-        les = await s.get(Lesson, d["lid"])
+        who = await S.who_by_tg(s, tg)
+        les = await s.get(Lesson, lid)
+        if not who.staff or not les:
+            return {"err": "Dars topilmadi."}
         g = await s.get(Group, les.group_id)
         parts = list(les.homework_parts or [])
         taken = _part_ids(les)
-        students = [e for e in d["part"] if e not in taken]
+        roster_ids = {e.id for e in await S.group_roster(s, g.id, les.date)}
+        students = [e for e in students if e not in taken and e in roster_ids]
         if not students:
-            await c.message.edit_text("Bu o'quvchilarga allaqachon alohida vazifa berilgan.")
-            return
-        files = files_of(d.get("fid"), d.get("kind"), d.get("files"))
-        parts.append({"students": students, "text": d.get("text"), "files": files,
+            return {"err": "Bu o'quvchilarga allaqachon alohida vazifa berilgan."}
+        files = files or []
+        parts.append({"students": students, "text": text, "files": files,
                       "fid": files[0][1] if files else None, "kind": files[0][0] if files else None,
                       "title": f"{len(parts) + 1}-kichik guruh", "at": now().strftime("%Y-%m-%d %H:%M"),
-                      "by": who.staff.id if who.staff else None})
+                      "by": who.staff.id})
         les.homework_parts = parts
         les.no_homework_reason = None
         if not les.homework_at:
-            les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id if who.staff else None
+            les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id
         await S.audit(s, who.staff, "uy_vazifa_kichik", group=g.name, date=les.date.isoformat(), students=len(students))
         await s.commit()
         idx = len(parts) - 1
         rest = len([e for e in await S.group_roster(s, g.id, les.date) if e.id not in _part_ids(les)])
         main_given = bool(les.homework_text or les.homework_file_id or les.homework_files)
+    sent, missing = await deliver(bot, lid, part=idx)
+    return {"ok": True, "idx": idx, "n": len(students), "sent": sent, "missing": missing, "rest": rest, "main_given": main_given}
+
+
+async def _send_part(c: CallbackQuery, bot: Bot, d: dict) -> None:
     await c.message.edit_text("⏳ Yuborilmoqda...")
-    sent, missing = await deliver(bot, d["lid"], part=idx)
-    tail = ("" if main_given or not rest else
-            f"\n\n⚠️ Qolgan {rest} o'quvchiga hali vazifa berilmagan: «✍️ Uy vazifasini yozish» — qolganlar uchun, "
+    files = files_of(d.get("fid"), d.get("kind"), d.get("files"))
+    r = await send_part_homework(bot, c.from_user.id, d["lid"], d["part"], d.get("text"), files)
+    if r.get("err"):
+        await c.message.edit_text(r["err"])
+        return
+    tail = ("" if r["main_given"] or not r["rest"] else
+            f"\n\n⚠️ Qolgan {r['rest']} o'quvchiga hali vazifa berilmagan: «✍️ Uy vazifasini yozish» — qolganlar uchun, "
             "yoki yana «👥 Kichik guruhga alohida vazifa».")
-    await c.message.edit_text(f"✅ {idx + 1}-kichik guruh ({len(students)} o'quvchi) vazifasi yuborildi: {sent} ta qabul qiluvchi."
-                              + (f"\n⚠️ Botga ulanmaganlar: {missing}" if missing else "") + tail,
-                              reply_markup=prompt_kb(d["lid"], main_given))
-
-
-# ---------- vazifa yo'q ----------
-@router.callback_query(F.data.startswith("hwn:"))
-async def hw_none(c: CallbackQuery) -> None:
-    lid = int(c.data.split(":")[1])
-    kb = IM(inline_keyboard=[[IB(text=v, callback_data=f"hwr:{lid}:{k}")] for k, v in NO_HW.items()])
-    await c.message.edit_text("Nega bugun uy vazifasi berilmaydi?", reply_markup=kb)
+    await c.message.edit_text(f"✅ {r['idx'] + 1}-kichik guruh ({r['n']} o'quvchi) vazifasi yuborildi: {r['sent']} ta qabul qiluvchi."
+                              + (f"\n⚠️ Botga ulanmaganlar: {r['missing']}" if r["missing"] else "") + tail,
+                              reply_markup=prompt_kb(d["lid"], r["main_given"]))
 
 
 @router.callback_query(F.data.startswith("hwr:"))

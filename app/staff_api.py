@@ -8,7 +8,9 @@ Telefon bu ekranda yo'q. Tushum summasi faqat moliya va rahbarga.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from aiohttp import web
 from sqlalchemy import func, select
@@ -36,8 +38,12 @@ async def teacher_view(s, st, role: str, t) -> dict:
         les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
         marked = bool(les and (await s.execute(select(func.count(Attendance.id)).where(
             Attendance.lesson_id == les.id, Attendance.mark.is_not(None)))).scalar())
+        ended = bool(les and les.ended_at)
+        cancelled = bool(les and les.cancelled)
+        late = bool(marked and not ended and not cancelled and g.end_time and
+                    datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None) > datetime.combine(t, g.end_time))
         items.append({"g": g.id, "name": g.name, "time": f"{g.start_time:%H:%M}" if g.start_time else "", "room": g.room or "",
-                      "n": n, "marked": marked, "ended": bool(les and les.ended_at), "cancelled": bool(les and les.cancelled)})
+                      "n": n, "marked": marked, "ended": ended, "cancelled": cancelled, "late": late})
     allg = await S.teacher_groups(s, st, role)
     gids = [g.id for g in allg]
     review = (await s.execute(select(func.count(Test.id)).where(
