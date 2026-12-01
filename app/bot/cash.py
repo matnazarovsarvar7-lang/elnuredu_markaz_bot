@@ -169,16 +169,34 @@ async def close_start(m: Message, state: FSMContext) -> None:
                    "Bot faqat «mos» yoki «farq bor» deb javob beradi.")
 
 
-@router.message(Cl.counted)
-async def close_save(m: Message, state: FSMContext, bot: Bot) -> None:
-    counted = _amount(m.text)
-    if counted is None:
-        await m.answer("Summani raqam bilan yozing: 3450000")
-        return
-    await state.clear()
+async def close_info(tg: int) -> dict:
+    """Kassani yopish oldidan holat: bugun yopilganmi, rahbar hali qabul qilmagan konvert, xarajat puli (bot va Mini App)."""
     t = now().date()
     async with Session() as s:
-        who = await S.who_by_tg(s, m.from_user.id)
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
+            return {"err": "Faqat moliya yoki rahbar."}
+        done = (await s.execute(select(CashClose).where(CashClose.date == t, CashClose.decision != "qayta")
+                                .order_by(CashClose.id.desc()))).scalars().first()
+        from app.bot.vault import petty_balance
+        pb = await petty_balance(s)
+        pend = sum(h.amount for h in await _pending(s) if h.to_kind == "rahbar")
+    return {"done": (None if not done else ("avto" if done.decision == "avto" else "farq" if done.status == "farq" else "mos")),
+            "pend": pend, "petty": pb or 0}
+
+
+async def close_cash(bot: Bot, tg: int, counted: int) -> dict:
+    """Moliya sanagan naqd pulni kiritadi — bot solishtiradi (bot va Mini App). Qaytaradi: status, diff, give, pend."""
+    if counted < 0 or counted > 2_000_000_000:
+        return {"err": "Summa noto'g'ri."}
+    t = now().date()
+    async with Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not (who.staff and who.staff.current_role in ("moliya", "rahbar")):
+            return {"err": "Faqat moliya yoki rahbar."}
+        done = (await s.execute(select(CashClose.id).where(CashClose.date == t, CashClose.decision != "qayta"))).first()
+        if done:
+            return {"err": "Bugungi kassa allaqachon yopilgan."}
         exp = await expected_cash(s)
         # rahbar hali qabul qilmagan konvert — jismonan moliyada: sanoqqa kiradi
         pend = sum(h.amount for h in await _pending(s) if h.to_kind == "rahbar")
@@ -197,22 +215,12 @@ async def close_save(m: Message, state: FSMContext, bot: Bot) -> None:
         cid = (await s.execute(select(CashClose.id).order_by(CashClose.id.desc()))).scalars().first()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         name = who.staff.full_name
-    if status == "boshlang":
-        await m.answer("✅ Kassa boshlang'ich qoldig'i qayd etildi. Ertadan bot har kuni solishtiradi.")
-    else:
-        give = min(counted, exp) - pend  # ortiqcha pul avtomatik topshirilmaydi; tayyor konvert allaqachon yuborilgan
-        hand = IM(inline_keyboard=[[IB(text=f"💼 Rahbarga topshirish — {S.fmt_som(give)}",
-                                       callback_data=f"hoq:{give}")]]) if give > 0 else None
-        await m.answer(("✅ Kassa mos. Rahmat!" if status == "mos" else "⚠️ Farq bor. Rahbarga xabar berildi.")
-                       + ("\n\nPulni konvertga solib rahbarga bering va pastdagi tugmani bosing:" if hand else ""),
-                       reply_markup=hand)
     sign = "+" if diff > 0 else ""
     text = (f"🔐 <b>Kassa yopildi · {t:%d.%m}</b> ({name})\nBo'lishi kerak: {S.fmt_som(exp)}"
             + (f" (shundan {S.fmt_som(pend)} — sizga topshirishga tayyor konvert, hali qabul qilmagansiz)" if pend else "")
             + f"\nSanadi: {S.fmt_som(counted)}\n"
             + ("Boshlang'ich qoldiq sifatida qayd etildi." if status == "boshlang" else
-               "✅ Mos" if status == "mos" else f"⚠️ Farq: <b>{sign}{S.fmt_som(diff)}</b>")
-            )
+               "✅ Mos" if status == "mos" else f"⚠️ Farq: <b>{sign}{S.fmt_som(diff)}</b>"))
     kb = None
     if status == "farq":
         kb = IM(inline_keyboard=[[IB(text="−2 ball moliyaga", callback_data=f"cf:{cid}:pen")],
@@ -220,7 +228,32 @@ async def close_save(m: Message, state: FSMContext, bot: Bot) -> None:
                                  [IB(text="🔄 Qayta sanashga ruxsat", callback_data=f"cf:{cid}:re")],
                                  [IB(text="📋 Nega? Tafsilot", callback_data="kv:det")]])
     for b in bosses:
-        await send(bot, b, text, reply_markup=kb)
+        if b != tg:
+            await send(bot, b, text, reply_markup=kb)
+    give = 0 if status == "boshlang" else max(0, min(counted, exp) - pend)   # ortiqcha pul avtomatik topshirilmaydi
+    return {"status": status, "diff": diff, "give": give, "pend": pend}
+
+
+@router.message(Cl.counted)
+async def close_save(m: Message, state: FSMContext, bot: Bot) -> None:
+    counted = _amount(m.text)
+    if counted is None:
+        await m.answer("Summani raqam bilan yozing: 3450000")
+        return
+    await state.clear()
+    r = await close_cash(bot, m.from_user.id, counted)
+    if r.get("err"):
+        await m.answer(r["err"])
+        return
+    if r["status"] == "boshlang":
+        await m.answer("✅ Kassa boshlang'ich qoldig'i qayd etildi. Ertadan bot har kuni solishtiradi.")
+        return
+    give = r["give"]
+    hand = IM(inline_keyboard=[[IB(text=f"💼 Rahbarga topshirish — {S.fmt_som(give)}",
+                                   callback_data=f"hoq:{give}")]]) if give > 0 else None
+    await m.answer(("✅ Kassa mos. Rahmat!" if r["status"] == "mos" else "⚠️ Farq bor. Rahbarga xabar berildi.")
+                   + ("\n\nPulni konvertga solib rahbarga bering va pastdagi tugmani bosing:" if hand else ""),
+                   reply_markup=hand)
 
 
 @router.callback_query(F.data.startswith("cf:"))

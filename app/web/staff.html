@@ -60,7 +60,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -685,7 +685,31 @@ function vHo() {
     <select onchange="hoSet('to', this.value)" style="${inp}"><option value="rahbar" ${HOS.to === 'rahbar' ? 'selected' : ''}>Rahbarga (muhrlangan konvertda)</option><option value="bank" ${HOS.to === 'bank' ? 'selected' : ''}>Bankka</option></select>
     ${HOS.to === 'bank' ? `<label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">${HOS.blob ? '✅ ' + esc(HOS.fname) + ' — boshqasi' : '📷 Bank kvitansiyasini tanlash'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="hoFile(this)"></label>` : ''}
     <button class="btn" id="hob" style="${gold}" ${hoReady() ? '' : 'disabled'} onclick="hoSend()">${HOS.busy ? 'Yuborilmoqda…' : 'Topshirish'}</button></section>
+  ${vClose()}
   <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('home')">Orqaga</button>`;
+}
+let CLS = {counted: '', busy: false, res: null, err: ''};
+async function clSend() {
+  const a = parseInt(String(CLS.counted).replace(/\D/g, ''), 10); if (isNaN(a) || CLS.busy) { CLS.err = 'Summani yozing'; render(); return; }
+  ask(`Kassa yopilsinmi? Sanagan naqd pulingiz: ${som(a)}`, async () => {
+    CLS.busy = true; CLS.err = ''; render();
+    const r = await api('/o/api/fin/close', {counted: a});
+    CLS.busy = false;
+    if (r.ok) { CLS.res = r; HO = null; } else CLS.err = r.error || 'Xatolik';
+    render();
+  });
+}
+function vClose() {
+  const c = HO.close; if (!c || c.err) return '';
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--navy)';
+  const R = CLS.res;
+  const res = R ? `<div class="priv" style="margin-top:10px"><span>${R.status === 'mos' ? '✅ Kassa mos. Rahmat!' : R.status === 'boshlang' ? '✅ Boshlang‘ich qoldiq qayd etildi.' : '⚠️ Farq bor. Rahbarga xabar berildi.'}${R.give > 0 ? ` Endi ${som(R.give)} ni konvertga solib rahbarga bering va yuqorida «Topshirish» ni bosing.` : ''}</span></div>` : '';
+  if (c.done && !R) return `<section class="card"><div class="k">Kassani yopish</div><div class="sub">${c.done === 'avto' ? '✅ Hamma pul topshirilgan — kassa o‘zi yopildi.' : 'Bugungi kassa yopilgan.' + (c.done === 'farq' ? ' ⚠️ Farq — rahbar ko‘rib chiqadi.' : ' ✅ Mos.')}</div></section>`;
+  if (R) return `<section class="card"><div class="k">Kassani yopish</div>${res}</section>`;
+  return `<section class="card"><div class="k">Kassani yopish</div>${CLS.err ? `<div class="sub" style="color:#b3261e">${esc(CLS.err)}</div>` : ''}
+    <div class="sub">Faqat <b>o‘quvchilar to‘lagan naqd pulni</b> sanang.${c.pend ? ` Rahbar hali qabul qilmagan konvert (${som(c.pend)}) ham <b>qo‘shib</b> sanaladi.` : ''} Xarajat pulini (sizda ${som(c.petty)}) <b>qo‘shmang</b>.</div>
+    <input inputmode="numeric" autocomplete="off" value="${esc(CLS.counted)}" oninput="CLS.counted=this.value" placeholder="Sanalgan summa" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft);background:#fff;font:600 20px Inter,sans-serif;margin:8px 0">
+    <button class="btn" style="${gold}" ${CLS.busy ? 'disabled' : ''} onclick="clSend()">${CLS.busy ? 'Yuborilmoqda…' : 'Kassani yopish'}</button><div class="sub">Bot faqat «mos» yoki «farq bor» deb javob beradi.</div></section>`;
 }
 
 let SQ = null, SC = null, STM = null;

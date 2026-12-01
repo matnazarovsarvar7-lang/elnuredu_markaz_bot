@@ -5,6 +5,7 @@ POST /o/api/fin/student — {init, sid}: shu oydagi qarz, guruhlar bo'yicha; ket
 POST /o/api/fin/pay     — {init, sid, eid?, amount, method}: `payments.enter_payment` (naqd/rahbar kartasi — tasdiq;
                           moliyaning kartasi — rahbar tasdig'iga). Takroriy bosishdan himoya (60 soniya).
 POST /o/api/fin/pay/undo — {init, pid}: o'z to'lovini 15 daqiqa ichida bekor qilish (`payments.undo_own_payment`)
+POST /o/api/fin/close — {init, counted}: kunlik kassani yopish (`cash.close_cash`); holat — /fin/ho/info ichida `close`
 POST /o/api/fin/debts   — {init}: qarzdorlar (rahbar — doim; moliya — oyning 25-sanasidan keyin; admin — hech qachon)
 """
 from __future__ import annotations
@@ -201,7 +202,7 @@ async def exp_save(req: web.Request) -> web.Response:
 
 async def ho_info(req: web.Request) -> web.Response:
     """Moliya: topshirish mumkin bo'lgan summa va rahbar hali tasdiqlamagan topshirishlar."""
-    from app.bot.cash import _pending, expected_cash
+    from app.bot.cash import _pending, close_info, expected_cash
     d, tg, role, err = await _staff(req, ("moliya",))
     if err is not None:
         return err
@@ -209,7 +210,8 @@ async def ho_info(req: web.Request) -> web.Response:
         who = await S.who_by_tg(s, tg)
         exp = await expected_cash(s)
         pend = [h for h in await _pending(s) if h.by_id == who.staff.id]
-        return web.json_response({"ok": True, "expected": exp, "pending": [
+        ci = await close_info(tg)
+        return web.json_response({"ok": True, "expected": exp, "close": ci, "pending": [
             {"id": h.id, "amount": h.amount, "to": h.to_kind, "at": f"{h.created_at:%d.%m %H:%M}"} for h in pend]},
             headers={"Cache-Control": "no-store"})
 
@@ -238,6 +240,22 @@ async def ho_send(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "left": r["left"]})
 
 
+async def close_day(req: web.Request) -> web.Response:
+    """Kunlik kassani yopish: sanalgan naqd pulni kiritadi, bot solishtiradi (`cash.close_cash`)."""
+    from app.bot.cash import close_cash
+    d, tg, role, err = await _staff(req, ("moliya",))
+    if err is not None:
+        return err
+    try:
+        counted = int(d.get("counted"))
+    except (TypeError, ValueError):
+        return OA._err("Summani raqam bilan yozing", 400)
+    r = await close_cash(req.app["bot"], tg, counted)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, "status": r["status"], "give": r["give"]})
+
+
 async def ho_cancel(req: web.Request) -> web.Response:
     from app.bot.cash import cancel_handover
     d, tg, role, err = await _staff(req, ("moliya",))
@@ -264,3 +282,4 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/ho/info", ho_info)
     app.router.add_post("/o/api/fin/ho/send", ho_send)
     app.router.add_post("/o/api/fin/ho/cancel", ho_cancel)
+    app.router.add_post("/o/api/fin/close", close_day)

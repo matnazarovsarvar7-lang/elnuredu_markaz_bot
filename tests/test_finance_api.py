@@ -29,6 +29,10 @@ async def cli(monkeypatch):
     sess = async_sessionmaker(eng, expire_on_commit=False)
     monkeypatch.setattr(API, "Session", sess)
     monkeypatch.setattr(PM, "Session", sess)
+    import sys
+    for _n, _m in list(sys.modules.items()):
+        if _n.startswith("app.") and hasattr(_m, "Session"):
+            monkeypatch.setattr(_m, "Session", sess)
     from app.db import session as DS
     monkeypatch.setattr(DS, "Session", sess)
     monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 1))
@@ -147,3 +151,13 @@ async def test_pay_undo_only_by_enterer(cli):
     async with cli.sess() as s:
         net = (await s.execute(select(func.coalesce(func.sum(Payment.amount), 0)))).scalar()
         assert net == 0                                                             # teskari yozuv qo'shildi, summa 0
+
+
+async def test_close_cash_web(cli):
+    r = await _p(cli, "/o/api/fin/close", 31, counted=500_000)
+    assert r["ok"] and r["status"] in ("boshlang", "mos", "farq")
+    assert not (await _p(cli, "/o/api/fin/close", 31, counted=500_000))["ok"]   # kuniga bir marta
+    assert not (await _p(cli, "/o/api/fin/close", 34, counted=1))["ok"]          # o'qituvchi yopa olmaydi
+    assert not (await _p(cli, "/o/api/fin/close", 31, counted="x"))["ok"]
+    info = await _p(cli, "/o/api/fin/ho/info", 31)
+    assert info["ok"] and info["close"]["done"] in ("mos", "farq")
