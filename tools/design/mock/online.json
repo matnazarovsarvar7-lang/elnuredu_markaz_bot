@@ -1,0 +1,52 @@
+{
+ "api": {
+  "start": {
+   "ok": true,
+   "seat": 1,
+   "token": "t",
+   "title": "Milliy sertifikat · 05.12 · 1-smena",
+   "n": 55,
+   "pages": 3,
+   "remain": 8650,
+   "answers": "ABCDABCDABCDABCDABCDABCDABCDABCDABC--------------------",
+   "sections": [
+    {
+     "kind": "test",
+     "name": "Test savollari",
+     "start": 1,
+     "n": 35,
+     "opts": 4,
+     "mx": 1
+    },
+    {
+     "kind": "test",
+     "name": "Moslashtirish",
+     "start": 36,
+     "n": 10,
+     "opts": 6,
+     "mx": 1
+    },
+    {
+     "kind": "yozma",
+     "name": "Yozma qism",
+     "start": 46,
+     "n": 5,
+     "opts": 0,
+     "mx": 2
+    },
+    {
+     "kind": "baho",
+     "name": "Yozma ish",
+     "start": 51,
+     "n": 5
+    }
+   ]
+  }
+ },
+ "views": {
+  "savollar": "",
+  "varaq": "tab(2)",
+  "xarita": "document.querySelector('details.map').open=true",
+  "zoom": "tab(1);zoom()"
+ }
+}

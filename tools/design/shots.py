@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WIDTHS = (360, 390, 430)
 TG_STUB = """window.Telegram={WebApp:{initData:'mock',ready(){},expand(){},close(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},
 setBottomBarColor(){},showConfirm(m,cb){cb(true)},openTelegramLink(){},HapticFeedback:{impactOccurred(){}},
-colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',themeParams:{},BackButton:{onClick(){},show(){},hide(){}},MainButton:{hide(){},show(){}},enableClosingConfirmation(){},disableClosingConfirmation(){},showAlert(){},openLink(){}}};"""
+colorScheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',themeParams:{},BackButton:{onClick(){},show(){},hide(){}},MainButton:{hide(){},show(){},setParams(){},onClick(){}},enableClosingConfirmation(){},disableClosingConfirmation(){},showAlert(){},openLink(){}}};"""
 
 
 def serve() -> http.server.ThreadingHTTPServer:
