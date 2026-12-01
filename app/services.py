@@ -378,9 +378,28 @@ def noshow_waived(attended: int, absent: int, over: bool, left: bool = False) ->
     return over or absent >= NOSHOW_ABSENT
 
 
+async def _cap_transfer(s: AsyncSession, enr: Enrollment, fee: int, gross: int, year: int, month: int) -> int:
+    """Guruhdan guruhga o'tish: shu oyda eski guruhdan chiqqan o'quvchining yangi guruhdagi hisobi eski guruhdagi ulushni
+    chiqarib qolgan qismdan oshmaydi — ikki guruh jami oylik narxdan (ikkalasi bir xil narxda bo'lsa) oshmaydi."""
+    prevs = (await s.execute(select(Enrollment).where(
+        Enrollment.student_id == enr.student_id, Enrollment.id != enr.id, Enrollment.left_date.is_not(None),
+        Enrollment.left_date < enr.join_date).options(selectinload(Enrollment.group)))).scalars().all()
+    used = 0.0
+    for pv in prevs:
+        if (pv.left_date.year, pv.left_date.month) != (year, month):
+            continue
+        keep, total = _frozen_share(pv, year, month, await freezes_for(s, pv, only_fee=True), pv.left_date)
+        used += keep / total if total else 0
+    if not used:
+        return gross
+    return min(gross, round_to(fee * max(0.0, 1 - used)))
+
+
 async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) -> MonthStatus:
     fee = await enrollment_fee(s, enr, year, month)
     gross = month_due(fee, enr.join_date, year, month, enr.group.days)
+    if gross and (year, month) == (enr.join_date.year, enr.join_date.month):
+        gross = await _cap_transfer(s, enr, fee, gross, year, month)
     periods = await freezes_for(s, enr, only_fee=True)
     until = enr.left_date if enr.left_date and (enr.left_date.year, enr.left_date.month) == (year, month) else None
     if gross and (periods or until):

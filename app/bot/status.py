@@ -360,7 +360,8 @@ async def _mv_calc(s, e: Enrollment, last: date) -> tuple[int, int, int, list[tu
     """(eski guruh hisobi oxirgi oyda, to'langan, qarz, ko'chiriladigan [(oy, summa)])."""
     mkey = f"{last:%Y-%m}"
     paid = await S.paid_for_month(s, e.id, mkey)
-    if last < e.join_date:
+    fl = await S.billing_floor(s) or S.NOSHOW_FROM         # hisob-kitob 1-dekabrdan: oldingi oylar eski guruh qarzi emas
+    if last < e.join_date or (last.year, last.month) < fl:
         payable = 0
     else:
         e.left_date = last
@@ -394,6 +395,15 @@ async def _mv_show_confirm(c: CallbackQuery, eid: int, gid: int, d: date) -> Non
         name, old_name, new_name = e.student.full_name, e.group.name, g.name
         disc = e.discount_kind != "none"
         override = e.price_override
+        total_txt = ""
+        if (last.year, last.month) == (d.year, d.month):          # o'sha oyning ichida: ikki guruh ulushi va jami
+            e.left_date = last
+            new = Enrollment(student=e.student, group=g, join_date=d, registered_at=d, tier=e.tier,
+                             discount_kind=e.discount_kind, discount_percent=e.discount_percent,
+                             discount_amount=e.discount_amount)
+            new_due = (await S.month_status(s, new, d.year, d.month)).payable
+            total_txt = (f"\nShu oy: eski guruh {S.fmt_som(payable)} + yangi guruh {S.fmt_som(new_due)} = "
+                         f"<b>{S.fmt_som(payable + new_due)}</b> (o'qigan kunlari bo'yicha; oylik narxdan oshmaydi).")
         await s.rollback()
     lines = [f"🔀 <b>{name}</b>", f"«{old_name}» → «{new_name}», {d:%d.%m.%Y} dan",
              f"\nEski guruh: oxirgi hisob kuni {last:%d.%m}; {last:%m}-oy hisobi {S.fmt_som(payable)}, to'langan {S.fmt_som(paid)}."]
@@ -401,7 +411,9 @@ async def _mv_show_confirm(c: CallbackQuery, eid: int, gid: int, d: date) -> Non
         lines.append("Yangi guruhga o'tkaziladigan to'lov: " + ", ".join(f"{mo} — {S.fmt_som(a)}" for mo, a in moves))
     if debt:
         lines.append(f"Eski guruh bo'yicha qarz qoladi: <b>{S.fmt_som(debt)}</b>")
-    lines.append("Yangi guruhda shu oy to'lovi birinchi darsidan hisoblanadi.")
+    if total_txt:
+        lines.append(total_txt)
+    lines.append("Yangi guruhda to'lov birinchi darsidan hisoblanadi.")
     if disc:
         lines.append("Chegirma yangi guruhga ham o'tadi.")
     if override:

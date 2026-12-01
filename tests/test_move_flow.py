@@ -51,3 +51,52 @@ async def test_pick_group_shows_confirm_with_default_date(monkeypatch):
     assert any(d.startswith(f"mvy:{eid}:{gid2}:") for d in datas)          # «✅ Ko'chirish» bitta bosishda
     assert f"mvk:{eid}:{gid2}" in datas                                   # «Boshqa kun» ixtiyoriy
     await eng.dispose()
+
+
+async def _setup(monkeypatch, today_d, join_old):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    monkeypatch.setattr(ST, "Session", sess)
+    monkeypatch.setattr(ST, "today", lambda: today_d)
+    from app import services as S
+    monkeypatch.setattr(S, "today", lambda: today_d)
+    async with sess() as s:
+        g1 = Group(name="Matematika juft", days="juft", start_time=time(16, 0))
+        g2 = Group(name="Matematika juft 1-guruh", days="juft", start_time=time(18, 0))
+        st = Student(full_name="Samirbek Yusupov", tier=3); s.add_all([g1, g2, st]); await s.flush()
+        e = Enrollment(student_id=st.id, group_id=g1.id, join_date=join_old, registered_at=join_old, price_override=300_000)
+        s.add(e); await s.commit()
+        return eng, sess, e.id, g2.id
+
+
+async def test_move_on_dec1_does_not_double_charge_november(monkeypatch):
+    """Skrinshot holati: 1-dekabrda ko'chirish — noyabr (eski tarix) eski guruh qarzi bo'lib chiqmasin."""
+    eng, sess, eid, gid2 = await _setup(monkeypatch, date(2026, 12, 1), date(2026, 11, 3))
+    c = CB(f"mvg:{eid}:{gid2}")
+    await ST.mv_pick_group(c)
+    assert "qarz qoladi" not in c.message.text and "hisobi 0 so'm" in c.message.text
+    await eng.dispose()
+
+
+async def test_move_mid_month_total_not_above_one_month(monkeypatch):
+    from app import services as S
+    eng, sess, eid, gid2 = await _setup(monkeypatch, date(2026, 12, 11), date(2026, 12, 1))
+    c = CB(f"mvg:{eid}:{gid2}")
+    await ST.mv_pick_group(c)
+    assert "Shu oy: eski guruh" in c.message.text and "oshmaydi" in c.message.text
+    save = CB(f"mvy:{eid}:{gid2}:{ST._d2s(date(2026, 12, 11))}")
+    save.bot = None
+    from app.db.models import Enrollment as E
+    async with sess() as s:
+        old = await s.get(E, eid)
+        new = E(student_id=old.student_id, group_id=gid2, join_date=date(2026, 12, 11), registered_at=date(2026, 12, 11),
+                price_override=300_000)
+        old.left_date, old.active = date(2026, 12, 10), False
+        s.add(new); await s.commit()
+        o = await S.month_status(s, await s.get(E, eid, options=[ST.selectinload(E.group), ST.selectinload(E.student)], populate_existing=True), 2026, 12)
+        n = await S.month_status(s, await s.get(E, new.id, options=[ST.selectinload(E.group), ST.selectinload(E.student)], populate_existing=True), 2026, 12)
+        assert o.gross > 0 and n.gross > 0
+        assert o.gross + n.gross <= 300_000          # ikkala narx bir xil — ortiqcha to'lamaydi
+    await eng.dispose()
