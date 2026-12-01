@@ -559,6 +559,8 @@ async def open_exams(req: web.Request) -> web.Response:
 
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/o/app", app_page)
+    from app import theme_api
+    theme_api.add_routes(app)                             # umumiy dizayn: /o/theme.css, /o/theme.js
     app.router.add_post("/o/api/start", start)
     app.router.add_post("/o/api/save", save)
     app.router.add_post("/o/api/submit", submit)

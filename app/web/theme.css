@@ -1,0 +1,129 @@
+/* ELNUR EDU Design v2 — umumiy dizayn tizimi (barcha Mini App sahifalari uchun).
+   Tokenlar --e-*; sinflar e-* (eski sahifa uslublari bilan to'qnashmaydi, sahifalar bosqichma-bosqich o'tadi).
+   Mavzu: <html data-theme="light|dark"> — /o/theme.js Telegram colorScheme'dan qo'yadi. */
+:root{
+  --e-navy:#0E2A47;--e-navy2:#16395E;--e-gold:#E9A23B;--e-gold-d:#8A5A0B;
+  --e-bg:#F6F1E7;--e-card:#FFFDF8;--e-soft:#EDE5D6;--e-line:#E3D9C6;
+  --e-ink:#1B2733;--e-mut:#5A6773;--e-on:#FFFFFF;
+  --e-ok:#1F7A4D;--e-ok-bg:#DDEFE4;--e-bad:#B3412F;--e-bad-bg:#F6DDD8;--e-warn:#8A5A0B;--e-warn-bg:#FBEBCB;
+  --e-primary:#0E2A47;--e-primary-ink:#F6F1E7;--e-accent:#E9A23B;--e-accent-ink:#1B2733;
+  --e-hero1:#0E2A47;--e-hero2:#1B4A7A;--e-hero-ink:#F6F1E7;--e-hero-mut:#B9C6D6;
+  --e-fs-xs:12px;--e-fs-sm:14px;--e-fs-md:16px;--e-fs-lg:20px;--e-fs-xl:28px;--e-fs-num:36px;
+  --e-r-sm:12px;--e-r-md:16px;--e-r-lg:24px;--e-tap:48px;
+  --e-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+  --e-shadow:0 1px 2px rgba(14,42,71,.06),0 6px 18px rgba(14,42,71,.06);
+  --e-safe-b:env(safe-area-inset-bottom,0px);--e-nav-h:68px;
+}
+:root[data-theme="dark"]{
+  --e-bg:#0B1622;--e-card:#12233A;--e-soft:#1A3050;--e-line:#243C5A;
+  --e-ink:#E8EEF5;--e-mut:#9FB0C4;
+  --e-ok:#5CC796;--e-ok-bg:#12372A;--e-bad:#F08A78;--e-bad-bg:#3E1D18;--e-warn:#F2B75E;--e-warn-bg:#3A2A0C;
+  --e-primary:#E9A23B;--e-primary-ink:#1B2733;--e-accent:#E9A23B;--e-accent-ink:#1B2733;
+  --e-hero1:#10253F;--e-hero2:#1B4A7A;--e-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--e-bg);color-scheme:light dark}
+body.e,.e-body{margin:0;background:var(--e-bg);color:var(--e-ink);font:var(--e-fs-md)/1.45 var(--e-font);
+  -webkit-font-smoothing:antialiased;text-size-adjust:100%}
+.e-wrap{max-width:480px;margin:0 auto;padding:16px 16px calc(var(--e-nav-h) + 28px + var(--e-safe-b))}  /* pastki menyu matnni yopmaydi */
+.e-hidden{display:none!important}
+
+/* ---- matn ---- */
+.e-k{font:600 var(--e-fs-xs)/1.2 var(--e-font);letter-spacing:.06em;text-transform:uppercase;color:var(--e-mut)}
+.e-h1{font:800 var(--e-fs-xl)/1.15 var(--e-font);letter-spacing:-.02em;margin:0}
+.e-h2{font:700 var(--e-fs-lg)/1.25 var(--e-font);letter-spacing:-.01em;margin:0}
+.e-sub{font-size:var(--e-fs-sm);color:var(--e-mut)}
+.e-num{font:800 var(--e-fs-num)/1 var(--e-font);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+/* ---- kartalar ---- */
+.e-card{background:var(--e-card);border:1px solid var(--e-line);border-radius:var(--e-r-lg);padding:16px;box-shadow:var(--e-shadow);margin-top:14px}
+.e-stack{display:flex;flex-direction:column;gap:10px}
+.e-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--e-tap)}
+.e-row+.e-row{border-top:1px solid var(--e-line)}
+
+/* ---- hero (holatga mos asosiy karta) ---- */
+.e-hero{position:relative;overflow:hidden;margin-top:14px;border-radius:var(--e-r-lg);padding:20px;color:var(--e-hero-ink);
+  background:linear-gradient(155deg,var(--e-hero1),var(--e-hero2));display:flex;flex-direction:column;gap:12px}
+.e-hero .e-k{color:var(--e-hero-mut)}.e-hero .e-sub{color:var(--e-hero-mut)}
+.e-hero>*{position:relative;z-index:1}
+.e-bar{height:8px;border-radius:99px;background:rgba(246,241,231,.2);overflow:hidden}
+.e-bar>i{display:block;height:100%;border-radius:99px;background:var(--e-accent);transition:width .3s}
+.e-card .e-bar{background:var(--e-soft)}.e-card .e-bar>i{background:var(--e-primary)}
+
+/* ---- tugmalar (kamida 48 px) ---- */
+.e-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--e-tap);padding:0 20px;width:100%;
+  border-radius:var(--e-r-md);border:0;background:var(--e-primary);color:var(--e-primary-ink);font:700 var(--e-fs-md)/1 var(--e-font);cursor:pointer;text-decoration:none}
+.e-btn:active{transform:scale(.985);opacity:.92}
+.e-btn.gold{background:var(--e-accent);color:var(--e-accent-ink)}
+.e-btn.ghost{background:transparent;color:var(--e-ink);border:1.5px solid var(--e-line)}
+.e-btn.ok{background:var(--e-ok);color:#fff}.e-btn.bad{background:var(--e-bad);color:#fff}
+.e-btn[disabled],.e-btn.off{opacity:.45;pointer-events:none}
+.e-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ---- chip va belgi ---- */
+.e-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px;margin:14px -16px 0;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 16px}
+.e-chips::-webkit-scrollbar{display:none}
+.e-chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:var(--e-tap);padding:0 18px;border-radius:999px;scroll-snap-align:start;
+  border:1.5px solid var(--e-line);background:var(--e-card);color:var(--e-ink);font:600 var(--e-fs-sm)/1 var(--e-font);cursor:pointer;white-space:nowrap}
+.e-chip.on{background:var(--e-primary);color:var(--e-primary-ink);border-color:var(--e-primary)}
+.e-chip b{font-size:var(--e-fs-xs);padding:3px 8px;border-radius:99px;background:var(--e-soft);color:var(--e-mut)}
+.e-chip.on b{background:rgba(255,255,255,.2);color:inherit}
+.e-badge{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;border-radius:999px;font:700 var(--e-fs-xs)/1 var(--e-font);background:var(--e-soft);color:var(--e-mut);white-space:nowrap}
+.e-badge.ok{background:var(--e-ok-bg);color:var(--e-ok)}.e-badge.bad{background:var(--e-bad-bg);color:var(--e-bad)}.e-badge.warn{background:var(--e-warn-bg);color:var(--e-warn)}
+
+/* ---- kafel (bosh ekran bo'limlari) ---- */
+.e-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+.e-tiles.t3{grid-template-columns:repeat(3,1fr)}
+.e-tile{display:flex;flex-direction:column;gap:6px;min-height:104px;padding:14px;border-radius:var(--e-r-lg);text-align:left;cursor:pointer;
+  background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--e-shadow);color:var(--e-ink);font:inherit}
+.e-tile .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--e-soft);color:var(--e-primary)}
+.e-tile b{font:700 var(--e-fs-md)/1.2 var(--e-font)}.e-tile small{font-size:var(--e-fs-xs);color:var(--e-mut)}
+.e-tile.pri{background:var(--e-navy);border-color:var(--e-navy);color:#F6F1E7}.e-tile.pri small{color:#B9C6D6}
+.e-tile.pri .ic{background:rgba(233,162,59,.2);color:var(--e-gold)}
+
+/* ---- javob doirachalari va savol xaritasi ---- */
+.e-bub{width:48px;height:48px;border-radius:50%;border:2px solid var(--e-line);background:var(--e-card);color:var(--e-ink);font:700 var(--e-fs-md)/1 var(--e-font);cursor:pointer}
+.e-bub.on{background:var(--e-primary);border-color:var(--e-primary);color:var(--e-primary-ink);box-shadow:0 4px 12px rgba(14,42,71,.25)}
+.e-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px}
+.e-cell{min-height:48px;border-radius:14px;border:0;font:800 var(--e-fs-md)/1 var(--e-font);background:var(--e-soft);color:var(--e-ink);cursor:pointer}
+.e-cell.ok{background:var(--e-ok);color:#fff}.e-cell.bad{background:var(--e-bad);color:#fff}.e-cell.part{background:var(--e-accent);color:var(--e-accent-ink)}
+
+/* ---- pastki menyu: ko'pi bilan 5 tugma, ikonka va yorliq alohida qatorda ---- */
+.e-nav{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--e-safe-b));max-width:456px;margin:0 auto;height:var(--e-nav-h);z-index:20;
+  display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:6px;border-radius:var(--e-r-lg);
+  background:var(--e-navy);box-shadow:0 10px 30px rgba(14,42,71,.35)}
+:root[data-theme="dark"] .e-nav{background:#16395E}
+.e-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:var(--e-tap);min-width:0;padding:0 2px;
+  background:none;border:0;border-radius:18px;color:#B9C6D6;font:600 11px/1.1 var(--e-font);cursor:pointer}
+.e-nav button span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e-nav button svg{flex:none}
+.e-nav button.on{color:var(--e-gold);background:rgba(233,162,59,.14)}
+
+/* ---- holatlar: yuklanish (skeleton), bo'sh, xato ---- */
+@keyframes e-shim{0%{background-position:-240px 0}100%{background-position:240px 0}}
+.e-skel{border-radius:var(--e-r-md);min-height:16px;background:linear-gradient(90deg,var(--e-soft) 0,var(--e-line) 120px,var(--e-soft) 240px);background-size:480px 100%;animation:e-shim 1.2s linear infinite}
+.e-skel.card{height:120px;border-radius:var(--e-r-lg);margin-top:14px}.e-skel.line{height:14px;margin-top:10px;width:70%}
+.e-empty{margin:28px 0;padding:28px 20px;border:1.5px dashed var(--e-line);border-radius:var(--e-r-lg);text-align:center;color:var(--e-mut);display:flex;flex-direction:column;align-items:center;gap:8px}
+.e-empty .ic{width:56px;height:56px;border-radius:18px;background:var(--e-soft);display:flex;align-items:center;justify-content:center;font-size:26px}
+.e-empty b{color:var(--e-ink);font:700 var(--e-fs-lg)/1.25 var(--e-font)}
+.e-err{margin:28px 0;padding:24px 20px;border-radius:var(--e-r-lg);background:var(--e-bad-bg);color:var(--e-bad);text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.e-err b{font:700 var(--e-fs-lg)/1.25 var(--e-font)}.e-err .e-btn{width:auto;padding:0 28px;background:var(--e-bad);color:#fff}
+.e-toast{position:fixed;left:16px;right:16px;bottom:calc(var(--e-nav-h) + 28px + var(--e-safe-b));max-width:448px;margin:0 auto;padding:14px 16px;border-radius:var(--e-r-md);
+  background:var(--e-ink);color:var(--e-bg);font:600 var(--e-fs-sm)/1.35 var(--e-font);z-index:30;box-shadow:var(--e-shadow)}
+
+/* ---- Yangi yil bezagi: html.e-season (faqat hero ichida, matn ustiga chiqmaydi, o'chirib qo'yiladi) ----
+   Yulduzli oltin tizma (garland) hero pastida va yengil qor — faqat bo'sh joyda (o'ng yuqori burchak). */
+.e-season .e-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;z-index:0;opacity:.9;pointer-events:none;
+  background:
+    radial-gradient(circle at 8px 5px,var(--e-gold) 0 3px,transparent 3.5px) 0 0/28px 10px repeat-x,
+    radial-gradient(circle at 22px 5px,#F6F1E7 0 2px,transparent 2.5px) 0 0/28px 10px repeat-x}
+.e-season .e-hero::before{content:"";position:absolute;top:0;right:0;width:46%;height:60%;z-index:0;pointer-events:none;opacity:.55;
+  background:
+    radial-gradient(circle,#fff 0 1.5px,transparent 2px) 8px 6px/34px 30px,
+    radial-gradient(circle,#fff 0 1px,transparent 1.5px) 22px 20px/26px 24px;
+  -webkit-mask-image:linear-gradient(to bottom left,#000,transparent 80%);mask-image:linear-gradient(to bottom left,#000,transparent 80%);
+  animation:e-snow 14s linear infinite}
+@keyframes e-snow{to{background-position:8px 36px,22px 44px}}
+.e-ny{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;border-radius:999px;font:700 var(--e-fs-xs)/1 var(--e-font);
+  background:rgba(233,162,59,.18);color:var(--e-gold);border:1px solid rgba(233,162,59,.45)}
+@media (prefers-reduced-motion:reduce){.e-season .e-hero::before{animation:none}.e-skel{animation:none}}
