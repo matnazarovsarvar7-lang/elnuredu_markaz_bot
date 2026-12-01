@@ -29,7 +29,11 @@ async def exams(req: web.Request) -> web.Response:
             return OA._err("Bu bo'lim o'qituvchi va rahbar uchun", 403)
         role = role_of(st)
         plan = await EX._my_exams(s, st, role)
-        q = select(Test, Group.name).join(Group, Group.id == Test.group_id).order_by(Test.id.desc()).limit(15)
+        q = (select(Test, Group.name).join(Group, Group.id == Test.group_id).where(Group.active)
+             .order_by(Test.id.desc()).limit(15))
+        from datetime import datetime
+        fl = await S.billing_floor(s) or EX.LAUNCH_MONTH
+        q = q.where(Test.created_at >= datetime(fl[0], fl[1], 1))
         if role != "rahbar":
             gids = [g.id for g in await S.teacher_groups(s, st, role)]
             q = q.where(Test.group_id.in_(gids or [0]))

@@ -195,9 +195,16 @@ async def missed_job(bot: Bot) -> None:
 
 
 # ---------- 📝 Nazoratlar (xodim) ----------
+LAUNCH_MONTH = (2026, 12)
+
+
 async def _my_exams(s, staff: Staff, role: str) -> list[tuple[Exam, Group]]:
     t = now().date()
-    q = select(Exam, Group).join(Group, Group.id == Exam.group_id).where(Exam.week >= monday(t) - timedelta(days=7))
+    fl = await S.billing_floor(s) or LAUNCH_MONTH     # rasmiy start (1-dekabr)dan oldingi eski nazoratlar tozalanmagan bo'lsa ham ko'rinmaydi
+    q = (select(Exam, Group).join(Group, Group.id == Exam.group_id)
+         .where(Exam.week >= monday(t) - timedelta(days=7), Group.active))      # arxivdagi/o'chirilgan guruhlar ko'rinmaydi
+    if fl:
+        q = q.where(Exam.date >= date(fl[0], fl[1], 1))
     if role == "yordamchi":
         q = q.where(Exam.conductor_id == staff.id)
     elif role != "rahbar":

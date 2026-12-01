@@ -100,3 +100,27 @@ async def test_exams_web_api(env, monkeypatch):
         assert not (await post("/o/api/st/exam/move", 3, id=eid, day="2026-12-09"))["ok"]      # begona o'qituvchi
         assert not (await post("/o/api/st/exam/move", 2, id=eid, day="2026-12-08"))["ok"]      # dars kuni emas
         assert (await post("/o/api/st/exam/move", 2, id=eid, day="2026-12-09"))["ok"]
+
+
+async def test_old_november_exams_hidden(monkeypatch):
+    from datetime import date as D, datetime as DT
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import StaticPool
+    from app.bot import exams as EXM
+    from app.db.models import Base, Exam, Group, Staff
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    monkeypatch.setattr(EXM, "now", lambda: DT(2026, 12, 1, 12, 0))
+    async with sess() as s:
+        boss = Staff(full_name="R", tg_id=1, roles="rahbar", current_role="rahbar", phone="+998900000001")
+        g, arch = Group(name="Biologiya toq", days="toq"), Group(name="Sinov guruhi (arxiv)", days="toq", active=False)
+        s.add_all([boss, g, arch]); await s.flush()
+        s.add_all([Exam(group_id=g.id, date=D(2026, 11, 30), week=D(2026, 11, 30), status="reja"),     # noyabr — yashirin
+                   Exam(group_id=arch.id, date=D(2026, 12, 2), week=D(2026, 11, 30), status="reja"),   # arxiv guruh — yashirin
+                   Exam(group_id=g.id, date=D(2026, 12, 2), week=D(2026, 11, 30), status="reja")])     # ko'rinadi
+        await s.commit()
+        rows = await EXM._my_exams(s, boss, "rahbar")
+    assert [(e.date, g.name) for e, g in rows] == [(D(2026, 12, 2), "Biologiya toq")]
+    await eng.dispose()
