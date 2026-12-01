@@ -79,7 +79,8 @@ async def _group_card(gid: int) -> tuple[str, IM]:
                              [IB(text="➕ O'quvchi qo'shish", callback_data=f"gadd:{gid}")],
                              [IB(text="👥 O'quvchilar ro'yxati", callback_data=f"gls:{gid}"),
                               IB(text="🗂 O'tgan darslar", callback_data=f"lsn:{gid}")],
-                             [IB(text="⏸ Guruhni to'xtatish (yoz / uzrli)", callback_data=f"gpz:{gid}")]])
+                             [IB(text="⏸ Guruhni to'xtatish (yoz / uzrli)", callback_data=f"gpz:{gid}")],
+                             [IB(text="🗑 Guruhni o'chirish", callback_data=f"gdel:{gid}")]])
     return text, kb
 
 
@@ -1426,3 +1427,50 @@ async def students_excel(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     await bot.send_document(c.message.chat.id, BufferedInputFile(buf.getvalue(), f"ELNUR_oquvchilar_{t:%d.%m.%Y}.xlsx"),
                             caption=f"📥 Barcha o'quvchilar: {len(studs)} ta. Filtr bilan guruh"
                             + (", qarz" if role in MONEY_ROLES else "") + " yoki sinf bo'yicha saralang.")
+
+
+# ---------- 🗑 guruhni o'chirish (arxivga olish: tarix saqlanadi) ----------
+@router.callback_query(F.data.startswith("gdel:"))
+async def group_delete_ask(c: CallbackQuery) -> None:
+    gid = int(c.data.split(":")[1])
+    async with Session() as s:
+        who = await S.who_by_tg(s, c.from_user.id)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            await c.answer("Guruhni faqat rahbar o'chiradi.", show_alert=True)
+            return
+        g = await s.get(Group, gid)
+        n = len((await s.execute(select(Enrollment.id).where(Enrollment.group_id == gid, Enrollment.active))).all())
+    if n:
+        await c.answer(f"Guruhda {n} ta o'quvchi bor. Avval ularni boshqa guruhga ko'chiring yoki chiqaring.", show_alert=True)
+        return
+    await c.answer()
+    await c.message.answer(f"🗑 <b>{g.name}</b> o'chirilsinmi?\nGuruh ro'yxatlardan yo'qoladi, kelasi nazoratlar bekor bo'ladi. "
+                           "O'tgan davomat, to'lov va nazorat tarixi saqlanadi.", reply_markup=IM(inline_keyboard=[
+        [IB(text="✅ Ha, o'chirish", callback_data=f"gdy:{gid}"), IB(text="❌ Yo'q", callback_data="noop")]]))
+
+
+@router.callback_query(F.data.startswith("gdy:"))
+async def group_delete_do(c: CallbackQuery) -> None:
+    from datetime import date as _d
+    from app.db.models import Exam
+    gid = int(c.data.split(":")[1])
+    async with Session() as s:
+        who = await S.who_by_tg(s, c.from_user.id)
+        if not (who.staff and who.staff.current_role == "rahbar"):
+            await c.answer("Faqat rahbar.", show_alert=True)
+            return
+        g = await s.get(Group, gid)
+        if not g or not g.active:
+            await c.answer("Allaqachon o'chirilgan.", show_alert=True)
+            return
+        if (await s.execute(select(Enrollment.id).where(Enrollment.group_id == gid, Enrollment.active))).first():
+            await c.answer("Guruhda o'quvchi bor.", show_alert=True)
+            return
+        old = g.name
+        for x in (await s.execute(select(Exam).where(Exam.group_id == gid, Exam.status == "reja", Exam.date >= _d.today()))).scalars():
+            x.status, x.moved_note = "bekor", "Guruh o'chirildi"
+        g.active, g.name = False, f"{old} (arxiv)"
+        await S.audit(s, who.staff, "guruh_ochirildi", group=old)
+        await s.commit()
+    await c.answer("O'chirildi")
+    await c.message.edit_text(f"🗑 «{old}» o'chirildi (arxivga olindi).")
