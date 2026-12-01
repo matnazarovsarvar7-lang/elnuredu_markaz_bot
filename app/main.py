@@ -28,6 +28,7 @@ from app.bot.reports import router as reports_router
 from app.bot.vault import router as vault_router
 from app.bot.funds import router as funds_router
 from app.bot.golive import router as golive_router
+from app.bot.roster_export import router as roster_router
 from app.bot.stock import router as stock_router
 from app.bot.rating import router as rating_router
 from app.bot.murojaat import router as murojaat_router
@@ -188,6 +189,7 @@ async def main() -> None:
     dp.include_router(vault_router)
     dp.include_router(funds_router)
     dp.include_router(golive_router)
+    dp.include_router(roster_router)
     dp.include_router(stock_router)
     dp.include_router(rating_router)
     dp.include_router(murojaat_router)
