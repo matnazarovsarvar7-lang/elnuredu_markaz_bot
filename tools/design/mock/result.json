@@ -1,0 +1,700 @@
+{
+ "api": {
+  "result": {
+   "ok": true,
+   "z": 1,
+   "m": 1,
+   "t": 1,
+   "title": "Milliy sertifikat",
+   "date": "05.12.2026",
+   "name": "Aziza Karimova",
+   "mode": "rasch",
+   "total": 68.4,
+   "total_max": 100,
+   "percent": 68.4,
+   "level": "B+",
+   "rank": 7,
+   "n": 42,
+   "private": false,
+   "gauge": {
+    "max": 100,
+    "levels": [
+     {
+      "name": "C",
+      "at": 50
+     },
+     {
+      "name": "B",
+      "at": 60
+     },
+     {
+      "name": "B+",
+      "at": 70
+     },
+     {
+      "name": "A",
+      "at": 80
+     },
+     {
+      "name": "A+",
+      "at": 90
+     }
+    ],
+    "next": {
+     "name": "B+",
+     "need": 1.6
+    }
+   },
+   "sections": [
+    {
+     "name": "Test savollari",
+     "you": 72,
+     "avg": 61,
+     "raw": 25,
+     "raw_max": 35
+    },
+    {
+     "name": "Yozma qism",
+     "you": 40,
+     "avg": 55,
+     "raw": 4,
+     "raw_max": 10
+    }
+   ],
+   "questions": [
+    {
+     "n": 1,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 2,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 3,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 4,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 5,
+     "kind": "t",
+     "st": "blank",
+     "k": "B",
+     "a": null,
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 6,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 7,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 8,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 9,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 10,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 11,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 12,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 13,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 14,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 15,
+     "kind": "t",
+     "st": "blank",
+     "k": "B",
+     "a": null,
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 16,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 17,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 18,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 19,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 20,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 21,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 22,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 23,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 24,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 25,
+     "kind": "t",
+     "st": "blank",
+     "k": "B",
+     "a": null,
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 26,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 27,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 28,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 29,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 30,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 31,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 32,
+     "kind": "t",
+     "st": "bad",
+     "k": "B",
+     "a": "C",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": "C",
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 33,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 34,
+     "kind": "t",
+     "st": "blank",
+     "k": "B",
+     "a": null,
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 35,
+     "kind": "t",
+     "st": "ok",
+     "k": "B",
+     "a": "B",
+     "dist": {
+      "A": 20,
+      "B": 50,
+      "C": 20,
+      "D": 10
+     },
+     "trap": null,
+     "right_pct": 50,
+     "topic": "Algebra"
+    },
+    {
+     "n": 36,
+     "kind": "y",
+     "st": "part",
+     "a": 1,
+     "mx": 2,
+     "avg": 1.2
+    }
+   ],
+   "weak": [
+    {
+     "name": "Logarifm",
+     "miss": 4,
+     "n": 6
+    },
+    {
+     "name": "Geometriya",
+     "miss": 3,
+     "n": 8
+    }
+   ],
+   "strong": {
+    "name": "Algebra",
+    "n": 10,
+    "ok": 9
+   },
+   "hist": {
+    "bars": [
+     1,
+     2,
+     4,
+     7,
+     9,
+     8,
+     6,
+     3,
+     1,
+     1
+    ],
+    "mine": 6,
+    "better": 82
+   },
+   "sol": {
+    "pages": 3,
+    "video": "https://youtu.be/x",
+    "vmap": {
+     "2": 30
+    }
+   },
+   "share": true,
+   "q_pages": 2,
+   "history": [
+    {
+     "z": 1,
+     "title": "Milliy sertifikat",
+     "date": "05.12",
+     "total": 68.4
+    },
+    {
+     "z": 2,
+     "title": "Sinov",
+     "date": "28.11",
+     "total": 55
+    }
+   ]
+  },
+  "page": {},
+  "sol": {}
+ },
+ "views": {
+  "bosh": "",
+  "xarita": "document.getElementById('qmap').scrollIntoView()",
+  "savol": "openQ(1)"
+ },
+ "query": ""
+}

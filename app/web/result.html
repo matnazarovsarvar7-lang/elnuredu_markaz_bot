@@ -5,67 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ELNUR EDU · Natija</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/o/theme.css">
+<script src="/o/theme.js"></script>
 <style>
-:root{--navy:#0E2A47;--gold:#E9A23B;--gold-d:#8A5A14;--paper:#F6F1E7;--card:#FFFDF8;--line:#E3D9C6;--muted:#5B6676;--rust:#B86A1C;--green:#1F6B4A;--soft:#EDE5D6;--warm:#FBF0DE}
+:root{--navy:var(--e-ink);--gold:var(--e-accent);--gold-d:var(--e-warn);--paper:var(--e-bg);--card:var(--e-card);--line:var(--e-line);--muted:var(--e-mut);--rust:var(--e-bad);--green:var(--e-ok);--soft:var(--e-soft);--warm:var(--e-warn-bg)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--paper);color:var(--navy);font:15px/1.45 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
-.serif{font-family:Fraunces,Georgia,serif}
-.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+
+.serif{font-family:var(--e-font)}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}.wrap.e-wrap{padding-bottom:40px}
 .head{display:flex;align-items:center;gap:12px}
 .head .t{flex:1;min-width:0}.head small{display:block;font-size:12px;color:var(--muted)}
-.head b{display:block;font:600 20px/1.2 Fraunces,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head b{display:block;font:600 20px/1.2 var(--e-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;flex:none;color:var(--navy)}
-.hero{margin-top:16px;padding:20px 18px 16px;border-radius:26px;background:var(--navy);color:#F6F1E7;text-align:center}
+.hero{text-align:center;padding:20px 18px 16px}
 .pill{display:inline-flex;align-items:center;gap:8px;margin-top:4px;padding:6px 14px;border-radius:999px;background:rgba(233,162,59,.16);border:1px solid rgba(233,162,59,.4);font-size:13px}
-.pill b{font:700 18px Fraunces,serif;color:var(--gold)}
+.pill b{font:700 18px var(--e-font);color:var(--gold)}
 .stats{margin-top:16px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid rgba(255,255,255,.12);padding-top:12px}
-.stats div+div{border-left:1px solid rgba(255,255,255,.12)}
-.stats b{display:block;font:600 21px Fraunces,serif}.stats b span{font-size:13px;color:#C9D3E0}
+.stats div+div{border-left:1px solid rgba(255,255,255,.12)}.hero .stats b,.hero .stats small{color:var(--e-hero-ink)}.hero .stats small,.hero .stats b span{color:var(--e-hero-mut)}
+.stats b{display:block;font:600 21px var(--e-font)}.stats b span{font-size:13px;color:#C9D3E0}
 .stats small{font-size:11px;color:#C9D3E0}
 .note{margin:12px 4px 0;display:flex;gap:10px;font-size:12px;color:var(--muted)}
-.card{margin-top:16px;padding:18px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.card{margin-top:14px;padding:16px;border-radius:var(--e-r-lg);background:var(--card);border:1px solid var(--line);box-shadow:var(--e-shadow)}
 .k{font-size:11px;font-weight:600;letter-spacing:2px;color:var(--gold-d);text-transform:uppercase}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .track{position:relative;height:8px;border-radius:4px;background:var(--soft);margin-top:8px}
 .track i{display:block;height:100%;border-radius:4px}
 .track u{position:absolute;top:-4px;width:2px;height:16px;background:var(--navy)}
-.grid{margin-top:14px;display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
-.q{height:32px;border-radius:8px;border:0;font:600 11px Inter,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.q.ok{background:var(--navy);color:#F6F1E7}.q.bad{background:var(--rust);color:#FFFDF8}
-.q.part{background:var(--gold);color:var(--navy)}.q.blank{background:transparent;border:1.5px dashed #B9AE99;color:#8A7F6A}
+.grid{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.q{height:40px;border-radius:10px;border:0;font:600 11px var(--e-font);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.q.ok{background:var(--e-ok);color:#fff}.q.bad{background:var(--e-bad);color:#fff}
+.q.part{background:var(--e-accent);color:var(--e-accent-ink)}.q.blank{background:transparent;border:1.5px dashed var(--e-line);color:var(--e-mut)}
 .legend{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .wk{margin-top:12px;display:flex;gap:12px;align-items:center}
-.wk .n{width:40px;height:36px;border-radius:12px;background:var(--warm);color:#8A4A0E;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.wk .n{width:40px;height:36px;border-radius:12px;background:var(--warm);color:var(--e-warn);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
 .hist{margin-top:14px;height:96px;display:flex;align-items:flex-end;gap:4px}
-.hist i{flex:1;border-radius:5px 5px 2px 2px;background:#D9CFBD;min-height:3px}.hist i.me{background:var(--gold)}
+.hist i{flex:1;border-radius:5px 5px 2px 2px;background:var(--e-line);min-height:3px}.hist i.me{background:var(--gold)}
 .acts{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{height:54px;border-radius:18px;border:0;font:600 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
-.btn.d{background:var(--navy);color:#F6F1E7}.btn.l{background:var(--card);border:1px solid var(--line);color:var(--navy)}.btn.g{background:var(--gold);color:var(--navy)}
+.btn{height:52px;border-radius:var(--e-r-md);border:0;font:600 14px var(--e-font);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+.btn.d{background:var(--e-primary);color:var(--e-primary-ink)}.btn.l{background:var(--card);border:1px solid var(--line);color:var(--navy)}.btn.g{background:var(--e-accent);color:var(--e-accent-ink)}
 .btn[disabled]{opacity:.45}
 .hidden{display:none!important}
 .sheet{position:fixed;inset:0;background:var(--paper);overflow:auto;z-index:20}
 .opts{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.opt{height:52px;border-radius:14px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 18px Fraunces,serif;line-height:1}
-.opt small{font:500 10px Inter,sans-serif;margin-top:3px}
-.opt.you{background:var(--rust);color:#FFFDF8;border:0}.opt.right{background:var(--navy);color:#F6F1E7;border:0}.opt.right small{color:var(--gold)}
+.opt{height:52px;border-radius:14px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 18px var(--e-font);line-height:1}
+.opt small{font:500 10px var(--e-font);margin-top:3px}
+.opt.you{background:var(--e-bad);color:#fff;border:0}.opt.right{background:var(--e-ok);color:#fff;border:0}.opt.right small{color:#fff}
 .dist{display:flex;align-items:center;gap:10px;font-size:13px;margin-top:8px}.dist .track{flex:1;margin:0}
-.warn{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--warm);font-size:13px;color:#5A3A0C}
-.pg{width:100%;border-radius:14px;border:1px solid var(--line);display:block;margin-top:12px;background:#fff}
+.warn{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--warm);font-size:13px;color:var(--e-warn)}
+.pg{width:100%;border-radius:14px;border:1px solid var(--line);display:block;margin-top:12px;background:#fff;min-height:120px}
 .hst{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
-.hst button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 12px;font:500 12px Inter,sans-serif;color:var(--navy);text-align:left}
-.hst button.on{background:var(--navy);color:#F6F1E7;border-color:var(--navy)}
+.hst button{flex:none;min-height:48px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 12px;font:500 12px var(--e-font);color:var(--navy);text-align:left}
+.hst button.on{background:var(--e-primary);color:var(--e-primary-ink);border-color:var(--e-primary)}
 .center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:24px}
 </style>
 </head>
-<body>
+<body class="e">
 <div id="app" class="wrap"><div class="center">Yuklanmoqda…</div></div>
 <div id="sheet" class="sheet hidden"><div class="wrap" id="sheetIn"></div></div>
 <script>
 const tg = window.Telegram && Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#F6F1E7'); tg.setBackgroundColor('#F6F1E7'); } catch (e) {} }
+if (tg) { tg.ready(); tg.expand();  }
 const P = new URLSearchParams(location.search);
 let D = null;
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -98,7 +98,7 @@ function gaugeSvg() {
     <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="14" stroke-linecap="round"/>
     ${D.total > 0 ? `<path d="M30 150 A120 120 0 ${big} 1 ${ex} ${ey}" fill="none" stroke="#E9A23B" stroke-width="14" stroke-linecap="round"/>` : ''}
     ${ticks}<circle cx="${ex}" cy="${ey}" r="7" fill="#0E2A47" stroke="#E9A23B" stroke-width="3"/>${labels}
-    <text x="150" y="128" text-anchor="middle" font-family="Fraunces" font-size="46" font-weight="600" fill="#F6F1E7">${esc(D.mode === 'foiz' ? num(D.total) + '%' : num(D.total))}</text>
+    <text x="150" y="128" text-anchor="middle" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="46" font-weight="600" fill="#F6F1E7">${esc(D.mode === 'foiz' ? num(D.total) + '%' : num(D.total))}</text>
     <text x="150" y="152" text-anchor="middle" font-size="12" fill="#C9D3E0">${D.mode === 'ielts' ? 'band' : 'ball · ' + num(D.total_max) + ' dan'}</text></svg>`;
 }
 
@@ -110,19 +110,24 @@ function render() {
   let html = `<div class="head"><button class="ib" onclick="tg&&tg.close()" aria-label="Yopish">${back}</button>
     <div class="t"><small>${esc(D.title)} · ${esc(D.date)}</small><b>${esc(D.name || 'Natijangiz')}</b></div></div>`;
   if (D.history && D.history.length > 1) html += `<div class="hst">${D.history.map((x) => `<button class="${x.z === D.z ? 'on' : ''}" onclick="load(${x.z})"><b>${esc(x.title)}</b><br>${esc(x.date)} · ${num(x.total || 0)}</button>`).join('')}</div>`;
-  html += `<section class="hero">${gaugeSvg()}
+  html += `<section class="hero e-hero">${window.ELNUR ? ELNUR.nyBadge() : ''}${gaugeSvg()}
     ${D.level ? `<div class="pill">Daraja <b>${esc(D.level)}</b>${g.next ? ` · ${esc(g.next.name)} gacha ${num(g.next.need)} ball` : ''}</div>` : (g.next ? `<div class="pill">${esc(g.next.name)} gacha <b>${num(g.next.need)}</b> ball</div>` : '')}
     <div class="stats">${D.private ? '' : `<div><b>${D.rank ?? '—'}<span>/${D.n}</span></b><small>o'rin</small></div>`}
     <div><b>${nOk}<span>/${nT}</span></b><small>test</small></div>
     <div><b>${secTot ? num(secTot.raw) + '<span>/' + num(secTot.raw_max) + '</span>' : num(D.percent) + '<span>%</span>'}</b><small>${secTot ? 'yozma ball' : 'foiz'}</small></div></div></section>`;
+  const hasSol = !!(D.sol.pages || D.sol.video);
+  const tile = (ic, b, sm, f, off) => `<button class="e-tile ${off ? 'off' : ''}" ${off ? 'disabled' : ''} onclick="${f}"><span class="ic" style="font-size:20px">${ic}</span><b>${b}</b><small>${sm}</small></button>`;
+  const vid = D.sol.video ? `<a class="e-tile" href="${esc(vlink(0))}" onclick="if(tg){tg.openLink(this.href);return false}"><span class="ic" style="font-size:20px">🎬</span><b>Video yechim</b><small>Ustoz tushuntiradi</small></a>`
+    : (D.share ? tile('👪', 'Ota-onamga', 'Havola yuborish', 'parentSheet()') : '');
+  html += `<div class="e-tiles">${tile('📘', 'Yechimlar', hasSol ? 'Ustoz yechimlari' : 'Tez orada', 'openSol(1)', !hasSol)}${tile('🔍', 'Savollar tahlili', 'Xatolar va tuzoqlar', "document.getElementById('qmap')&&document.getElementById('qmap').scrollIntoView({behavior:'smooth'})", !qs.length)}${tile('📤', 'Ulashish', 'Story yoki havola', 'share()')}${vid}</div>`;
   if (D.mode === 'rasch') html += `<div class="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6B4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Ball imtihon yopilganda Rasch modeli bilan <b>bir marta</b> hisoblangan va boshqa o'zgarmaydi.</span></div>`;
   if (D.sections.length) html += `<section class="card"><div class="k">Bo'limlar · siz va o'rtacha</div>${D.sections.map((s) => `
     <div style="margin-top:14px"><div class="row" style="font-size:14px"><b>${esc(s.name)}</b><span><b>${s.you}%</b>${D.private ? '' : ` <span style="color:var(--muted);font-size:12px">· o'rtacha ${s.avg}%</span>`}</span></div>
     <div class="track"><i style="width:${s.you}%;background:${!D.private && s.you < s.avg ? 'var(--rust)' : 'var(--navy)'}"></i>${D.private ? '' : `<u style="left:${s.avg}%"></u>`}</div></div>`).join('')}
     ${D.private ? '' : `<div class="legend"><span><i style="width:2px;height:12px;background:var(--navy)"></i>qatnashchilar o'rtachasi</span></div>`}</section>`;
-  if (qs.length) html += `<section class="card"><div class="row"><div class="k">Savollar xaritasi</div><small style="color:var(--muted)">bosing — tahlil</small></div>
+  if (qs.length) html += `<section class="card" id="qmap"><div class="row"><div class="k">Savollar xaritasi</div><small style="color:var(--muted)">bosing — tahlil</small></div>
     <div class="grid">${qs.map((q, i) => `<button class="q ${q.st}" onclick="openQ(${i})">${q.n}</button>`).join('')}</div>
-    <div class="legend"><span><i style="background:var(--navy)"></i>to'g'ri</span><span><i style="background:var(--rust)"></i>xato</span><span><i style="border:1.5px dashed #B9AE99"></i>javobsiz</span>${qs.some((q) => q.kind === 'y') ? '<span><i style="background:var(--gold)"></i>yozma, qisman</span>' : ''}</div></section>`;
+    <div class="legend"><span><i style="background:var(--e-ok)"></i>to'g'ri</span><span><i style="background:var(--e-bad)"></i>xato</span><span><i style="border:1.5px dashed var(--e-line)"></i>javobsiz</span>${qs.some((q) => q.kind === 'y') ? '<span><i style="background:var(--gold)"></i>yozma, qisman</span>' : ''}</div></section>`;
   if (D.weak.length || D.strong) html += `<section class="card"><div class="k">Eng ko'p xato qilingan mavzular</div>${D.weak.map((w) => `
     <div class="wk"><div class="n">−${w.miss}</div><div><b style="font-size:14px">${esc(w.name)}</b><div style="font-size:12px;color:var(--muted)">${w.n} savoldan ${w.miss} tasi xato</div></div></div>`).join('')}
     ${D.strong ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--soft);font-size:13px;color:var(--green)"><b>Kuchli tomon:</b> ${esc(D.strong.name)} — ${D.strong.n} savoldan ${D.strong.ok} tasi to'g'ri.</div>` : ''}</section>`;
@@ -130,11 +135,8 @@ function render() {
     html += `<section class="card"><div class="k">${D.n} qatnashchi orasida</div><div class="hist">${h.bars.map((c, i) => `<i class="${i === h.mine ? 'me' : ''}" style="height:${c / mx * 100}%"></i>`).join('')}</div>
     <div class="row" style="font-size:11px;color:var(--muted);margin-top:6px"><span>0</span><span>${num(D.total_max / 2)}</span><span>${num(D.total_max)}</span></div>
     <div style="margin-top:12px;font-size:14px">Siz qatnashchilarning <b>${h.better} foizidan</b> yuqori natija ko'rsatdingiz.</div></section>`; }
-  if (D.sol.video) html += `<section class="acts" style="margin-bottom:8px">${vbtn(0, '🎬 Video yechim', 'width:100%')}</section>`;
-  html += `<section class="acts"><button class="btn d" onclick="openSol(1)" ${D.sol.pages || D.sol.video ? '' : 'disabled'}>📘 Yechimlar</button>
-    <button class="btn g" onclick="share()">📤 Ulashish</button></section>
-    ${D.share ? '<button class="btn d" style="width:100%;margin-top:10px" onclick="parentSheet()">👪 Ota-onamga yuborish</button>' : ''}
-    ${D.sol.pages || D.sol.video ? '' : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">Ustoz yechimlarni yuklagach shu yerda ochiladi</div>'}`;
+  if (D.share && D.sol.video) html += `<button class="btn d" style="width:100%;margin-top:12px" onclick="parentSheet()">👪 Ota-onamga yuborish</button>`;
+  html += hasSol ? '' : '<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">Ustoz yechimlarni yuklagach shu yerda ochiladi</div>';
   a.innerHTML = html;
 }
 
@@ -163,7 +165,7 @@ function openQ(i) {
     body += `<section class="card"><div class="opts" style="grid-template-columns:repeat(${opts.length},1fr);margin-top:0">${opts.map((o) =>
       `<div class="opt ${o === q.k ? 'right' : (o === q.a ? 'you' : '')}">${o}${o === q.k ? '<small>to‘g‘ri</small>' : (o === q.a ? '<small>siz</small>' : '')}</div>`).join('')}</div></section>
       <section class="card"><div class="k">Qatnashchilar qanday javob berdi</div>${opts.map((o) =>
-      `<div class="dist"><b style="width:16px">${o}</b><div class="track"><i style="width:${q.dist[o]}%;background:${o === q.k ? 'var(--navy)' : (o === q.trap ? 'var(--rust)' : '#CFC3AC')}"></i></div><span style="width:36px;text-align:right">${q.dist[o]}%</span></div>`).join('')}
+      `<div class="dist"><b style="width:16px">${o}</b><div class="track"><i style="width:${q.dist[o]}%;background:${o === q.k ? 'var(--e-ok)' : (o === q.trap ? 'var(--e-bad)' : 'var(--e-line)')}"></i></div><span style="width:36px;text-align:right">${q.dist[o]}%</span></div>`).join('')}
       ${q.trap ? `<div class="warn"><b>Tuzoq savol.</b> Ko'pchilik ${q.trap} ni tanlagan, to'g'ri javobni esa ${q.right_pct}% topgan.${q.a === q.trap ? ' Siz ham shu xatoga tushdingiz.' : ''}</div>` : `<div style="margin-top:12px;font-size:13px;color:var(--muted)">Qatnashchilarning ${q.right_pct}% i to'g'ri topgan.</div>`}</section>`;
   } else {
     body += `<section class="card"><div class="k">Yozma savol</div><div style="margin-top:10px;font-size:15px">Sizning ballingiz: <b>${esc(q.a || 0)} / ${q.mx}</b> · o'rtacha ${num(q.avg)}</div></section>`;
@@ -171,7 +173,7 @@ function openQ(i) {
   const pages = D.q_pages ? Array.from({length: D.q_pages}, (_, k) => k + 1) : [];
   sheet(`<div class="head"><button class="ib" onclick="closeSheet()" aria-label="Orqaga">${back}</button>
     <div class="t"><small>${esc(q.topic || D.title)}</small><b>${q.n}-savol</b></div>
-    <span style="font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:${q.st === 'ok' ? '#E6F2EB' : 'var(--warm)'};color:${q.st === 'ok' ? 'var(--green)' : '#8A4A0E'}">${label}</span></div>
+    <span style="font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:${q.st === 'ok' ? 'var(--e-ok-bg)' : 'var(--e-bad-bg)'};color:${q.st === 'ok' ? 'var(--e-ok)' : 'var(--e-bad)'}">${label}</span></div>
     ${body}
     <section class="acts"><button class="btn l" onclick="openQ(${Math.max(0, i - 1)})" ${i ? '' : 'disabled'}>← Oldingi</button><button class="btn l" onclick="openQ(${Math.min(D.questions.length - 1, i + 1)})" ${i < D.questions.length - 1 ? '' : 'disabled'}>Keyingi →</button></section>
     ${D.sol.video && D.sol.vmap && D.sol.vmap[q.n] !== undefined ? vbtn(D.sol.vmap[q.n], '🎬 Shu savol yechimi', 'width:100%;margin-top:10px') : ''}

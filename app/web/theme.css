@@ -78,6 +78,7 @@ body.e,.e-body{margin:0;background:var(--e-bg);color:var(--e-ink);font:var(--e-f
   background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--e-shadow);color:var(--e-ink);font:inherit}
 .e-tile .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--e-soft);color:var(--e-primary)}
 .e-tile b{font:700 var(--e-fs-md)/1.2 var(--e-font)}.e-tile small{font-size:var(--e-fs-xs);color:var(--e-mut)}
+.e-tile.off{opacity:.5;pointer-events:none}a.e-tile{text-decoration:none}
 .e-tile.pri{background:var(--e-navy);border-color:var(--e-navy);color:#F6F1E7}.e-tile.pri small{color:#B9C6D6}
 .e-tile.pri .ic{background:rgba(233,162,59,.2);color:var(--e-gold)}
 
