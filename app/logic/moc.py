@@ -144,7 +144,8 @@ def _num(x: float) -> str:
 MS_LEVELS = "70 A+; 65 A; 60 B+; 55 B; 50 C+; 46 C"
 PRESETS: dict[str, tuple[str, str]] = {
     "oddiy": ("📝 Oddiy test", "nom: Test\n1-20: Test | test 4 | 1\nnatija: foiz"),
-    "ms": ("🏅 Milliy sertifikat (matematika)", "nom: Milliy sertifikat (matematika)\n1-35: Yopiq savollar | test 4 | 1\n"
+    "ms": ("🏅 Milliy sertifikat (matematika)", "nom: Milliy sertifikat (matematika)\n1-32: Yopiq savollar (A–D) | test 4 | 1\n"
+                                   "33-35: Moslashtirish (A–F) | test 6 | 1\n"
                                    "36-45: Ochiq savollar (a, b) | qism 2 | 1\nnatija: rasch 75\n"
                                    f"daraja: {MS_LEVELS}"),
     "msbio": ("🧬 Milliy sertifikat (biologiya)",

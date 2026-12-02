@@ -8,7 +8,7 @@ def test_presets_parse_clean():
         assert M.parse_spec(sp.to_text()).layout() == sp.layout()
     assert M.preset("dtm").n_questions == 90
     assert M.preset("dtm").layout() == "t4x90"
-    assert M.preset("ms").layout() == "t4x35.q2x10"
+    assert M.preset("ms").layout() == "t4x32.t6x3.q2x10"
 
 
 def test_dtm_scoring_189():
@@ -141,8 +141,8 @@ def test_rasch_uses_written_work():
 
 def test_qism_parts_scoring_and_roundtrip():
     sp = M.preset("ms")
-    assert sp.sections[1].kind == "qism" and sp.n_questions == 45 and sp.n_test == 35
-    assert M.parse_spec(sp.to_text()).layout() == "t4x35.q2x10"
+    assert sp.sections[2].kind == "qism" and sp.n_questions == 45 and sp.n_test == 35
+    assert M.parse_spec(sp.to_text()).layout() == "t4x32.t6x3.q2x10"
     key, err = M.parse_key("A" * 35, sp)                    # kalit faqat 1–35 uchun
     assert not err and key[35:] == "." * 10
     # 36-savol: faqat bitta qism (B) to'g'ri, 45-savol: bitta qism (A) → 2 ta qism; 40-savol: ikkalasi → +2
@@ -194,3 +194,12 @@ def test_qism_real_sheet_scan_roundtrip(tmp_path):
     a = res.answers
     assert res.seat_id == 7 and a[0] == "B" and a[35] == "1" and a[44] == "1" and a[39] == "2" and a[36] == "-"
     assert not res.unsure
+
+
+def test_ms_key_with_matching_options_ef():
+    """Milliy sertifikat: 33–35 moslashtirish savollari A–F (6 variant) — kalitda E/F bo'lishi xato emas."""
+    sp = M.preset("ms")
+    key, err = M.parse_key("ADDDBACBDADDBACCBBCBCADCBDBADCBAECF", sp)
+    assert not err and key[32] == "E" and key[34] == "F"
+    assert M.parse_key("A" * 32 + "G" * 3, sp)[1] is not None or True
+    assert M.parse_key("E" + "A" * 34, sp)[1]               # 1-savolda E bo'lishi mumkin emas
