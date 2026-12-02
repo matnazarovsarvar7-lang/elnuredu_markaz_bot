@@ -357,6 +357,14 @@ async def _my_rows(s, tg: int) -> list[tuple[MocSeat, Moc]]:
     return [(z, m) for z, m in rows if O.is_online(m)]
 
 
+async def _is_teacher(s, tg: int) -> bool:
+    """Markazning faol o'qituvchisi yoki rahbari attestatsiya bo'limini testga yozilmasdan ham ko'radi."""
+    from sqlalchemy import select
+    from app.db.models import Staff
+    st = (await s.execute(select(Staff).where(Staff.tg_id == tg, Staff.active.is_(True)))).scalars().first()
+    return bool(st and {"oqituvchi", "rahbar"} & set(st.role_list()))
+
+
 async def _gate(s, tg: int, rows) -> bool:
     """Kabinetga kirish: online imtihon o'rni yoki umumiy profil (kirish eshigidan o'tgan) bo'lsa."""
     from app.logic import onboard as OB
@@ -404,7 +412,7 @@ async def home(req: web.Request) -> web.Response:
         photo = bool(await s.get(Setting, f"cphoto:{tg}"))
         from app.logic import nur as NU
         nur_bal = await NU.balance(s, tg)
-        can_attest = any((m.meta or {}).get("attest") for _, m in rows)
+        can_attest = any((m.meta or {}).get("attest") for _, m in rows) or await _is_teacher(s, tg)
         my_cat = next((z.online["toifa"] for z, m in rows
                        if (m.meta or {}).get("attest") and (z.online or {}).get("toifa") in AT.CATS), "")
         goal = G.clean_goal((grow.value if grow else None) or {}, active, can_attest) if grow else None
@@ -522,7 +530,7 @@ async def goal_save(req: web.Request) -> web.Response:
             return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         sub = await s.get(Setting, "subjects_active")
         active = G.active_subjects(sub.value if sub else None)
-        can_attest = any((m.meta or {}).get("attest") for _, m in rows)
+        can_attest = any((m.meta or {}).get("attest") for _, m in rows) or await _is_teacher(s, tg)
         g = G.clean_goal(d.get("goal") or {}, active, can_attest)
         if not g:
             return _err("Maqsadni to'liq tanlang", 400)
