@@ -47,14 +47,14 @@ async def env(monkeypatch):
         ea = Enrollment(student_id=a.id, group_id=g.id, join_date=d, registered_at=d)
         eb = Enrollment(student_id=b.id, group_id=g.id, join_date=d, registered_at=d)
         s.add_all([ea, eb]); await s.flush()
-        t = Test(group_id=g.id, topic="Kasrlar", n_questions=3, status="tasdiq", meta={"mode": "online"})
+        t = Test(group_id=g.id, topic="Kasrlar", n_questions=4, status="tasdiq", meta={"mode": "online"})
         s.add(t); await s.flush()
-        for i in range(1, 4):
+        for i in range(1, 5):
             s.add(TestQuestion(test_id=t.id, qid=i, variant="A", level="1", text=f"[[1|2]] + {i}?",
-                               options=["a", "b", "c", "d"], answer="B"))
+                               options=["a", "b", "c", "d"], answer="B", topic="Kasr" if i < 3 else "Daraja"))
         for e, code in ((ea, "P1"), (eb, "P2")):
-            s.add(TestPaper(test_id=t.id, enrollment_id=e.id, code=code, variant="A", qids=[1, 2, 3],
-                            perms=[[0, 1, 2, 3]] * 3, key="BBB"))
+            s.add(TestPaper(test_id=t.id, enrollment_id=e.id, code=code, variant="A", qids=[1, 2, 3, 4],
+                            perms=[[0, 1, 2, 3]] * 4, key="BBBB"))
         await s.commit()
         ids = {"t": t.id, "ea": ea.id, "eb": eb.id}
     app = web.Application()
@@ -92,19 +92,24 @@ async def test_full_flow_and_result_visibility(env):
     r = await (await c.post("/o/api/fam/ot/list", json={"init": _init(2001)})).json()
     assert [x["state"] for x in r["items"]] == ["new"] and "Boshqa" not in str(r)
     st = await (await c.post("/o/api/fam/ot/start", json={"init": _init(2001), "pid": pid})).json()
-    assert st["ok"] and st["n"] == 3 and 0 < st["left"] <= 1800 and "answer" not in str(st["questions"]) and "key" not in str(st)
-    assert (await (await c.post("/o/api/fam/ot/save", json={"init": _init(2001), "pid": pid, "a": "B-B"})).json())["ok"]
+    assert st["ok"] and st["n"] == 4 and 0 < st["left"] <= 1800 and "answer" not in str(st["questions"]) and "key" not in str(st)
+    assert (await (await c.post("/o/api/fam/ot/save", json={"init": _init(2001), "pid": pid, "a": "B-B-", "lv": 2})).json())["ok"]
     st2 = await (await c.post("/o/api/fam/ot/start", json={"init": _init(2001), "pid": pid})).json()
-    assert st2["answers"] == "B-B"                                                        # davom ettirish
-    sub = await (await c.post("/o/api/fam/ot/submit", json={"init": _init(2001), "pid": pid, "a": "BBA"})).json()
+    assert st2["answers"] == "B-B-"                                                        # davom ettirish
+    sub = await (await c.post("/o/api/fam/ot/submit", json={"init": _init(2001), "pid": pid, "a": "BBAA", "lv": 1})).json()
     assert sub["ok"] and sub["correct"] == 2
-    again = await c.post("/o/api/fam/ot/submit", json={"init": _init(2001), "pid": pid, "a": "BBB"})
+    again = await c.post("/o/api/fam/ot/submit", json={"init": _init(2001), "pid": pid, "a": "BBBB"})
     assert again.status == 409
     res = await (await c.post("/o/api/fam/ot/result", json={"init": _init(2001), "pid": pid})).json()
     assert res["correct"] == 2 and res["review"] is False and "questions" not in res      # ochiq paytda kalit yo'q
     assert (await TO.close_now(bot, 3, ids["t"]))["ok"]
     res = await (await c.post("/o/api/fam/ot/result", json={"init": _init(2001), "pid": pid})).json()
     assert res["review"] and res["questions"][2]["mine"] == "A" and res["questions"][2]["key"] == "B"
+    tp = {r["name"]: r["pct"] for r in res["topics"]["rows"]}
+    assert tp == {"Kasr": 100, "Daraja": 0}
+    assert res["topics"]["strong"] == ["Kasr"] and res["topics"]["weak"] == ["Daraja"]
+    async with sess() as s:
+        assert (await s.get(TestPaper, pid)).leaves == 2                                  # eng ko'p hisobot (2, keyin 1)
 
 
 async def test_other_family_blocked(env):
@@ -122,14 +127,14 @@ async def test_timer_deadline_autofinalize_and_missed(env):
     await TO.open_online(bot, 3, ids["t"], 30, _close())
     pid = await _pid(sess, ids["ea"])
     assert (await c.post("/o/api/fam/ot/start", json={"init": _init(2001), "pid": pid})).status == 200
-    await TO.save(2001, pid, "BBB")
+    await TO.save(2001, pid, "BBBB")
     async with sess() as s:                                           # 40 daqiqa oldin boshlagan — vaqti o'tgan
         p = await s.get(TestPaper, pid); p.started_at = TO.now() - timedelta(minutes=40); await s.commit()
-    assert (await TO.save(2001, pid, "BBB")).get("over")
+    assert (await TO.save(2001, pid, "BBBB")).get("over")
     assert await TO.finalize_test(bot, ids["t"]) == 1
     async with sess() as s:
         p = await s.get(TestPaper, pid)
-        assert p.answers == "BBB" and p.correct == 3 and p.via == "online"
+        assert p.answers == "BBBB" and p.correct == 4 and p.via == "online"
     pb = await _pid(sess, ids["eb"])                                   # hech boshlamagan, test yopildi
     await TO.close_now(bot, 3, ids["t"])
     async with sess() as s:
@@ -144,10 +149,30 @@ async def test_reset_and_finish_warning(env):
     c, sess, ids, bot = env
     await TO.open_online(bot, 3, ids["t"], 30, _close())
     pid = await _pid(sess, ids["ea"])
-    await TO.begin(2001, pid); await TO.submit(2001, pid, "BBB")
+    await TO.begin(2001, pid); await TO.submit(2001, pid, "BBBB")
     assert (await TO.reset_attempt(3, pid))["ok"] and (await TO.begin(2001, pid))["ok"]
     assert (await TO.reset_attempt(4, pid))["err"]
     w = await TF.finish_exam(bot, 3, ids["t"])
     assert w["warn"] == "online_open"
     await TO.close_now(bot, 3, ids["t"])
     assert (await TF.finish_exam(bot, 3, ids["t"])).get("warn") != "online_open"
+
+
+async def test_close_notifies_parent_and_profile_and_wall(env):
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pid = await _pid(sess, ids["ea"])
+    await TO.begin(2001, pid); await TO.submit(2001, pid, "BAAA", leaves=4)
+    await TO.close_now(bot, 3, ids["t"])
+    bot.sent.clear()
+    await TO.finalize_job(bot)
+    mine = [x for tg, x in bot.sent if tg == 2001]
+    assert mine and "1 / 4" in mine[0] and "Takrorlash kerak: Daraja" in mine[0]
+    r = await (await c.post("/o/api/fam/ot/profile", json={"init": _init(2001), "kid": 1})).json()
+    assert r["ok"] and r["tests"] == 1 and r["avg"] == 25
+    assert (await c.post("/o/api/fam/ot/profile", json={"init": _init(2001), "kid": 2})).status == 409   # boshqa bola
+    w = await (await c.post("/o/api/fam/wall", json={"init": _init(2001)})).json()
+    assert w["ok"] and w["items"] == []
+    async with sess() as s:
+        t = await s.get(Test, ids["t"]); gt = await TO.group_topics(s, t)
+        assert {x["name"] for x in gt["rows"]} == {"Kasr", "Daraja"}

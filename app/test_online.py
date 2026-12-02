@@ -252,7 +252,7 @@ def _clean(answers: str, n: int) -> str | None:
     return a
 
 
-async def save(tg: int, pid: int, answers: str) -> dict:
+async def save(tg: int, pid: int, answers: str, leaves: int = 0) -> dict:
     async with Session() as s:
         r = await _my_paper(s, tg, pid)
         if not r:
@@ -262,6 +262,7 @@ async def save(tg: int, pid: int, answers: str) -> dict:
         if state_of(t, p) != "going" or not a:
             return {"err": "Vaqt tugagan yoki javoblar noto'g'ri.", "over": state_of(t, p) != "going"}
         p.draft = a
+        p.leaves = max(p.leaves or 0, min(int(leaves or 0), 999))
         await s.commit()
     return {"ok": True}
 
@@ -272,7 +273,7 @@ async def _grade(s, p: TestPaper, answers: str) -> None:
     p.draft = answers
 
 
-async def submit(tg: int, pid: int, answers: str | None = None) -> dict:
+async def submit(tg: int, pid: int, answers: str | None = None, leaves: int = 0) -> dict:
     async with Session() as s:
         r = await _my_paper(s, tg, pid)
         if not r:
@@ -286,6 +287,7 @@ async def submit(tg: int, pid: int, answers: str | None = None) -> dict:
             a = p.draft or "-" * n                         # vaqt tugagan bo'lsa — oxirgi saqlangani
         if not p.started_at:
             return {"err": "Test boshlanmagan."}
+        p.leaves = max(p.leaves or 0, min(int(leaves or 0), 999))
         await _grade(s, p, a)
         await s.commit()
         return {"ok": True, "correct": p.correct, "n": n, "pct": round(100 * p.correct / n)}
@@ -304,11 +306,65 @@ async def result_view(tg: int, pid: int) -> dict:
         out = {"ok": True, "topic": t.topic, "n": n, "correct": p.correct, "pct": round(100 * p.correct / n),
                "review": not is_open(t)}
         if out["review"]:
+            out["topics"] = await paper_topics(s, p)
             qs = await _questions(s, p)
             for q, a, k in zip(qs, p.answers, p.key):
                 q["mine"], q["key"] = a, k
             out["questions"] = qs
         return out
+
+
+# ---------------- kuchli / zaif mavzular ----------------
+async def _topic_tally(s, papers: list[TestPaper]) -> dict[str, list]:
+    """{mavzu: [to'g'ri, jami]} — javobi kiritilgan varaqlar bo'yicha (savolda mavzu bo'lmasa — o'tkazib yuboriladi)."""
+    from collections import defaultdict
+    qcache: dict[int, dict] = {}
+    out: dict[str, list] = defaultdict(lambda: [0, 0])
+    for p in papers:
+        if not p.answers or p.absent:
+            continue
+        if p.test_id not in qcache:
+            qcache[p.test_id] = {q.qid: q for q in (await s.execute(
+                select(TestQuestion).where(TestQuestion.test_id == p.test_id))).scalars()}
+        for qid, a, k in zip(p.qids, p.answers, p.key):
+            topic = (qcache[p.test_id][qid].topic or "").strip()
+            if not topic:
+                continue
+            out[topic][1] += 1
+            out[topic][0] += a == k
+    return dict(out)
+
+
+def _topic_rows(tally: dict[str, list]) -> dict:
+    from app.logic import itemstats as I
+    rows = sorted(({"name": t, "ok": ok, "n": n, "pct": round(100 * ok / n)} for t, (ok, n) in tally.items() if n),
+                  key=lambda r: (-r["pct"], r["name"]))
+    strong, weak = I.strong_weak(tally)
+    return {"rows": rows, "strong": strong, "weak": weak}
+
+
+async def paper_topics(s, p: TestPaper) -> dict:
+    return _topic_rows(await _topic_tally(s, [p]))
+
+
+async def kid_profile(s, tg: int, sid: int) -> dict:
+    """O'quvchining barcha testlari bo'yicha umumiy kuchli va zaif mavzulari (ota-ona/o'quvchi)."""
+    if sid not in await _allowed_sids(s, tg):
+        return {"err": "Topilmadi."}
+    return await student_profile(s, sid)
+
+
+async def student_profile(s, sid: int) -> dict:
+    ps = list((await s.execute(select(TestPaper).join(Enrollment, Enrollment.id == TestPaper.enrollment_id)
+                               .where(Enrollment.student_id == sid, TestPaper.answers.is_not(None)))).scalars())
+    pcts = [100 * (p.correct or 0) / len(p.key) for p in ps if p.key and not p.absent]
+    return {"ok": True, "tests": len(pcts), "avg": round(sum(pcts) / len(pcts)) if pcts else None,
+            **_topic_rows(await _topic_tally(s, ps))}
+
+
+async def group_topics(s, t: Test) -> dict:
+    ps = list((await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars())
+    return _topic_rows(await _topic_tally(s, ps))
 
 
 # ---------------- avtomatik yakunlash va eslatmalar ----------------
@@ -359,6 +415,7 @@ async def finalize_job(bot) -> None:
                   "nazoratni yakunlang (📷 Skaner/Test menyusi → ✅ Yakunlash).")
         for tgt in to:
             await send(bot, tgt, text)
+        await _notify_results(bot, t.id)
 
 
 async def remind_job(bot) -> None:
@@ -392,3 +449,32 @@ async def remind_job(bot) -> None:
 def register(sch, bot) -> None:
     sch.add_job(finalize_job, "cron", minute="*/5", args=[bot])
     sch.add_job(remind_job, "cron", minute="*/15", args=[bot])
+
+
+async def _notify_results(bot, tid: int) -> None:
+    """Test yopilgach har bir topshirgan o'quvchining ota-onasi/o'zi: ball + kuchli/zaif mavzular + tahlilga havola."""
+    from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, WebAppInfo
+    from app.bot.notify import send
+    from app.family_api import family_url
+    base = family_url()
+    kb = IM(inline_keyboard=[[IB(text="📖 Xatolar tahlili", web_app=WebAppInfo(url=f"{base}?tab=test"))]]) if base else None
+    msgs = []
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == tid))).scalars():
+            if not p.answers or p.absent or p.via != "online":
+                continue
+            e = await s.get(Enrollment, p.enrollment_id)
+            stu = await s.get(Student, e.student_id)
+            tp = await paper_topics(s, p)
+            n = len(p.key)
+            text = (f"🌐 <b>Onlayn test yopildi</b> · {t.topic[:50]}\n{stu.full_name}: <b>{p.correct} / {n}</b> "
+                    f"({round(100 * p.correct / n)}%)")
+            if tp["strong"]:
+                text += "\n💪 Kuchli: " + ", ".join(tp["strong"][:4])
+            if tp["weak"]:
+                text += "\n🎯 Takrorlash kerak: " + ", ".join(tp["weak"][:4])
+            for tgt in dict.fromkeys(await S.parent_tg_ids(s, stu.id)):
+                msgs.append((tgt, text))
+    for tgt, text in msgs:
+        await send(bot, tgt, text, reply_markup=kb)

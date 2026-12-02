@@ -38,6 +38,7 @@ MIGRATIONS = [
     "ALTER TABLE test_papers ADD COLUMN started_at TIMESTAMP",
     "ALTER TABLE test_papers ADD COLUMN submitted_at TIMESTAMP",
     "ALTER TABLE test_papers ADD COLUMN draft VARCHAR(100)",
+    "ALTER TABLE test_papers ADD COLUMN leaves INTEGER DEFAULT 0",
     "ALTER TABLE parents ADD COLUMN relation VARCHAR(20)",
     "ALTER TABLE parents ADD COLUMN workplace VARCHAR(120)",
     "ALTER TABLE students ALTER COLUMN school TYPE VARCHAR(120)",

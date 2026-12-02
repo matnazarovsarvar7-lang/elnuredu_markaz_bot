@@ -396,6 +396,7 @@ class TestPaper(Base):
     via: Mapped[str | None] = mapped_column(String(10))         # online | None (qog'oz: skaner/qo'lda)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)   # online: boshlagan vaqt (mahalliy)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    leaves: Mapped[int] = mapped_column(Integer, default=0)    # online: test paytida ilovadan chiqishlar soni
     draft: Mapped[str | None] = mapped_column(String(100))     # online: tugallanmagan javoblar (har belgilashda saqlanadi)
 
 

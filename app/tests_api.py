@@ -289,10 +289,15 @@ async def online_stat(req: web.Request) -> web.Response:
         for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars():
             e = await s.get(Enrollment, p.enrollment_id)
             stu = await s.get(Student, e.student_id)
-            rows.append({"pid": p.id, "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
-                         "correct": p.correct, "n": len(p.key)})
+            row = {"pid": p.id, "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
+                   "correct": p.correct, "n": len(p.key), "leaves": p.leaves or 0}
+            if p.answers and not p.absent:
+                tp = await TO.paper_topics(s, p)
+                row["strong"], row["weak"] = tp["strong"][:3], tp["weak"][:3]
+            rows.append(row)
+        gt = await TO.group_topics(s, t)
     rows.sort(key=lambda r: r["name"])
-    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows)
+    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows, topics=gt["rows"], gweak=gt["weak"], gstrong=gt["strong"])
 
 
 async def online_close(req: web.Request) -> web.Response:
