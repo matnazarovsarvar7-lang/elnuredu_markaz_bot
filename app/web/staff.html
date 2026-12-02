@@ -983,7 +983,7 @@ async function tsOnAdd() {
   const r = await api('/o/api/st/t/onadd', {tid: TSO.tid, eid: +TSO.add}); TS.busy = false; TSO.add = 0;
   if (r.ok) { OL = null; TS.msg = `${r.name} testga qo‘shildi ✅` + (r.open ? (r.sent ? ' Xabar yuborildi.' : ' ⚠️ Botga ulanmagan — xabar bormadi.') : ' Test ochilganda xabar boradi.'); await tsOnLoad(); } else { TS.err = r.error || 'Xatolik'; render(); }
 }
-async function tsOnLoad() { const r = await api('/o/api/st/t/onstat', {tid: TSO.tid}); TSO.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (TS.view === 'onl') render(); }
+async function tsOnLoad() { const r = await api('/o/api/st/t/onstat', {tid: TSO.tid}); TSO.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (r.ok && r.configured) { TSO.minutes = String(r.minutes); TSO.close = String(r.close).slice(0, 16); } if (TS.view === 'onl') render(); }
 async function tsOnOpen() {
   if (TS.busy) return; TS.busy = true; TS.err = ''; render();
   const r = await api('/o/api/st/t/online', {tid: TSO.tid, minutes: +TSO.minutes, close: TSO.close}); TS.busy = false;
