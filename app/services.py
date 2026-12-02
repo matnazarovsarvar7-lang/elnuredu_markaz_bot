@@ -863,3 +863,15 @@ async def set_outcome(s: AsyncSession, enr: Enrollment, outcome: str, by: Staff,
     await audit(s, by, "natija", student=enr.student.full_name, group=enr.group.name, outcome=outcome)
     await s.flush()
     return ach
+
+
+async def achievement_wins(s: AsyncSession, year: str | None = None) -> list[dict]:
+    """Tasdiqlangan yutuqlar (Yutuqlar devori): [{name, group, kind, level, detail, year, word}]; year=None — hammasi."""
+    from app.db.models import Achievement
+    from app.logic.achv_card import word_of
+    q = (select(Achievement, Student.full_name, Group.name).join(Student, Student.id == Achievement.student_id)
+         .outerjoin(Group, Group.id == Achievement.group_id).where(Achievement.status == "tasdiq"))
+    if year:
+        q = q.where(Achievement.year == year)
+    return [{"name": n, "group": g or "", "kind": a.kind, "level": a.level, "detail": a.detail or "", "year": a.year,
+             "word": word_of(a.kind, a.level, a.detail)} for a, n, g in (await s.execute(q)).all()]

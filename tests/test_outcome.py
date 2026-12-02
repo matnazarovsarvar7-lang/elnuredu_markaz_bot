@@ -73,3 +73,22 @@ def test_debt_open_monthly_rule():
     assert S.debt_open(2026, 12, date(2027, 1, 3))         # o'tgan oy qarzi doim ko'rinadi
     assert S.debt_open(2027, 1, date(2027, 1, 5))
     assert not S.debt_open(2026, 11, date(2027, 1, 9))     # eski (o'chirilgan) oylar
+
+
+async def test_wall_wins_and_card(sess):
+    from app.logic import achv_card as C
+    eid, _ = await _mk(sess, date(2026, 12, 12), attended=3)
+    async with sess() as s:
+        e = await s.get(Enrollment, eid)
+        for kind, lv, det, st in (("sertifikat", "A+", "Matematika", "tasdiq"), ("otm", "grant", "TATU", "tasdiq"),
+                                  ("maktab", "-", "Prezident maktabi", "tasdiq"), ("litsey", "-", "Akademik", "tasdiq"),
+                                  ("olimpiada", "respublika", "Fizika", "tasdiq"), ("sertifikat", "B", "x", "kutilmoqda")):
+            s.add(Achievement(student_id=e.student_id, group_id=e.group_id, kind=kind, level=lv, detail=det,
+                              year="2026-2027", status=st))
+        await s.commit()
+        wins = await S.achievement_wins(s, "2026-2027")
+        assert len(wins) == 5                                   # tasdiqlanmagani chiqmaydi
+        assert {w["word"] for w in wins} == {"A+", "Grant", "Prezident", "Litsey", "Respublika"}
+        assert await S.achievement_wins(s, "2025-2026") == []
+    png = C.render("2026–2027", "02.12.2026", [C.Win(w["name"], w["group"], w["kind"], w["word"]) for w in wins])
+    assert png[:4] == b"\x89PNG"

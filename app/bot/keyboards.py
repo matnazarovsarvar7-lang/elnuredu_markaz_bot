@@ -56,6 +56,7 @@ B_MY_SALARY = "💰 Oyligim"
 B_REPORT = "📈 Hisobot"
 B_ACHIEVE = "🥇 Yutuq kiritish"
 B_RESULTS = "🎓 Natijalar"
+B_WALL = "🏆 Yutuqlar devori"
 B_HISTORY = "📜 Markaz tarixi"
 B_MARKET = "🛍 Market"
 B_DELEGATE = "🤝 Yordamchi"
@@ -106,6 +107,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
         rows.append([B_SCAN, B_MOC])
         rows.append([B_RATING, B_APPEALS])
         rows.append([B_PRINT] + ([B_ACHIEVE, B_RESULTS] if role == "oqituvchi" else []))
+        rows.append([B_WALL])
     if role == "oqituvchi":
         rows.append([B_DELEGATE])
     if role == "moliya":
@@ -115,13 +117,14 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
         rows.append([B_CASH_CLOSE, B_HANDOVER])
         rows.append([B_EXPENSE, B_SERVICES])
         rows.append([B_STOCK, B_PRINT])
-        rows.append([B_MOC])
+        rows.append([B_MOC, B_WALL])
     if role == "admin":
         rows.append([B_STUDENT, B_NEW_STUDENT])
         rows.append([B_LEADS])
         rows.append([B_SERVICES, B_STOCK])
         rows.append([B_ACHIEVE, B_PRINT])
         rows.append([B_MOC, B_RESULTS])
+        rows.append([B_WALL])
     rows.append([B_MY_TASKS, B_MY_SALARY])
     rows.append([B_TOBOSS] + tail)
     return _kb(rows)
@@ -129,7 +132,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
 
 SECTIONS = {
     B_SEC_EDU: ("🎓 <b>Ta'lim bo'limi</b>", [[B_EXAMS, B_MOC], [B_RATING, B_APPEALS], [B_PRINT, B_ACHIEVE],
-                                            [B_RESULTS, B_BACK]]),
+                                            [B_RESULTS, B_WALL], [B_BACK]]),
     B_SEC_FIN: ("💼 <b>Moliya bo'limi</b>", [[B_CASH, B_REPORT], [B_EXPENSE, B_SERVICES], [B_MARKET, B_STOCK],
                                             [B_BACK]]),
     B_SEC_ADM: ("🏢 <b>Boshqaruv bo'limi</b>", [[B_STAFF, B_GROUPS], [B_TASK_NEW, B_TASKS_ALL], [B_LEADS, B_DELEGATE],
