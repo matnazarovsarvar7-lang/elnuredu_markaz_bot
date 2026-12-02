@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeybo
 from sqlalchemy.orm import selectinload
 
 from app import services as S
+from app.bot import keyboards as K
 from app.bot.notify import send
 from app.db.models import Enrollment
 from app.db.session import Session
@@ -43,6 +44,7 @@ async def _list(who) -> tuple[str, IM]:
 
 
 @router.message(Command("natijalar"))
+@router.message(F.text == K.B_RESULTS)
 async def natijalar(m: Message) -> None:
     async with Session() as s:
         who = await S.who_by_tg(s, m.from_user.id)
@@ -90,7 +92,7 @@ async def _card(c: CallbackQuery, eid: int) -> None:
         text = f"🎓 <b>{e.student.full_name}</b> · {e.group.name}\nNatija: {S.OUTCOME_LABEL.get(e.outcome or '', '—')}"
     await c.message.edit_text(text, reply_markup=IM(inline_keyboard=[
         [IB(text="🎓 Sertifikat oldi — muvaffaqiyatli tugatdi", callback_data=f"ocy:{eid}")],
-        [IB(text="❌ Sertifikat olmadi", callback_data=f"ocn:{eid}")],
+        [IB(text="❌ Olmadi / imtihon topshirmadi", callback_data=f"ocn:{eid}")],
         [IB(text="⬅️ Ro'yxat", callback_data="ocs:0")]]))
 
 
