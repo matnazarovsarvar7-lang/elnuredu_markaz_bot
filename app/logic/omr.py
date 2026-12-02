@@ -196,6 +196,19 @@ def _labels(kind: str, nb: int) -> str:
     return "ABCDEF"[:nb] if kind == "t" else "123456789"[:nb]
 
 
+def decide_parts(fills: list[float]) -> tuple[str, bool]:
+    """«Qismli» (a, b…) ochiq savol: har doiracha alohida — bo'yalgani to'g'ri qism. Belgi: bo'yalganlar SONI ('1'..),
+    hech biri bo'yalmasa '-'. Aniqmi: har doiracha aniq bo'yalgan (≥0.45) yoki aniq bo'sh (<0.30)."""
+    n, sure = 0, True
+    for b in fills:
+        if b >= 0.45:
+            n += 1
+        elif b >= 0.30:
+            sure = False
+            n += b >= 0.38                   # noaniq: taxmin; o'qituvchi tasdiqlaydi
+    return (str(n) if n else "-"), sure
+
+
 def _qr_tries(flat) -> str:
     """Tekislangan varaqda QR o'z joyida turadi: o'sha qismni kesib, kattalashtirib, bir necha usulda o'qiymiz."""
     qx, qy, qs = QR
@@ -292,7 +305,7 @@ def read_sheet2(data: bytes) -> OmrResult2:
     for i, row in enumerate(g["rows"], 1):
         kind, nb = g["kinds"][i - 1]
         f = fills_of(row, g["r"], row[0][0], row[-1][0], row[0][1])
-        ch, sure = decide_k(f, _labels(kind, nb))
+        ch, sure = decide_parts(f) if kind == "q" else decide_k(f, _labels(kind, nb))
         answers.append(ch)
         if not sure:
             unsure.append(i)

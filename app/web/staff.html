@@ -958,9 +958,10 @@ async function tsReq(gid) {
   const r = await api('/o/api/st/t/roster', {gid: TSR.gid}); TSR.ro = r.ok ? r : {err: r.error || 'Xatolik'}; render();
 }
 async function tsExam(eid) {
-  TSR.eid = +eid; TSR.pick = null; if (!TSR.eid) { render(); return; }
-  const r = await api('/o/api/st/t/roster', {gid: TSR.gid, eid: TSR.eid}); if (r.ok) { r.exams = TSR.ro.exams; TSR.ro = r; } else TS.err = r.error || 'Xatolik'; render();
+  TSR.eid = +eid; TSR.pick = null; render();
+  const r = await api('/o/api/st/t/roster', TSR.eid ? {gid: TSR.gid, eid: TSR.eid} : {gid: TSR.gid}); if (r.ok) { r.exams = TSR.ro.exams; TSR.ro = r; } else TS.err = r.error || 'Xatolik'; render();
 }
+function tsAll(on) { TSR.pick = on ? new Set(TSR.ro.students.filter((x) => !x.taken).map((x) => x.id)) : new Set(); render(); }
 function tsPick(id, on) { if (!TSR.pick) TSR.pick = new Set(TSR.ro.students.filter((x) => !x.taken).map((x) => x.id)); on ? TSR.pick.add(id) : TSR.pick.delete(id); }
 async function tsFiles(inp) {
   for (const f of Array.from(inp.files || [])) {
@@ -975,8 +976,8 @@ async function tsSend() {
   if (!R.gid || R.topic.trim().length < 3 || !(+R.n >= 5 && +R.n <= 60)) { tsNote('', 'Guruh, mavzu (kamida 3 harf) va savollar soni (5–60) kerak.'); return; }
   const avail = R.ro && R.ro.students ? R.ro.students.filter((x) => !x.taken).map((x) => x.id) : [];
   const chosen = R.pick ? [...R.pick] : avail;
-  if (R.eid && !chosen.length) { tsNote('', 'Hech bir o‘quvchi tanlanmagan.'); return; }
-  const students = R.eid && chosen.length !== (R.ro.students || []).length ? chosen : null;
+  if (!chosen.length) { tsNote('', 'Hech bir o‘quvchi tanlanmagan.'); return; }
+  const students = chosen.length !== ((R.ro && R.ro.students) || []).length ? chosen : null;
   ask('Test so‘rovi rahbarga yuborilsinmi?', async () => {
     TS.busy = true; TS.err = ''; render();
     try {
@@ -1061,12 +1062,13 @@ function vTst() {
     const R = TSR, ro = R.ro && !R.ro.err ? R.ro : null;
     const gsel = `<select onchange="tsReq(this.value)" style="${inp}"><option value="">Guruhni tanlang…</option>${TS.data.groups.map((g) => `<option value="${g.g}" ${R.gid === g.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
     const esel = ro ? `<select onchange="tsExam(this.value)" style="${inp}"><option value="">Nazoratsiz (sanani o‘zim yozaman)</option>${ro.exams.map((e) => `<option value="${e.eid}" ${R.eid === e.eid ? 'selected' : ''}>${esc(e.label)} · testi bor: ${e.taken}/${e.total}</option>`).join('')}</select>` : '';
-    const stu = ro && R.eid ? `<div class="k" style="margin-top:12px">Kimga${ro.whole ? ' (butun guruhga test so‘ralgan)' : ''}</div>${ro.students.map((x) => `<label class="row" style="${x.taken ? 'opacity:.5' : ''}"><span>${esc(x.name)}${x.taken ? ' · testi bor' : ''}</span><input type="checkbox" ${x.taken ? 'disabled' : (!R.pick || R.pick.has(x.id) ? 'checked' : '')} onchange="tsPick(${x.id}, this.checked)"></label>`).join('')}` : '';
+    const nPick = ro ? (R.pick ? R.pick.size : ro.students.filter((x) => !x.taken).length) : 0;
+    const stu = ro && ro.students.length ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><div class="k" style="margin:0">Kimga${ro.whole ? ' (butun guruhga test so‘ralgan)' : ''} · ${nPick}/${ro.students.length}</div><div style="display:flex;gap:6px"><button class="chip" onclick="tsAll(true)">Hammasi</button><button class="chip" onclick="tsAll(false)">Hech kim</button></div></div>${ro.students.map((x) => `<label class="row" style="${x.taken ? 'opacity:.5' : ''}"><span>${esc(x.name)}${x.taken ? ' · testi bor' : ''}</span><input type="checkbox" ${x.taken ? 'disabled' : (!R.pick || R.pick.has(x.id) ? 'checked' : '')} onchange="tsPick(${x.id}, this.checked)"></label>`).join('')}` : '';
     const fl = R.files.map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" onclick="tsRm(${i})">Olib tashlash</button></div>`).join('');
     return `${note}${bk}<section class="card"><div class="k">Test so‘rash</div>${gsel}${esel}${stu}
       <input value="${esc(R.topic)}" oninput="TSR.topic=this.value" placeholder="Mavzu (masalan: Kvadrat tenglamalar)" style="${inp}">
       <input value="${R.n}" inputmode="numeric" oninput="TSR.n=this.value.replace(/\\D/g,'')" placeholder="Savollar soni (5–60)" style="${inp}">
-      ${R.eid ? '' : `<input type="date" value="${esc(R.planned)}" oninput="TSR.planned=this.value" style="${inp}"><div class="sub">Nazorat sanasi (ixtiyoriy)</div>`}
+      ${R.eid ? '' : `<input type="date" value="${esc(R.planned)}" oninput="TSR.planned=this.value" style="${inp};box-sizing:border-box;max-width:100%;min-width:0;display:block;-webkit-appearance:none;appearance:none;height:50px"><div class="sub">Nazorat sanasi (ixtiyoriy)</div>`}
       <div class="sub" style="margin-top:8px">Mavzu rasmi yoki PDF (kitob sahifalari) — ixtiyoriy, 6 tagacha.</div>${fl}
       <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer;margin-top:8px">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="tsFiles(this)"></label>
       <button class="btn" style="margin-top:12px;${gold}" ${d} onclick="tsSend()">Rahbarga yuborish</button></section>`;

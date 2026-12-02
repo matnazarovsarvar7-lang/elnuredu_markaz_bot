@@ -341,8 +341,13 @@ async def got_title(m: Message, state: FSMContext) -> None:
             [IB(text=v[0], callback_data=f"mqk:{k}")] for k, v in EXT_FORMATS.items()]))
     if w.get("kind") == "nazorat":
         btns = [IB(text=f"{n} ta savol", callback_data=f"mqf:n{n}") for n in (10, 15, 20, 25, 30, 35, 40, 50)]
-        return await m.answer("Testda nechta savol bor? (har biri A–D, 1 ball)", reply_markup=IM(
-            inline_keyboard=_rows(btns, 4) + [[IB(text="✏️ Boshqa format (yozma, A–E, ball…)", callback_data="mqf:own")]]))
+        return await m.answer("Testda nechta savol bor? (har biri A–D, 1 ball)\n"
+                              "<i>Milliy sertifikat (35 yopiq + 10 ochiq) bo'lsa — pastdagi tugmani bosing.</i>",
+                              reply_markup=IM(inline_keyboard=[[IB(text="🏅 Milliy sertifikat (matematika: 35 yopiq + 10 ochiq)",
+                                                                   callback_data="mqf:ms")]]
+                                              + _rows(btns, 4)
+                                              + [[IB(text="📋 Boshqa tayyor formatlar (bio, ona tili, DTM, CEFR…)", callback_data="mqf:more")],
+                                                 [IB(text="✏️ Boshqa format (yozma, A–E, ball…)", callback_data="mqf:own")]]))
     btns = [IB(text=v[0], callback_data=f"mqf:{k}") for k, v in M.PRESETS.items() if k != "oddiy"]
     btns.append(IB(text="✏️ O'z formatim", callback_data="mqf:own"))
     await m.answer("Imtihon formati:", reply_markup=IM(inline_keyboard=_rows(btns)))
@@ -353,6 +358,7 @@ OWN_HELP = ("✏️ Formatni shu namunadek yozing (har qator — bitta bo'lim):\
             "Writing | baho 75\nnatija: ball\ndaraja: 85 A'lo; 70 Yaxshi; 55 Qoniqarli</code>\n\n"
             "• <b>test K</b> — K ta variant (A..F), oxirgi raqam — 1 to'g'ri javob bali\n"
             "• <b>yozma M</b> — ochiq savol: o'qituvchi varaqda 0..M ball belgilaydi\n"
+            "• <b>qism M</b> — ochiq savol M qismdan (a, b…): o'qituvchi to'g'ri qismlarni alohida bo'yaydi\n"
             "• <b>baho M</b> — varaqda yo'q, ballni botga yozasiz (Writing/Speaking)\n"
             "• <b>natija</b>: ball, foiz, shkala 75, cefr yoki ielts\n• <b>daraja</b> — ixtiyoriy")
 
@@ -362,6 +368,9 @@ async def got_format(c: CallbackQuery, state: FSMContext) -> None:
     key = c.data.split(":")[1]
     w = (await state.get_data()).get("w") or {}
     await c.answer()
+    if key == "more":
+        btns = [IB(text=v[0], callback_data=f"mqf:{k}") for k, v in M.PRESETS.items() if k not in ("oddiy", "ms")]
+        return await c.message.answer("Imtihon formati:", reply_markup=IM(inline_keyboard=_rows(btns)))
     if key == "own":
         await state.set_state(Mc.spec)
         txt = OWN_HELP
@@ -376,7 +385,10 @@ async def got_format(c: CallbackQuery, state: FSMContext) -> None:
     w["spec"] = sp.to_text()
     await state.update_data(w=w)
     await c.message.answer(sp.summary() + ("\n\n<i>Milliy sertifikatda rasmiy ball Rasch modeli bilan hisoblanadi — "
-                                           "bu yerdagi ball taxminiy.</i>" if key == "ms" else ""),
+                                           "bu yerdagi ball taxminiy.</i>\n\n🔑 Kalit faqat <b>1–35</b> yopiq savollar uchun "
+                                           "yoziladi. <b>36–45</b> ochiq savollarni o'qituvchi o'zi tekshiradi va "
+                                           "titulda (a, b doirachalar) faqat <b>to'g'ri bajarilgan qismni</b> bo'yaydi; "
+                                           "bo'yalmagan qism xato hisoblanadi." if key == "ms" else ""),
                            reply_markup=IM(inline_keyboard=[[IB(text="✅ Shu format", callback_data="mqfok")],
                                                             [IB(text="✏️ O'zgartirish", callback_data="mqf:own")]]))
 
@@ -455,7 +467,8 @@ async def got_pdf(m: Message, state: FSMContext, bot: Bot) -> None:
     await m.answer(f"✅ PDF qabul qilindi ({pages or '?'} bet).\n\n🔑 {vl}javob "
                    f"kalitini yuboring — {sp.n_test} ta test savoli uchun.\nIstalgan ko'rinishda: <code>ABCDA…</code> "
                    "yoki <code>1A 2B 3C …</code> (matn yoki .txt fayl)."
-                   + (f"\n<i>Yozma savollar ({sp.n_questions - sp.n_test} ta) uchun harf kerak emas.</i>"
+                   + (f"\n<i>Ochiq/yozma savollar ({sp.n_questions - sp.n_test} ta) uchun kalit kerak emas — ularni o'qituvchi "
+                      f"tekshirib, titulda bo'yaydi.</i>"
                       if sp.n_questions > sp.n_test else ""))
 
 
@@ -990,7 +1003,7 @@ def _valid(sp: M.Spec, answers: str) -> bool:
     if len(answers) != sp.n_questions:
         return False
     for ch, (k, nb) in zip(answers, sp.bubbles()):
-        ok = ("-*?" + (VARS[:nb] if k == "t" else "123456789"[:nb]))
+        ok = ("-*?" + (VARS[:nb] if k == "t" else "123456789"[:nb]))     # 'q' (a, b qismlar): bo'yalganlar soni
         if ch not in ok:
             return False
     return True
@@ -1132,11 +1145,12 @@ async def _resolve_next(msg: Message, state: FSMContext, sid: int, edit: bool) -
         k, labels = _labels(sp, q)
         sec = sp.section_of(q)
         btns = [IB(text=x, callback_data=f"mqua:{z.id}:{q}:{x}") for x in labels]
-        extra = [IB(text="Bo'sh" if k == "t" else "0 ball", callback_data=f"mqua:{z.id}:{q}:-")]
+        extra = [IB(text="Bo'sh" if k == "t" else "Hech biri (0)" if k == "q" else "0 ball", callback_data=f"mqua:{z.id}:{q}:-")]
         if k == "t":
             extra.append(IB(text="Ikkita (xato)", callback_data=f"mqua:{z.id}:{q}:*"))
         text = (f"⚠️ {who} · <b>{q}-savol</b>" + (f" ({sec.name})" if sec else "")
-                + (" — qaysi doiracha bo'yalgan?" if k == "t" else " — o'qituvchi qaysi ballni belgilagan?")
+                + (" — qaysi doiracha bo'yalgan?" if k == "t" else
+                   " — nechta qism (a, b) bo'yalgan?" if k == "q" else " — o'qituvchi qaysi ballni belgilagan?")
                 + f"\nQolgan noaniq: {len(z.unsure)}")
         kb = IM(inline_keyboard=[btns, extra])
         if edit:
@@ -1236,7 +1250,7 @@ async def manual_one(c: CallbackQuery, state: FSMContext) -> None:
     await c.answer()
     ex = "".join("A" if k == "t" else "1" for k, _ in sp.bubbles())
     await c.message.answer(f"✏️ <b>{z.name}</b> ({z.variant}) — {sp.n_questions} ta javobni ketma-ket yozing.\n"
-                           "Test: A–F, yozma: ball raqami (0 — 0 ball), javobsiz: - \n"
+                           "Test: A–F, yozma/ochiq (a, b): to'g'ri qismlar SONI (0 — hech biri), javobsiz: - \n"
                            f"Namuna: <code>{ex[:60]}</code>")
 
 

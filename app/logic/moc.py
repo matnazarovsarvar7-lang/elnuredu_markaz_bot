@@ -13,6 +13,8 @@ Format matni (o'qituvchi o'zi ham yozishi mumkin):
 Bo'lim turlari:
   test K      — K variantli (2..6: A..F) yopiq savol; to'g'ri javob = ball
   yozma M     — ochiq savol: o'qituvchi varaqdagi 1..M doirachadan birini bo'yaydi (0 — hech biri); ball = M × narx
+  qism M      — ochiq savol M qismdan iborat (a, b…): o'qituvchi to'g'ri bajarilgan qismlarning doirachasini bo'yaydi
+                (har biri alohida; ikkalasi ham bo'yalishi mumkin); ball = bo'yalgan qismlar soni × narx
   baho M      — varaqda yo'q: bo'lim balini o'qituvchi botga yozadi (Writing/Speaking: 0..75 yoki IELTS band 0..9)
 """
 from __future__ import annotations
@@ -27,7 +29,7 @@ LETTERS = "ABCDEF"
 @dataclass
 class Section:
     name: str
-    kind: str                 # test | yozma | baho
+    kind: str                 # test | yozma | qism | baho
     n: int = 0                # savollar soni (test/yozma)
     opts: int = 4             # test: variantlar soni
     mx: float = 1             # yozma: 1 savoldagi eng katta belgi; baho: eng katta ball
@@ -36,13 +38,13 @@ class Section:
 
     @property
     def on_sheet(self) -> bool:
-        return self.kind in ("test", "yozma")
+        return self.kind in ("test", "yozma", "qism")
 
     @property
     def max_score(self) -> float:
         if self.kind == "test":
             return self.n * self.pts
-        if self.kind == "yozma":
+        if self.kind in ("yozma", "qism"):
             return self.n * self.mx * self.pts
         return float(self.mx)
 
@@ -73,6 +75,8 @@ class Spec:
                 out += [("t", s.opts)] * s.n
             elif s.kind == "yozma":
                 out += [("y", int(s.mx))] * s.n
+            elif s.kind == "qism":
+                out += [("q", int(s.mx))] * s.n
         return out
 
     def layout(self) -> str:
@@ -96,8 +100,8 @@ class Spec:
         for s in self.sections:
             if s.kind == "test":
                 lines.append(f"{s.start}-{s.start + s.n - 1}: {s.name} | test {s.opts} | {_num(s.pts)}")
-            elif s.kind == "yozma":
-                lines.append(f"{s.start}-{s.start + s.n - 1}: {s.name} | yozma {int(s.mx)} | {_num(s.pts)}")
+            elif s.kind in ("yozma", "qism"):
+                lines.append(f"{s.start}-{s.start + s.n - 1}: {s.name} | {s.kind} {int(s.mx)} | {_num(s.pts)}")
             else:
                 lines.append(f"{s.name} | baho {_num(s.mx)}")
         lines.append("natija: " + ({"shkala": f"shkala {_num(self.scale)}",
@@ -115,6 +119,9 @@ class Spec:
             elif s.kind == "yozma":
                 out.append(f"• {s.start}–{s.start + s.n - 1}: {s.name} — yozma, o'qituvchi 0–{int(s.mx)} "
                            f"belgilaydi, birligi {_num(s.pts)} ball")
+            elif s.kind == "qism":
+                out.append(f"• {s.start}–{s.start + s.n - 1}: {s.name} — ochiq, {int(s.mx)} qismdan (a, b…); o'qituvchi "
+                           f"to'g'ri qismlarni titulda bo'yaydi, har qism {_num(s.pts)} ball")
             else:
                 out.append(f"• {s.name} — o'qituvchi botga yozadi (0–{_num(s.mx)})")
         res = {"ball": f"jami ball (maks. {_num(sum(s.max_score for s in self.sections))})", "foiz": "foiz",
@@ -138,7 +145,7 @@ MS_LEVELS = "70 A+; 65 A; 60 B+; 55 B; 50 C+; 46 C"
 PRESETS: dict[str, tuple[str, str]] = {
     "oddiy": ("📝 Oddiy test", "nom: Test\n1-20: Test | test 4 | 1\nnatija: foiz"),
     "ms": ("🏅 Milliy sertifikat (matematika)", "nom: Milliy sertifikat (matematika)\n1-35: Yopiq savollar | test 4 | 1\n"
-                                   "36-45: Ochiq savollar (a, b) | yozma 2 | 1\nnatija: rasch 75\n"
+                                   "36-45: Ochiq savollar (a, b) | qism 2 | 1\nnatija: rasch 75\n"
                                    f"daraja: {MS_LEVELS}"),
     "msbio": ("🧬 Milliy sertifikat (biologiya)",
               "nom: Milliy sertifikat (biologiya)\n1-32: Yopiq test | test 4 | 1\n33-35: Moslashtirish | yozma 2 | 1\n"
@@ -253,8 +260,8 @@ def parse_spec(text: str) -> Spec:
                 mx = 75.0
             sp.sections.append(Section(name=name[:40], kind="baho", mx=mx, pts=1))
             continue
-        if kind not in ("test", "yozma"):
-            sp.errors.append(f"«{line}» — turi test, yozma yoki baho bo'lishi kerak")
+        if kind not in ("test", "yozma", "qism"):
+            sp.errors.append(f"«{line}» — turi test, yozma, qism yoki baho bo'lishi kerak")
             continue
         if a is None:
             sp.errors.append(f"«{line}» — savollar oralig'ini yozing: 1-30: ...")
@@ -272,11 +279,11 @@ def parse_spec(text: str) -> Spec:
                 k = max(2, min(6, k))
             sp.sections.append(Section(name=name[:40], kind="test", n=n, opts=k, pts=pts, start=a))
         else:
-            mx = int(arg) if arg.isdigit() else 1
+            mx = int(arg) if arg.isdigit() else (2 if kind == "qism" else 1)
             if not 1 <= mx <= 5:
                 sp.errors.append(f"«{line}» — yozma savol uchun 1 dan 5 gacha belgi")
                 mx = max(1, min(5, mx))
-            sp.sections.append(Section(name=name[:40], kind="yozma", n=n, mx=mx, pts=pts, start=a))
+            sp.sections.append(Section(name=name[:40], kind=kind, n=n, mx=mx, pts=pts, start=a))
         nxt = b + 1
     if not sp.sections:
         sp.errors.append("Birorta bo'lim yo'q")
@@ -369,7 +376,7 @@ def score(sp: Spec, key: str, answers: str, baho: dict | None = None) -> dict:
             raw, rmax = ok, s.n
             per_q += [1.0 if answers[q - 1] == key[q - 1] else 0.0 for q in range(s.start, s.start + s.n)]
             pts = ok * s.pts
-        elif s.kind == "yozma":
+        elif s.kind in ("yozma", "qism"):
             vals = [int(answers[q - 1]) if answers[q - 1].isdigit() else 0 for q in range(s.start, s.start + s.n)]
             vals = [min(v, int(s.mx)) for v in vals]
             raw, rmax = sum(vals), s.n * int(s.mx)

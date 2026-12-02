@@ -8,7 +8,7 @@ def test_presets_parse_clean():
         assert M.parse_spec(sp.to_text()).layout() == sp.layout()
     assert M.preset("dtm").n_questions == 90
     assert M.preset("dtm").layout() == "t4x90"
-    assert M.preset("ms").layout() == "t4x35.y2x10"
+    assert M.preset("ms").layout() == "t4x35.q2x10"
 
 
 def test_dtm_scoring_189():
@@ -137,3 +137,60 @@ def test_rasch_uses_written_work():
     r, mc = _response(sp, "A" * 32 + "." * 8, "A" * 40, "x", {"41-topshiriq (yozma ish)": 15})
     assert mc["x:b3"] == 5 and r["x:b3"] in (2, 3)                         # 15/30 → 2.5 → 0..5 toifada 2 yoki 3
     assert "x:b4" not in r                                                  # kiritilmagan — tashlab ketiladi
+
+
+def test_qism_parts_scoring_and_roundtrip():
+    sp = M.preset("ms")
+    assert sp.sections[1].kind == "qism" and sp.n_questions == 45 and sp.n_test == 35
+    assert M.parse_spec(sp.to_text()).layout() == "t4x35.q2x10"
+    key, err = M.parse_key("A" * 35, sp)                    # kalit faqat 1–35 uchun
+    assert not err and key[35:] == "." * 10
+    # 36-savol: faqat bitta qism (B) to'g'ri, 45-savol: bitta qism (A) → 2 ta qism; 40-savol: ikkalasi → +2
+    ans = list("A" * 35 + "-" * 10)
+    ans[35], ans[44], ans[39] = "1", "1", "2"
+    r = M.score(sp, key, "".join(ans))
+    ch = [s for s in r["sections"] if s["kind"] == "qism"][0]
+    assert ch["raw"] == 4 and ch["raw_max"] == 20 and ch["score"] == 4
+    assert r["primary"] == 35 + 4 and r["primary_max"] == 55
+
+
+def test_decide_parts_independent_cells():
+    from app.logic.omr import decide_parts
+    assert decide_parts([0.05, 0.02]) == ("-", True)
+    assert decide_parts([0.02, 0.8]) == ("1", True)         # faqat B
+    assert decide_parts([0.9, 0.7]) == ("2", True)          # ikkalasi ham — «*» emas
+    assert decide_parts([0.9, 0.35])[1] is False            # noaniq — o'qituvchiga so'raladi
+
+
+def test_qism_sheet_renders_and_valid():
+    from app.bot.moc import _valid
+    from app.logic import sheet2 as S2
+    sp = M.preset("ms")
+    pdf = S2.sheets_pdf([S2.Sheet2(1, sp.layout(), "MS", "Ali", "G", "01.12", "K1", "A", "")], "ELNUR")
+    assert pdf.startswith(b"%PDF")
+    assert _valid(sp, "A" * 35 + "12-" + "-" * 7) and not _valid(sp, "A" * 35 + "3" + "-" * 9)
+
+
+import shutil
+import pytest
+
+
+@pytest.mark.skipif(not shutil.which("pdftoppm"), reason="pdftoppm yo'q")
+def test_qism_real_sheet_scan_roundtrip(tmp_path):
+    """Chop etilgan varaq → rasm → o'qish: a/b doirachalar alohida bo'yaladi, ikkalasi ham bo'yalsa «2»."""
+    import subprocess
+    import cv2
+    from app.logic import sheet2 as S2
+    from app.logic.omr import read_sheet2
+    lay = M.preset("ms").layout()
+    (tmp_path / "a.pdf").write_bytes(S2.sheets_pdf([S2.Sheet2(7, lay, "MS", "Ali", "G", "01.12", "K1", "A", "")], "ELNUR"))
+    subprocess.run(["pdftoppm", "-r", "216", "-png", str(tmp_path / "a.pdf"), str(tmp_path / "p")], check=True)
+    img = cv2.imread(str(next(tmp_path.glob("p*.png"))))
+    z, g = 3.0, S2.geom2(lay)
+    for q, j in ((0, 1), (35, 1), (44, 0), (39, 0), (39, 1)):
+        x, y = g["rows"][q][j]
+        cv2.circle(img, (int(x * z), int(y * z)), int(g["r"] * z * 0.8), (0, 0, 0), -1)
+    res = read_sheet2(cv2.imencode(".png", img)[1].tobytes())
+    a = res.answers
+    assert res.seat_id == 7 and a[0] == "B" and a[35] == "1" and a[44] == "1" and a[39] == "2" and a[36] == "-"
+    assert not res.unsure

@@ -300,6 +300,16 @@
     return fills;
   }
 
+  // «qismli» (a, b…) ochiq savol: har doiracha alohida; belgi — bo'yalganlar soni (omr.py decide_parts bilan bir xil)
+  function decideParts(f) {
+    var n = 0, sure = true;
+    for (var i = 0; i < f.length; i++) {
+      if (f[i] >= 0.45) n++;
+      else if (f[i] >= 0.30) { sure = false; if (f[i] >= 0.38) n++; }
+    }
+    return [n ? String(n) : "-", sure];
+  }
+
   function readV2(at, pid, layout, pts) {
     var g = geom2(layout), rows = g.rows, n = rows.length, i, seen = 0, all = 0;
     if (!n) return { pid: pid, error: "marks" };
@@ -314,7 +324,14 @@
     for (i = 0; i < n; i++) {
       var kind = g.kinds[i][0], nb = g.kinds[i][1];
       var labels = kind === "t" ? "ABCDEF".slice(0, nb) : "123456789".slice(0, nb);
-      var d = decideK(fillsAt(at, rows[i], g.r), labels);
+      var fl = fillsAt(at, rows[i], g.r);
+      if (kind === "q") {
+        var dq = decideParts(fl);
+        answers += dq[0];
+        if (!dq[1]) unsure.push(i + 1);
+        continue;
+      }
+      var d = decideK(fl, labels);
       if (d[1]) answers += d[0];
       else { answers += d[0] === "?" ? "?" : (GUESS[d[0]] || "?"); unsure.push(i + 1); }
     }

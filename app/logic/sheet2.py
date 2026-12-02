@@ -124,7 +124,7 @@ def _sheet(c: canvas.Canvas, it: Sheet2, center: str) -> None:
             c.setFont(F, 8)
             c.drawCentredString(bx, Y(by) - 2.8, LETTERS[j])
     r = g["r"]
-    yozma_hint = False
+    yozma_hint = qism_hint = False
     for i, row in enumerate(g["rows"]):
         kind, nb = g["kinds"][i]
         x0, y0 = row[0]
@@ -134,10 +134,16 @@ def _sheet(c: canvas.Canvas, it: Sheet2, center: str) -> None:
             c.setLineWidth(0.9)
             if kind == "y":
                 yozma_hint = True
+            elif kind == "q":
+                qism_hint = True
             c.circle(bx, Y(by), r, stroke=1, fill=0)
             c.setFont(F, max(6.0, r * 0.95))
-            lab = LETTERS[j] if kind == "t" else ("✓" if nb == 1 else str(j + 1))
+            lab = (LETTERS[j] if kind == "t" else "abcdef"[j] if kind == "q" else ("✓" if nb == 1 else str(j + 1)))
             c.drawCentredString(bx, Y(by) - r * 0.34, lab)
+    if qism_hint:
+        c.setFont(F, 7)
+        c.drawString(70, Y(822), "a, b doirachalar (ochiq savollar) — o'qituvchi uchun: to'g'ri bajarilgan qism(lar)ni "
+                                 "bo'yaydi, xato qism bo'sh qoladi. O'quvchi bo'yamaydi.")
     if yozma_hint:
         c.setFont(F, 7)
         c.drawString(70, Y(812), "Raqamli doirachalar (1, 2 …) — o'qituvchi uchun: yozma javob balini bo'yaydi, "
