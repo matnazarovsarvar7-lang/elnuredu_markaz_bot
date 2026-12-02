@@ -176,3 +176,50 @@ async def test_close_notifies_parent_and_profile_and_wall(env):
     async with sess() as s:
         t = await s.get(Test, ids["t"]); gt = await TO.group_topics(s, t)
         assert {x["name"] for x in gt["rows"]} == {"Kasr", "Daraja"}
+
+
+async def test_noshow_gets_zero_and_reopen_clears(env):
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pa, pb = await _pid(sess, ids["ea"]), await _pid(sess, ids["eb"])
+    await TO.begin(2001, pa); await TO.submit(2001, pa, "BBBB")
+    await TO.close_now(bot, 3, ids["t"])                       # pb umuman kirmadi
+    async with sess() as s:
+        p = await s.get(TestPaper, pb); t = await s.get(Test, ids["t"])
+        assert p.answers == "----" and p.correct == 0 and TO.state_of(t, p) == "missed"
+        assert (await TO.progress(s, t))["missed"] == 1 and (await TO.progress(s, t))["done"] == 1
+    items = await (await c.post("/o/api/fam/ot/list", json={"init": _init(3002)})).json()
+    assert items["items"][0]["state"] == "missed" and items["items"][0]["correct"] == 0
+    assert (await TO.begin(3002, pb))["err"]
+    bot.sent.clear(); await TO.finalize_job(bot)
+    assert any("topshirmadi" in x for _, x in bot.sent)                  # ota-onaga 0 haqida xabar
+    # finish_exam: 0 ball bilan yakunlanadi (ogohlantirishsiz)
+    r = await TF.finish_exam(bot, 3, ids["t"])
+    assert r.get("ok"), r
+    async with sess() as s:
+        from app.db.models import ExamResult
+        res = {x.enrollment_id: x.percent for x in (await s.execute(select(ExamResult))).scalars()}
+        assert res[ids["eb"]] == 0.0 and res[ids["ea"]] == 100.0
+
+
+async def test_reopen_removes_zero(env):
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pb = await _pid(sess, ids["eb"])
+    await TO.close_now(bot, 3, ids["t"])
+    assert (await TO.open_online(bot, 3, ids["t"], 30, _close()))["ok"]
+    async with sess() as s:
+        p = await s.get(TestPaper, pb); t = await s.get(Test, ids["t"])
+        assert p.answers is None and p.via is None and TO.state_of(t, p) == "new"
+    assert (await TO.begin(3002, pb))["ok"]
+
+
+async def test_late_submit_ignores_new_answers(env):
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pid = await _pid(sess, ids["ea"])
+    await TO.begin(2001, pid); await TO.save(2001, pid, "BB--")
+    async with sess() as s:
+        p = await s.get(TestPaper, pid); p.started_at = TO.now() - timedelta(minutes=31); await s.commit()
+    r = await TO.submit(2001, pid, "BBBB")                      # muddatdan keyin yangi javoblar bilan
+    assert r["ok"] and r["correct"] == 2

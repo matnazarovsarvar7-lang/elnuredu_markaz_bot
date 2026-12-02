@@ -66,8 +66,8 @@ async def do_open(c: CallbackQuery, bot: Bot) -> None:
         return await c.answer(r["err"], show_alert=True)
     await c.answer("Ochildi")
     await c.message.edit_text(f"🌐 Test #{tid} onlayn ochildi: {m} daqiqa · {close:%d.%m %H:%M} gacha.\n"
-                              f"Xabar yuborildi: {r['sent']} ta (ota-ona/o'quvchi). Topshirmaganlar muddat tugagach "
-                              "saqlangan javoblari bilan avtomatik yakunlanadi.",
+                              f"Xabar yuborildi: {r['sent']} ta (ota-ona/o'quvchi). Kirgan o'quvchining vaqti tugasa "
+                              "saqlangan javoblari bilan avtomatik topshiriladi; muddatgacha kirmaganlarga natija 0 ball qo'yiladi.",
                               reply_markup=IM(inline_keyboard=[[IB(text="📊 Onlayn holat", callback_data=f"tov:{tid}")]]))
 
 

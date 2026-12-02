@@ -1115,7 +1115,7 @@ function vTst() {
     const O = TSO.data; if (!O) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
     if (O.err) return `${note}${bk}<div class="priv"><span>${esc(O.err)}</span></div>`;
     const ST = {new: ['Boshlamadi', ''], going: ['Yechyapti', ''], done: ['Topshirdi', 'g'], missed: ['O‘tkazdi', '']};
-    const form = `<div class="sub" style="margin-top:8px">Test necha daqiqa (5–180) va qachongacha ochiq:</div>
+    const form = `<div class="sub" style="margin-top:8px">1) Kirgandan keyin necha daqiqa (5–180) · 2) Qachongacha ochiq. Vaqtigacha kirmaganlar yoki topshirmaganlar — natija 0 ball (qayta ochsangiz 0 bekor bo‘ladi).</div>
       <input value="${TSO.minutes}" inputmode="numeric" oninput="TSO.minutes=this.value.replace(/\\D/g,'')" style="${inp}">
       <input type="datetime-local" value="${esc(TSO.close)}" oninput="TSO.close=this.value" style="${inp};box-sizing:border-box;max-width:100%;min-width:0;display:block;-webkit-appearance:none;appearance:none;height:50px">
       <button class="btn" style="margin-top:10px;${gold}" ${d} onclick="tsOnOpen()">${O.configured ? 'Muddatni yangilash' : '🌐 Onlayn ochish va xabar yuborish'}</button>`;

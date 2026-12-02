@@ -1464,6 +1464,11 @@ async def finish_exam(bot: Bot, tg: int, tid: int, force: bool = False, skip_uns
     """Nazorat natijalarini yakunlash va ota-onalarga yuborish (bot ham, Mini App ham).
     Qaytaradi: {"err"}, {"warn": "not_ready"|"unsure"|"left", ...} (tasdiq kerak) yoki {"ok", "sent"}."""
     skip_unsure = skip_unsure or force
+    from app import test_online as TO
+    async with Session() as s:                 # muddati o'tgan onlayn testlarni (kirmaganlarga 0) yakunlab olamiz
+        for x in await scope_tests(s, tid):
+            if TO.cfg(x) and not TO.is_open(x):
+                await TO.finalize_test(bot, x.id)
     async with Session() as s:
         t = await s.get(Test, tid)
         ts = await scope_tests(s, tid)

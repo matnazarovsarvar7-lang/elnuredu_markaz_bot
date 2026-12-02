@@ -25,6 +25,7 @@ from app.logic import papers as P
 
 log = logging.getLogger("test_online")
 MIN_MINUTES, MAX_MINUTES = 5, 180
+GRACE_SEC = 20                                   # tarmoq kechikishi uchun
 
 
 def now() -> datetime:
@@ -54,6 +55,8 @@ def deadline(t: Test, p: TestPaper) -> datetime | None:
 def state_of(t: Test, p: TestPaper, at: datetime | None = None) -> str:
     """new | going | done | missed (muddati o'tdi, hech narsa topshirmagan)."""
     at = at or now()
+    if p.via == "missed":                      # muddatida kirmagan — natija 0 qo'yilgan
+        return "missed"
     if p.answers and not p.absent:
         return "done"
     if p.started_at and at < deadline(t, p):
@@ -96,6 +99,9 @@ async def open_online(bot, tg: int, tid: int, minutes: int, close_at: datetime) 
         await S.audit(s, st, "test_online", test=tid, minutes=minutes, close=close_at.isoformat(timespec="minutes"))
         g = await s.get(Group, t.group_id)
         topic, gname = t.topic, g.name
+        for p in ps:                                            # oldin 0 qo'yilganlar — qayta imkoniyat
+            if p.via == "missed":
+                p.answers = p.draft = p.correct = p.started_at = p.submitted_at = p.via = None
         todo = [p for p in ps if not p.answers]
         sids = []
         for p in todo:
@@ -118,7 +124,8 @@ async def _notify_open(bot, sids: list[tuple[int, int]], topic: str, gname: str,
             tgs = list(dict.fromkeys(await S.parent_tg_ids(s, sid)))
             text = (f"📝 <b>Onlayn test</b> · {gname}\n{stu.full_name} uchun yangi test: <b>{topic}</b>\n"
                     f"⏱ {minutes} daqiqa · 📅 {close_at:%d.%m %H:%M} gacha yechish mumkin.\n"
-                    "Boshlagach vaqt to'xtamaydi — tinch joyda, tayyor bo'lganda boshlang. Bitta urinish.")
+                    "Boshlagach vaqt to'xtamaydi — tinch joyda, tayyor bo'lganda boshlang. Bitta urinish.\n"
+                    f"⚠️ {close_at:%d.%m %H:%M} gacha topshirilmasa, natija 0 ball bo'ladi.")
             kb = IM(inline_keyboard=[[IB(text="▶️ Testga o'tish", web_app=WebAppInfo(url=f"{base}?tab=test"))]]) if base else None
             for tgt in tgs:
                 sent += bool(await send(bot, tgt, text, reply_markup=kb))
@@ -146,7 +153,7 @@ async def reset_attempt(tg: int, pid: int) -> dict:
         if not is_open(t):
             return {"err": "Test yopilgan — avval qayta oching."}
         p.started_at = p.submitted_at = p.answers = p.draft = p.correct = None
-        p.via = None
+        p.via, p.leaves = None, 0
         await s.commit()
     return {"ok": True}
 
@@ -209,6 +216,8 @@ async def my_tests(s, tg: int) -> list[dict]:
                 "minutes": int(c["minutes"]), "close": f"{end:%d.%m %H:%M}", "state": stt, "open": is_open(t, at)}
         if stt == "going":
             item["left"] = max(0, int((deadline(t, p) - at).total_seconds()))
+        if stt == "missed":
+            item.update(correct=0, pct=0)
         if stt == "done":
             item.update(correct=p.correct, pct=round(100 * (p.correct or 0) / len(p.key)), review=not is_open(t, at))
         out.append(item)
@@ -283,6 +292,8 @@ async def submit(tg: int, pid: int, answers: str | None = None, leaves: int = 0)
             return {"err": "Bu test allaqachon topshirilgan."}
         n = len(p.key)
         a = _clean(answers, n) if answers is not None else None
+        if p.started_at and now() > deadline(t, p) + timedelta(seconds=GRACE_SEC):
+            a = None                       # muddatdan keyin kelgan javoblar qabul qilinmaydi — faqat oldin saqlangani
         if a is None:
             a = p.draft or "-" * n                         # vaqt tugagan bo'lsa — oxirgi saqlangani
         if not p.started_at:
@@ -304,7 +315,7 @@ async def result_view(tg: int, pid: int) -> dict:
             return {"err": "Test hali topshirilmagan."}
         n = len(p.key)
         out = {"ok": True, "topic": t.topic, "n": n, "correct": p.correct, "pct": round(100 * p.correct / n),
-               "review": not is_open(t)}
+               "review": not is_open(t), "missed": p.via == "missed"}
         if out["review"]:
             out["topics"] = await paper_topics(s, p)
             qs = await _questions(s, p)
@@ -321,7 +332,7 @@ async def _topic_tally(s, papers: list[TestPaper]) -> dict[str, list]:
     qcache: dict[int, dict] = {}
     out: dict[str, list] = defaultdict(lambda: [0, 0])
     for p in papers:
-        if not p.answers or p.absent:
+        if not p.answers or p.absent or p.via == "missed":
             continue
         if p.test_id not in qcache:
             qcache[p.test_id] = {q.qid: q for q in (await s.execute(
@@ -380,6 +391,10 @@ async def finalize_test(bot, tid: int) -> int:
             if p.started_at and not p.answers and at >= deadline(t, p):
                 await _grade(s, p, p.draft or "-" * len(p.key))
                 n += 1
+            elif not p.started_at and not p.answers and not p.absent and not is_open(t, at):
+                # test yopildi, o'quvchi umuman kirmadi — natija 0 (oq varaq)
+                p.answers, p.draft, p.correct, p.via, p.submitted_at, p.unsure = "-" * len(p.key), None, 0, "missed", at, None
+                n += 1
         await s.commit()
     return n
 
@@ -401,8 +416,8 @@ async def finalize_job(bot) -> None:
             for p in ps:
                 e = await s.get(Enrollment, p.enrollment_id)
                 names[p.id] = (await s.get(Student, e.student_id)).full_name
-            done = [p for p in ps if p.answers]
-            miss = [names[p.id] for p in ps if not p.answers]
+            done = [p for p in ps if p.answers and p.via != "missed"]
+            miss = [names[p.id] for p in ps if not p.answers or p.via == "missed"]
             g = await s.get(Group, t.group_id)
             to = await TF._reviewers(s, t)
             t.meta = {**t.meta, "online": {**c, "summary_sent": True}}
@@ -410,8 +425,8 @@ async def finalize_job(bot) -> None:
         avg = round(sum(100 * (p.correct or 0) / len(p.key) for p in done) / len(done)) if done else 0
         text = (f"🌐 <b>Onlayn test yopildi</b> · {g.name} · {t.topic[:40]}\nTopshirdi: {len(done)}/{len(ps)}"
                 + (f" · o'rtacha {avg}%" if done else "")
-                + (f"\n❌ Topshirmagan: {', '.join(miss[:15])}" + (f" va yana {len(miss) - 15}" if len(miss) > 15 else "") if miss else "")
-                + "\n\nTopshirmaganlarga qo'ng'iroq qiling yoki «🌐 Qayta ochish» qiling; natijalar tayyor bo'lgach "
+                + (f"\n❌ Topshirmagan (natija 0): {', '.join(miss[:15])}" + (f" va yana {len(miss) - 15}" if len(miss) > 15 else "") if miss else "")
+                + "\n\nTopshirmaganlarga 0 ball qo'yildi. Sababli bo'lsa «🌐 Qayta ochish» qiling (0 bekor bo'ladi); natijalar tayyor bo'lgach "
                   "nazoratni yakunlang (📷 Skaner/Test menyusi → ✅ Yakunlash).")
         for tgt in to:
             await send(bot, tgt, text)
@@ -462,12 +477,18 @@ async def _notify_results(bot, tid: int) -> None:
     async with Session() as s:
         t = await s.get(Test, tid)
         for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == tid))).scalars():
-            if not p.answers or p.absent or p.via != "online":
+            if not p.answers or p.absent or p.via not in ("online", "missed"):
                 continue
             e = await s.get(Enrollment, p.enrollment_id)
             stu = await s.get(Student, e.student_id)
             tp = await paper_topics(s, p)
             n = len(p.key)
+            if p.via == "missed":
+                text = (f"🌐 <b>Onlayn test yopildi</b> · {t.topic[:50]}\n⛔ {stu.full_name} testni muddatida topshirmadi — "
+                        "natija <b>0</b> ball. Sabab bo'lsa, ustozga xabar bering.")
+                for tgt in dict.fromkeys(await S.parent_tg_ids(s, stu.id)):
+                    msgs.append((tgt, text, False))
+                continue
             text = (f"🌐 <b>Onlayn test yopildi</b> · {t.topic[:50]}\n{stu.full_name}: <b>{p.correct} / {n}</b> "
                     f"({round(100 * p.correct / n)}%)")
             if tp["strong"]:
@@ -475,6 +496,6 @@ async def _notify_results(bot, tid: int) -> None:
             if tp["weak"]:
                 text += "\n🎯 Takrorlash kerak: " + ", ".join(tp["weak"][:4])
             for tgt in dict.fromkeys(await S.parent_tg_ids(s, stu.id)):
-                msgs.append((tgt, text))
-    for tgt, text in msgs:
-        await send(bot, tgt, text, reply_markup=kb)
+                msgs.append((tgt, text, True))
+    for tgt, text, with_kb in msgs:
+        await send(bot, tgt, text, **({"reply_markup": kb} if with_kb else {}))

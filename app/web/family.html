@@ -263,10 +263,10 @@ function vTest(k) {
   if (!mine.length) return `<section class="card"><div class="k">Onlayn testlar</div><div class="sub">Hozircha ochiq test yo‘q. Ustoz test ochsa, bu yerda va botda xabar keladi.</div></section>`;
   const card = (x) => {
     const st = {new: ['Boshlanmagan', ''], going: ['Davom etyapti', ''], done: ['Topshirildi', 'g'], missed: ['Muddati o‘tdi', 'r']}[x.state];
-    const act = x.state === 'new' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Testni boshlash</button><div class="sub">Boshlagach ${x.minutes} daqiqa. Bitta urinish — tayyor bo‘lganda boshlang.</div>`
+    const act = x.state === 'new' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Testni boshlash</button><div class="sub">Boshlagach ${x.minutes} daqiqa. Bitta urinish. ${esc(x.close)} gacha boshlamasangiz natija 0 ball bo‘ladi.</div>`
       : x.state === 'going' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Davom etish · ${fmtLeft(x.left)} qoldi</button>`
       : x.state === 'done' ? `<div class="h2">${x.correct} / ${x.n} · ${x.pct}%</div><button class="btn ghost" onclick="otResult(${x.pid})">${x.review ? 'Xatolarni ko‘rish' : 'Natija'}</button>`
-      : '<div class="sub">Bu testni topshirish vaqti tugagan. Ustoz bilan bog‘laning.</div>';
+      : '<div class="h2">0 / ' + x.n + '</div><div class="sub">Test muddatida topshirilmadi — natija 0 ball. Sabab bo‘lsa, ustoz bilan bog‘laning.</div>';
     return `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.group)}</div><span class="badge ${st[1]}">${st[0]}</span></div><div class="h2">${esc(x.topic)}</div><div class="sub">${D.role === 'parent' ? esc(x.name.split(' ')[0]) + ' · ' : ''}${x.n} savol · ${x.minutes} daqiqa · ${esc(x.close)} gacha</div>${act}</section>`;
   };
   return profCard(k.id) + mine.map(card).join('');
@@ -306,6 +306,7 @@ function otBack() { OR = null; OT = null; render(); }
 function vOtResult() {
   if (OR.loading) return '<div class="e-skel card" style="height:160px"></div>';
   if (OR.err) return `<section class="card"><div class="sub">${esc(OR.err)}</div><button class="btn ghost" onclick="otBack()">Orqaga</button></section>`;
+  if (OR.missed) return `<section class="hero e-hero"><div class="hk">${esc(OR.topic)}</div><div style="font:700 44px/1.1 var(--e-serif)">⛔ 0 / ${OR.n}</div><div class="mut">Test muddatida topshirilmadi — natija 0 ball. Sabab bo‘lsa, ustoz bilan bog‘laning.</div></section><button class="btn ghost" onclick="otBack()">Testlarga qaytish</button>`;
   const emo = OR.pct >= 85 ? '🏆' : OR.pct >= 70 ? '👏' : OR.pct >= 50 ? '👍' : '💪';
   const head = `<section class="hero e-hero"><div class="hk">${esc(OR.topic)}</div><div style="font:700 44px/1.1 var(--e-serif)">${emo} ${OR.correct} / ${OR.n}</div><div class="bar"><i style="width:${OR.pct}%"></i></div><div class="mut">${OR.pct}% to‘g‘ri · test topshirildi</div></section>`;
   if (!OR.review) return head + `<section class="card"><div class="sub">To‘g‘ri javoblar va xatolar tahlili test yopilgach ochiladi. Natija ustoz yakunlagach ota-onaga ham yuboriladi.</div><button class="btn ghost" onclick="otBack()">Testlarga qaytish</button></section>`;
