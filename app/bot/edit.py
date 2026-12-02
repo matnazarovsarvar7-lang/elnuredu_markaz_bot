@@ -299,7 +299,7 @@ def _edit_kb(sid: int) -> IM:
         [IB(text="👤 Ism-familiya", callback_data=f"sxn:{sid}"), IB(text="🎓 Sinf", callback_data=f"sxg:{sid}")],
         [IB(text="🏫 Maktab", callback_data=f"sxs:{sid}"), IB(text="📍 Yashash joyi", callback_data=f"sxr:{sid}")],
         [IB(text="🧭 Qayerdan bildi", callback_data=f"sxo:{sid}"), IB(text="📞 Ota-ona raqamlari", callback_data=f"sxp:{sid}")],
-        [IB(text="👪 Ota-ona ismi va ish joyi", callback_data=f"sxq:{sid}")],
+        [IB(text="📱 O'quvchi raqami", callback_data=f"sph:{sid}"), IB(text="👪 Ota-ona ismi, ish joyi", callback_data=f"sxq:{sid}")],
         [IB(text="⬅️ Kartaga qaytish", callback_data=f"st:{sid}")]])
 
 
@@ -313,7 +313,8 @@ async def st_edit_menu(c: CallbackQuery, state: FSMContext) -> None:
     async with Session() as s:
         stu = await s.get(Student, sid)
     await c.answer()
-    await c.message.edit_text(f"✏️ <b>{stu.full_name}</b> — nimani o'zgartiramiz?\n\n"
+    await c.message.edit_text(f"✏️ <b>{stu.full_name}</b> — nimani o'zgartiramiz?\n"
+                              f"📱 O'quvchi raqami: {stu.phone or 'kiritilmagan'}\n\n"
                               "Guruhni almashtirish: kartadagi «⚙️ guruh» tugmasi → «🔀 Boshqa guruhga ko'chirish».",
                               reply_markup=_edit_kb(sid))
 
