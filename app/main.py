@@ -166,6 +166,9 @@ async def main() -> None:
     top = Router()
     top.message.register(start_handler, CommandStart())
     dp.include_router(top)
+    from app.bot import nav
+    nav.setup(dp, bot)
+    dp.include_router(nav.router)
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)
     dp.include_router(onboard_router)
