@@ -49,6 +49,14 @@
 .dot.a{background:var(--e-soft)}.dot.cur{border-color:var(--e-primary);box-shadow:0 0 0 2px var(--e-primary)}
 .solvebar{position:sticky;top:0;z-index:5;margin:-16px -16px 8px;padding:12px 16px;background:var(--e-hero1);color:var(--e-hero-ink);display:flex;align-items:center;gap:10px}
 .solvebar .t{flex:1;min-width:0;font:600 15px var(--e-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.otbig{position:relative;overflow:hidden;border-radius:24px;padding:20px 18px;margin:0 0 14px;background:linear-gradient(135deg,var(--e-hero1),var(--e-hero2,var(--e-hero1)));color:var(--e-hero-ink);border:2px solid var(--e-accent);box-shadow:0 8px 26px rgba(233,162,59,.28)}
+.otbig .big{font:700 26px/1.15 var(--e-serif);margin:6px 0 4px}.otbig .pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--e-accent);margin-right:8px;animation:otp 1.4s infinite}
+@keyframes otp{0%{box-shadow:0 0 0 0 rgba(233,162,59,.7)}100%{box-shadow:0 0 0 12px rgba(233,162,59,0)}}
+.otban{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:10px;margin:-16px -16px 12px;padding:10px 16px;background:var(--e-accent);color:var(--e-accent-ink);font:600 14px var(--e-font);cursor:pointer}
+.otban b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.otban span{flex:none;padding:6px 12px;border-radius:12px;background:var(--e-hero1);color:var(--e-hero-ink)}
+.ndot{position:absolute;top:6px;right:calc(50% - 22px);width:10px;height:10px;border-radius:50%;background:#e5484d;border:2px solid var(--e-card)}
+.sbars{display:flex;gap:6px;align-items:flex-end;height:110px;margin:12px 0 4px}.sbar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.sbar i{display:block;width:100%;border-radius:8px 8px 3px 3px;min-height:4px}.sbar small{font:600 11px var(--e-font);margin-bottom:3px}.sbar em{font:normal 10px var(--e-font);opacity:.7;margin-top:3px}
 .noselect,.noselect *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .wm{position:fixed;inset:0;z-index:50;pointer-events:none}
 .rules li{margin:8px 0;line-height:1.45}
@@ -93,8 +101,12 @@ function vHome(k) {
   const hero = `<section class="hero e-hero">${ny()}<div class="hk">Bugun · ${who}</div>${t}${k.att_pct !== null ? `<div class="bar"><i style="width:${k.att_pct}%"></i></div><div class="mut">Shu oy davomat: ${k.att_pct}%</div>` : '<div class="mut">Shu oy davomat hali yo‘q</div>'}</section>`;
   const pay = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov</div><span class="badge ${k.debt ? 'r' : 'g'}">${k.debt ? 'Qarz bor' : 'To‘langan'}</span></div><div class="h2">${k.debt ? 'Qoldi: ' + som(k.debt) + ((k.debt_months || []).length ? ' (' + k.debt_months.map((x) => x.slice(5) + '.' + x.slice(0, 4)).join(', ') + ' oy uchun)' : '') : 'Bu oy uchun qarz yo‘q'}</div><div class="sub">Summa va tarix faqat siz va markaz xodimlariga ko‘rinadi.</div>${k.debt && D.role === 'parent' ? '<button class="btn gold" onclick="go(\'pay\')">To‘lov chekini yuborish</button>' : ''}</section>`;
   const gr = k.grades.length ? `<section class="card"><div class="k">Oxirgi baholar</div>${k.grades.map((g) => `<div class="row"><span>${esc(g.g)}</span><span class="sub">${esc(g.d)}</span></div>`).join('')}</section>` : '';
-  const ot = otTodo().filter((x) => D.kids.length < 2 || x.kid === k.id), otc = ot.length ? `<section class="card" style="border-color:var(--e-accent)"><div class="row" style="border:0;min-height:0"><div class="k">Onlayn test</div><span class="badge">${ot.length} ta kutmoqda</span></div><div class="h2">${esc(ot[0].topic)}</div><div class="sub">${esc(ot[0].close)} gacha · ${ot[0].minutes} daqiqa</div><button class="btn gold" onclick="go('test')">Testlarga o‘tish</button></section>` : '';
-  return hero + otc + pay + gr + `<section class="card"><div class="row" style="border:0"><div><div class="k">Coin</div><div class="h2">${k.coins}</div></div><span style="color:var(--gold-d)">${ic('shield')}</span></div></section>`
+  const ot = otTodo().filter((x) => D.kids.length < 2 || x.kid === k.id);
+  const otc = ot.map((x) => `<section class="otbig"><div class="hk"><span class="pulse"></span>ONLAYN TEST · ${esc(x.group)}</div><div class="big">${esc(x.topic)}</div>
+    <div class="mut">${D.role === 'parent' ? esc(x.name.split(' ')[0]) + ' · ' : ''}${x.n} savol · ${x.minutes} daqiqa · yopilishga ${otFmtIn(x.close_in)} qoldi</div>
+    <button class="btn gold" style="margin-top:14px;font-size:18px;min-height:56px" onclick="otJump(${x.pid}, '${x.state}')">${x.state === 'going' ? '▶️ Davom etish · ' + fmtLeft(x.left) : '▶️ Testni boshlash'}</button>
+    <div class="mut" style="margin-top:8px;font-size:12px">${esc(x.close)} gacha topshirilmasa natija 0 ball bo‘ladi</div></section>`).join('');
+  return otc + hero + statsCard(k.id, false) + pay + gr + `<section class="card"><div class="row" style="border:0"><div><div class="k">Coin</div><div class="h2">${k.coins}</div></div><span style="color:var(--gold-d)">${ic('shield')}</span></div></section>`
     + `<div class="priv">${ic('shield')}<span>${D.role === 'parent' ? 'Farzandingiz ma’lumotlari faqat siz, farzandingiz va markaz xodimlariga ko‘rinadi.' : 'Ma’lumotlaringiz faqat sizga, ota-onangizga va markaz xodimlariga ko‘rinadi.'}</span></div>`;
 }
 function vAtt(k) {
@@ -247,14 +259,30 @@ function mt(s) {
   return out + esc(s.slice(last));
 }
 const cleanSvg = (v) => String(v || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/javascript:/gi, '');
-async function loadProf(kidId) { if (OP[kidId] !== undefined) return; OP[kidId] = null; const r = await fapi('/o/api/fam/ot/profile', {kid: kidId}); OP[kidId] = r.ok ? r : {err: 1}; if (tab === 'test' && !OS && !OR) render(); }
+async function loadProf(kidId) { if (OP[kidId] !== undefined) return; OP[kidId] = null; const r = await fapi('/o/api/fam/ot/profile', {kid: kidId}); OP[kidId] = r.ok ? r : {err: 1}; if ((tab === 'test' || tab === 'home') && !OS && !OR) render(); }
 const topicBars = (rows) => rows.map((x) => `<div style="margin:8px 0"><div class="row" style="border:0;min-height:0;padding:0"><span style="font-size:14px">${esc(x.name)}</span><span class="mut" style="font-size:13px">${x.ok}/${x.n} · ${x.pct}%</span></div><div class="bar"><i style="width:${x.pct}%;background:${x.pct >= 80 ? 'var(--e-ok)' : x.pct < 50 ? 'var(--e-bad)' : 'var(--e-accent)'}"></i></div></div>`).join('');
 const tpChips = (a, ic_) => a.map((x) => `<span class="badge" style="margin:2px">${ic_} ${esc(x)}</span>`).join('');
-function profCard(kidId) {
-  const P = OP[kidId]; if (P === undefined) { loadProf(kidId); return ''; } if (!P || P.err || !P.rows || !P.rows.length) return '';
-  return `<section class="card"><div class="k">Kuchli va zaif mavzular</div><div class="sub">${P.tests} ta test · o‘rtacha ${P.avg}%</div>${P.strong.length ? `<div style="margin-top:8px"><b style="font-size:14px">💪 Kuchli</b><div>${tpChips(P.strong, '')}</div></div>` : ''}${P.weak.length ? `<div style="margin-top:8px"><b style="font-size:14px">🎯 Takrorlash kerak</b><div>${tpChips(P.weak, '')}</div></div>` : ''}<details style="margin-top:10px"><summary class="sub">Barcha mavzular</summary>${topicBars(P.rows)}</details></section>`;
+function statsCard(kidId, full) {
+  const P = OP[kidId]; if (P === undefined) { loadProf(kidId); return ''; }
+  if (!P || P.err || !P.tests) return full ? '<section class="card"><div class="k">Test statistikasi</div><div class="sub">Birinchi testni topshirgach, bu yerda natijalaringiz, o‘sish va mavzular bo‘yicha kuchli/zaif tomonlar chiqadi.</div></section>' : '';
+  const col = (p) => (p >= 80 ? 'var(--e-ok)' : p < 50 ? 'var(--e-bad)' : 'var(--e-accent)');
+  const tr = P.trend === null ? '' : P.trend > 0 ? `<span class="badge g">▲ +${P.trend}%</span>` : P.trend < 0 ? `<span class="badge r">▼ ${P.trend}%</span>` : '<span class="badge">▬ barqaror</span>';
+  const bars = P.history.map((h) => `<div class="sbar"><small>${h.pct}</small><i style="height:${Math.max(4, h.pct)}%;background:${col(h.pct)}"></i><em>${esc(h.d)}</em></div>`).join('');
+  return `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">📊 Test statistikasi</div>${tr}</div>
+    <div style="display:flex;gap:18px;margin-top:6px"><div><div style="font:700 38px/1 var(--e-serif)">${P.avg}%</div><div class="sub">o‘rtacha</div></div><div><div style="font:700 38px/1 var(--e-serif)">${P.best}%</div><div class="sub">eng yaxshi</div></div><div><div style="font:700 38px/1 var(--e-serif)">${P.tests}</div><div class="sub">ta test</div></div></div>
+    <div class="sbars">${bars}</div>
+    ${P.strong.length ? `<div style="margin-top:10px"><b style="font-size:14px">💪 Kuchli mavzular</b><div>${tpChips(P.strong, '')}</div></div>` : ''}${P.weak.length ? `<div style="margin-top:10px"><b style="font-size:14px">🎯 Takrorlash kerak</b><div>${tpChips(P.weak, '')}</div></div>` : ''}
+    ${full && P.rows.length ? `<details style="margin-top:10px"><summary class="sub">Barcha mavzular</summary>${topicBars(P.rows)}</details>` : ''}</section>`;
 }
-async function loadOt() { const r = await fapi('/o/api/fam/ot/list', {}); OT = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (tab === 'test' && !OS) render(); else if (tab === 'home') render(); }
+function otFmtIn(s) { s = Math.max(0, s | 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; }
+function otJump(pid, st) { tab = 'test'; OR = null; if (st === 'going') { render(); otStart(pid); } else { render(); otRules(pid); } }
+function otBanner(k) {
+  if (OS || OC || tab === 'test' || tab === 'home') return '';
+  const ot = otTodo().filter((x) => D.kids.length < 2 || x.kid === k.id); if (!ot.length) return '';
+  const x = ot[0];
+  return `<div class="otban" onclick="otJump(${x.pid}, '${x.state}')"><b>🌐 Onlayn test${ot.length > 1 ? ' (' + ot.length + ')' : ''}: ${esc(x.topic)} · ${otFmtIn(x.close_in)} qoldi</b><span>${x.state === 'going' ? 'Davom' : 'Boshlash'}</span></div>`;
+}
+async function loadOt() { const r = await fapi('/o/api/fam/ot/list', {}); OT = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (!OS && !OC && !OR) render(); }
 const otTodo = () => Array.isArray(OT) ? OT.filter((x) => x.state === 'new' || x.state === 'going') : [];
 const fmtLeft = (s) => { s = Math.max(0, s | 0); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 function vTest(k) {
@@ -273,7 +301,7 @@ function vTest(k) {
       : '<div class="h2">0 / ' + x.n + '</div><div class="sub">Test muddatida topshirilmadi — natija 0 ball. Sabab bo‘lsa, ustoz bilan bog‘laning.</div>';
     return `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.group)}</div><span class="badge ${st[1]}">${st[0]}</span></div><div class="h2">${esc(x.topic)}</div><div class="sub">${D.role === 'parent' ? esc(x.name.split(' ')[0]) + ' · ' : ''}${x.n} savol · ${x.minutes} daqiqa · ${esc(x.close)} gacha</div>${act}</section>`;
   };
-  return profCard(k.id) + mine.map(card).join('');
+  return statsCard(k.id, true) + mine.map(card).join('');
 }
 function otRules(pid) { OC = {pid, ok: false}; render(); window.scrollTo(0, 0); }
 function vRules() {
@@ -365,10 +393,9 @@ function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
   if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
-  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk, test: vTest, wall: vWall}[tab])(k);
+  a.innerHTML = otBanner(k) + hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk, test: vTest, wall: vWall}[tab])(k);
   n.classList.toggle('hidden', !!OS);
-  n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk', 'test', 'wall'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk', 'test', 'wall'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')" style="position:relative">${t === 'more' && otTodo().length && tab !== 'test' ? '<i class="ndot"></i>' : ''}${ic(i)}<span>${l}</span></button>`).join('');
 }
 load();
 </script>

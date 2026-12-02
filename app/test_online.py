@@ -225,7 +225,8 @@ async def my_tests(s, tg: int) -> list[dict]:
             continue
         stt = state_of(t, p, at)
         item = {"pid": p.id, "kid": stu.id, "name": stu.full_name, "group": g.name, "topic": t.topic, "n": len(p.key),
-                "minutes": int(c["minutes"]), "close": f"{end:%d.%m %H:%M}", "state": stt, "open": is_open(t, at)}
+                "minutes": int(c["minutes"]), "close": f"{end:%d.%m %H:%M}", "state": stt, "open": is_open(t, at),
+                "close_in": max(0, int((end - at).total_seconds()))}
         if stt == "going":
             item["left"] = max(0, int((deadline(t, p) - at).total_seconds()))
         if stt == "missed":
@@ -380,8 +381,18 @@ async def kid_profile(s, tg: int, sid: int) -> dict:
 async def student_profile(s, sid: int) -> dict:
     ps = list((await s.execute(select(TestPaper).join(Enrollment, Enrollment.id == TestPaper.enrollment_id)
                                .where(Enrollment.student_id == sid, TestPaper.answers.is_not(None)))).scalars())
-    pcts = [100 * (p.correct or 0) / len(p.key) for p in ps if p.key and not p.absent]
+    valid = sorted((p for p in ps if p.key and not p.absent), key=lambda p: p.id)
+    pcts = [100 * (p.correct or 0) / len(p.key) for p in valid]
+    tests = {t.id: t for t in (await s.execute(select(Test).where(Test.id.in_({p.test_id for p in valid})))).scalars()} if valid else {}
+    hist = [{"topic": tests[p.test_id].topic[:40], "pct": round(100 * (p.correct or 0) / len(p.key)),
+             "d": f"{p.submitted_at:%d.%m}" if p.submitted_at else "", "missed": p.via == "missed"} for p in valid[-8:]]
+    last3 = pcts[-3:]
+    trend = None
+    if len(pcts) >= 4:                                   # oxirgi 3 ta o'rtachasi avvalgilardan qancha farq qiladi
+        prev = pcts[:-3]
+        trend = round(sum(last3) / len(last3) - sum(prev) / len(prev))
     return {"ok": True, "tests": len(pcts), "avg": round(sum(pcts) / len(pcts)) if pcts else None,
+            "best": round(max(pcts)) if pcts else None, "history": hist, "trend": trend,
             **_topic_rows(await _topic_tally(s, ps))}
 
 

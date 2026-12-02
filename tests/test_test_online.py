@@ -170,6 +170,9 @@ async def test_close_notifies_parent_and_profile_and_wall(env):
     assert mine and "1 / 4" in mine[0] and "Takrorlash kerak: Daraja" in mine[0]
     r = await (await c.post("/o/api/fam/ot/profile", json={"init": _init(2001), "kid": 1})).json()
     assert r["ok"] and r["tests"] == 1 and r["avg"] == 25
+    assert r["best"] == 25 and r["history"][-1]["pct"] == 25 and r["history"][-1]["topic"] == "Kasrlar" and r["trend"] is None
+    items = await (await c.post("/o/api/fam/ot/list", json={"init": _init(2001)})).json()
+    assert all("close_in" in x for x in items["items"])
     assert (await c.post("/o/api/fam/ot/profile", json={"init": _init(2001), "kid": 2})).status == 409   # boshqa bola
     w = await (await c.post("/o/api/fam/wall", json={"init": _init(2001)})).json()
     assert w["ok"] and w["items"] == []
