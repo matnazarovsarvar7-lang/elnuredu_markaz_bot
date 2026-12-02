@@ -19,7 +19,10 @@ CLOSES = {"h2": "2 soatdan keyin", "d0": "Bugun 23:00", "d1": "Ertaga 23:00", "d
 
 
 def open_kb(tid: int) -> IM:
-    return IM(inline_keyboard=[[IB(text="🌐 Onlayn ochish", callback_data=f"tol:{tid}")]])
+    k = "d0" if TO.now().hour < 21 else "d1"                      # kech bo'lsa — ertaga 23:00 gacha
+    return IM(inline_keyboard=[[IB(text=f"⚡ Tez ochish · 40 daq · {'bugun' if k == 'd0' else 'ertaga'} 23:00 gacha",
+                                   callback_data=f"tod:{tid}:40:{k}")],
+                               [IB(text="🌐 Vaqtni o'zim tanlayman", callback_data=f"tol:{tid}")]])
 
 
 def close_time(key: str, at: datetime | None = None) -> datetime:

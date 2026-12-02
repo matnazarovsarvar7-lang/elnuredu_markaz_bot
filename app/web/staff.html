@@ -951,7 +951,7 @@ let TSU = {tid: 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null
 let TSV = {tid: 0, data: null, note: '', ask: false};
 let TSO = {tid: 0, data: null, minutes: 40, close: ''};
 async function tsOn(tid) {
-  const d = new Date(Date.now() + 86400000); d.setHours(23, 0, 0, 0); const z = (n) => String(n).padStart(2, '0');
+  const d = new Date(Date.now() + (new Date().getHours() < 21 ? 0 : 86400000)); d.setHours(23, 0, 0, 0); const z = (n) => String(n).padStart(2, '0');
   TSO = {tid, data: null, minutes: 40, close: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T23:00`}; TS.view = 'onl'; TS.msg = ''; TS.err = ''; render(); tsOnLoad();
 }
 async function tsOnLoad() { const r = await api('/o/api/st/t/onstat', {tid: TSO.tid}); TSO.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (TS.view === 'onl') render(); }
@@ -1143,7 +1143,7 @@ function vTst() {
     return `${note}${bk}<section class="card"><div class="k">Natijalar · ${esc(E.topic)}</div><div class="sub">Kiritilgan: ${done}/${E.items.length}${E.finished ? ' · yakunlangan' : ''}</div>${E.not_ready.length ? `<div class="sub">Varaqsiz testlar: ${esc(E.not_ready.join(', '))}</div>` : ''}${rows}</section>${w}
       ${E.finished ? '' : `<button class="btn" style="margin-top:6px;${gold}" ${d} onclick="tsFin(false)">Yakunlash va ota-onalarga yuborish</button>`}`;
   }
-  const rows = TS.data.tests.map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
+  const rows = TS.data.tests.map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${x.mode === 'online' && x.status === 'tasdiq' ? '🌐 onlayn · ' : ''}${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
     ${x.note ? `<div class="sub" style="color:var(--e-bad)">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>

@@ -49,6 +49,9 @@
 .dot.a{background:var(--e-soft)}.dot.cur{border-color:var(--e-primary);box-shadow:0 0 0 2px var(--e-primary)}
 .solvebar{position:sticky;top:0;z-index:5;margin:-16px -16px 8px;padding:12px 16px;background:var(--e-hero1);color:var(--e-hero-ink);display:flex;align-items:center;gap:10px}
 .solvebar .t{flex:1;min-width:0;font:600 15px var(--e-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.noselect,.noselect *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wm{position:fixed;inset:0;z-index:50;pointer-events:none}
+.rules li{margin:8px 0;line-height:1.45}
 .tm{font:700 20px var(--e-font);font-variant-numeric:tabular-nums;padding:6px 12px;border-radius:12px;background:rgba(233,162,59,.2)}.tm.low{background:var(--e-bad);color:#fff}
 </style>
 </head>
@@ -230,7 +233,7 @@ function vShop(k) {
     ${m.orders.length ? `<section class="card"><div class="k">Buyurtmalarim</div>${m.orders.map((o) => `<div class="row"><span>${esc(o.name)}</span><span class="sub">${esc(o.st)}</span></div>`).join('')}</section>` : ''}`;
 }
 // ================= Onlayn test =================
-let OT = null, OS = null, OR = null, OP = {}, WL = null;
+let OT = null, OS = null, OR = null, OP = {}, WL = null, OC = null;
 const FR_AUTO = /(?<![\w)²³])((?:\((?:[^()]|\([^()]*\))*\))+|[0-9A-Za-z²³⁴⁵ⁿ√π·.,]+)\s*\/\s*(\((?:[^()]|\([^()]*\))*\)|[0-9A-Za-z²³⁴⁵ⁿ√π·.,]+)/g;
 const FR_ALL = new RegExp('\\[\\[(.+?)\\|(.+?)\\]\\]|' + FR_AUTO.source, 'g');
 const unp = (p) => { p = p.trim(); if (p.startsWith('(') && p.endsWith(')')) { let d = 0; for (let i = 0; i < p.length; i++) { d += p[i] === '(' ? 1 : p[i] === ')' ? -1 : 0; if (d === 0 && i < p.length - 1) return p; } return p.slice(1, -1).trim(); } return p; };
@@ -256,6 +259,7 @@ const otTodo = () => Array.isArray(OT) ? OT.filter((x) => x.state === 'new' || x
 const fmtLeft = (s) => { s = Math.max(0, s | 0); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 function vTest(k) {
   if (OS) return vSolve();
+  if (OC) return vRules();
   if (OR) return vOtResult();
   if (OT === null) { loadOt(); return '<div class="e-skel card" style="height:120px"></div><div class="e-skel card"></div>'; }
   if (!Array.isArray(OT)) return `<div class="empty">${esc(OT.err)}</div>`;
@@ -263,7 +267,7 @@ function vTest(k) {
   if (!mine.length) return `<section class="card"><div class="k">Onlayn testlar</div><div class="sub">Hozircha ochiq test yo‘q. Ustoz test ochsa, bu yerda va botda xabar keladi.</div></section>`;
   const card = (x) => {
     const st = {new: ['Boshlanmagan', ''], going: ['Davom etyapti', ''], done: ['Topshirildi', 'g'], missed: ['Muddati o‘tdi', 'r']}[x.state];
-    const act = x.state === 'new' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Testni boshlash</button><div class="sub">Boshlagach ${x.minutes} daqiqa. Bitta urinish. ${esc(x.close)} gacha boshlamasangiz natija 0 ball bo‘ladi.</div>`
+    const act = x.state === 'new' ? `<button class="btn gold" onclick="otRules(${x.pid})">▶️ Testni boshlash</button><div class="sub">Boshlagach ${x.minutes} daqiqa. Bitta urinish. ${esc(x.close)} gacha boshlamasangiz natija 0 ball bo‘ladi.</div>`
       : x.state === 'going' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Davom etish · ${fmtLeft(x.left)} qoldi</button>`
       : x.state === 'done' ? `<div class="h2">${x.correct} / ${x.n} · ${x.pct}%</div><button class="btn ghost" onclick="otResult(${x.pid})">${x.review ? 'Xatolarni ko‘rish' : 'Natija'}</button>`
       : '<div class="h2">0 / ' + x.n + '</div><div class="sub">Test muddatida topshirilmadi — natija 0 ball. Sabab bo‘lsa, ustoz bilan bog‘laning.</div>';
@@ -271,11 +275,32 @@ function vTest(k) {
   };
   return profCard(k.id) + mine.map(card).join('');
 }
+function otRules(pid) { OC = {pid, ok: false}; render(); window.scrollTo(0, 0); }
+function vRules() {
+  const x = (Array.isArray(OT) ? OT : []).find((i) => i.pid === OC.pid) || {topic: 'Test', minutes: '', n: ''};
+  return `<section class="card"><div class="k">Boshlashdan oldin</div><div class="h2">${esc(x.topic)}</div><div class="sub">${x.n} savol · ${x.minutes} daqiqa. Boshlagach vaqt to‘xtamaydi, urinish bitta.</div>
+    <ul class="rules" style="padding-left:20px;margin:10px 0 0">
+      <li><b>📵 Skrinshot, ekran yozuvi va savollarni rasmga olish TAQIQLANADI.</b> Savollarni boshqalarga yuborish ham mumkin emas.</li>
+      <li>Ekranda <b>ism-familiyangiz suv belgisi</b> bo‘lib turadi — tarqalgan har bir rasm kimdan chiqqani aniq bo‘ladi.</li>
+      <li>Test paytida ilovadan chiqish (boshqa ilova, qo‘ng‘iroq) <b>qayd etiladi</b> va ustozga ko‘rinadi.</li>
+      <li>Tinch joyda, internet barqaror va batareya yetarli bo‘lganda boshlang.</li>
+      <li>Vaqt tugasa, belgilangan javoblar o‘zi topshiriladi.</li></ul>
+    <label style="display:flex;gap:10px;align-items:center;margin:14px 0"><input type="checkbox" onchange="OC.ok=this.checked;render()" ${OC.ok ? 'checked' : ''} style="width:22px;height:22px"><span>Qoidalarni o‘qidim va roziman</span></label>
+    <button class="btn gold" ${OC.ok ? '' : 'disabled'} onclick="const p=OC.pid;OC=null;otStart(p)">Boshlash</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="OC=null;render()">Orqaga</button></section>`;
+}
+function wmark(name) {
+  const e = (s) => String(s).replace(/[<>&"]/g, ''), tx = `${e(name)} · ELNUR EDU`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='150'><text x='10' y='90' transform='rotate(-24 130 75)' font-family='sans-serif' font-size='15' font-weight='700' fill='%23888' fill-opacity='.22'>${tx}</text></svg>`;
+  return `<div class="wm" style="background:url(&quot;data:image/svg+xml;utf8,${encodeURIComponent(svg).replace(/'/g, '%27')}&quot;)"></div>`;
+}
+document.addEventListener('contextmenu', (ev) => { if (OS) ev.preventDefault(); });
+['copy', 'cut', 'dragstart', 'selectstart'].forEach((n) => document.addEventListener(n, (ev) => { if (OS) ev.preventDefault(); }));
 async function otStart(pid) {
   const r = await fapi('/o/api/fam/ot/start', {pid});
   if (!r.ok) { OT = null; alert_(r.error || 'Xatolik'); return; }
   const ans = (r.answers || '').split('').map((c) => (c === '-' ? '' : c));
-  LV = 0; OS = {pid, topic: r.topic, n: r.n, qs: r.questions, ans, i: Math.max(0, ans.findIndex((a) => !a)), end: Date.now() + r.left * 1000, sending: false, confirm: false, msg: ''};
+  const it_ = (Array.isArray(OT) ? OT : []).find((i) => i.pid === pid); LV = 0; OS = {pid, name: it_ ? it_.name : (D.kids[kid] ? D.kids[kid].name : ''), topic: r.topic, n: r.n, qs: r.questions, ans, i: Math.max(0, ans.findIndex((a) => !a)), end: Date.now() + r.left * 1000, sending: false, confirm: false, msg: ''};
   OS.tick = setInterval(otTick, 1000); render(); window.scrollTo(0, 0);
 }
 const alert_ = (m) => { if (tg && tg.showAlert) tg.showAlert(m); else window.alert(m); render(); };
@@ -329,12 +354,12 @@ function vSolve() {
   const dots = OS.ans.map((a, i) => `<button class="dot ${a ? 'a' : ''} ${i === OS.i ? 'cur' : ''}" onclick="otGo(${i})">${i + 1}</button>`).join('');
   const opts = q.options.map((o, j) => { const L = 'ABCD'[j]; return `<button class="opt ${cur === L ? 'on' : ''}" onclick="otPick('${L}')"><b>${L}</b><span>${mt(o)}</span></button>`; }).join('');
   const conf = OS.confirm ? `<div class="priv" style="background:var(--e-warn-bg);flex-direction:column"><span>${miss} ta savolga javob berilmagan. Baribir topshirasizmi?</span><div style="display:flex;gap:8px"><button class="btn gold" onclick="otSubmit(true)">Topshirish</button><button class="btn ghost" onclick="OS.confirm=false;render()">Davom etaman</button></div></div>` : '';
-  return `<div class="solvebar"><div class="t">${esc(OS.topic)}</div><div class="tm" id="tm">${fmtLeft((OS.end - Date.now()) / 1000)}</div></div>
+  return `${wmark(OS.name)}<div class="noselect"><div class="solvebar"><div class="t">${esc(OS.topic)}</div><div class="tm" id="tm">${fmtLeft((OS.end - Date.now()) / 1000)}</div></div>
     <div class="dots">${dots}</div>
     <section class="card"><div class="k">${OS.i + 1} / ${OS.n} savol</div><div class="qtext">${mt(q.text)}</div>${q.fig ? `<div class="fig">${cleanSvg(q.fig)}</div>` : ''}${opts}</section>
     ${OS.msg ? `<div class="priv" style="background:var(--e-bad-bg)"><span>${esc(OS.msg)}</span></div>` : ''}${conf}
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn ghost" ${OS.i === 0 ? 'disabled' : ''} onclick="otGo(${OS.i - 1})">◀ Oldingi</button>${last ? `<button class="btn gold" ${OS.sending ? 'disabled' : ''} onclick="otSubmit(false)">${OS.sending ? 'Yuborilmoqda…' : '✅ Topshirish'}</button>` : `<button class="btn" onclick="otGo(${OS.i + 1})">Keyingi ▶</button>`}</div>
-    <div style="margin-top:10px;text-align:center"><button class="chip" style="min-height:40px" ${OS.sending ? 'disabled' : ''} onclick="otSubmit(false)">Hozir topshirish (${OS.n - miss}/${OS.n} javob)</button></div>`;
+    <div style="margin-top:10px;text-align:center"><button class="chip" style="min-height:40px" ${OS.sending ? 'disabled' : ''} onclick="otSubmit(false)">Hozir topshirish (${OS.n - miss}/${OS.n} javob)</button></div><div class="sub" style="text-align:center;margin-top:10px">📵 Skrinshot taqiqlangan · ism suv belgisi bor · chiqishlar qayd etiladi</div></div>`;
 }
 function render() {
   const k = D.kids[kid];

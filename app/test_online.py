@@ -125,7 +125,9 @@ async def _notify_open(bot, sids: list[tuple[int, int]], topic: str, gname: str,
             text = (f"📝 <b>Onlayn test</b> · {gname}\n{stu.full_name} uchun yangi test: <b>{topic}</b>\n"
                     f"⏱ {minutes} daqiqa · 📅 {close_at:%d.%m %H:%M} gacha yechish mumkin.\n"
                     "Boshlagach vaqt to'xtamaydi — tinch joyda, tayyor bo'lganda boshlang. Bitta urinish.\n"
-                    f"⚠️ {close_at:%d.%m %H:%M} gacha topshirilmasa, natija 0 ball bo'ladi.")
+                    f"⚠️ {close_at:%d.%m %H:%M} gacha topshirilmasa, natija 0 ball bo'ladi.\n"
+                    "📵 Savollarni skrinshot/rasmga olish va tarqatish taqiqlanadi: ekranda ism suv belgisi bor, "
+                    "ilovadan chiqishlar ustozga ko'rinadi.")
             kb = IM(inline_keyboard=[[IB(text="▶️ Testga o'tish", web_app=WebAppInfo(url=f"{base}?tab=test"))]]) if base else None
             for tgt in tgs:
                 sent += bool(await send(bot, tgt, text, reply_markup=kb))
