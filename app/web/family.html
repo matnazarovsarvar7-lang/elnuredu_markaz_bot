@@ -319,7 +319,7 @@ function vRules() {
 }
 function wmark(name) {
   const e = (s) => String(s).replace(/[<>&"]/g, ''), tx = `${e(name)} · ELNUR EDU`;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='150'><text x='10' y='90' transform='rotate(-24 130 75)' font-family='sans-serif' font-size='15' font-weight='700' fill='%23888' fill-opacity='.22'>${tx}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='150'><text x='10' y='90' transform='rotate(-24 130 75)' font-family='sans-serif' font-size='15' font-weight='700' fill='%23888' fill-opacity='.14'>${tx}</text></svg>`;
   return `<div class="wm" style="background:url(&quot;data:image/svg+xml;utf8,${encodeURIComponent(svg).replace(/'/g, '%27')}&quot;)"></div>`;
 }
 document.addEventListener('contextmenu', (ev) => { if (OS) ev.preventDefault(); });
@@ -393,6 +393,7 @@ function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
   if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
+  if (OS) { a.innerHTML = vSolve(); n.classList.add('hidden'); return; }
   a.innerHTML = otBanner(k) + hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk, test: vTest, wall: vWall}[tab])(k);
   n.classList.toggle('hidden', !!OS);
   n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk', 'test', 'wall'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')" style="position:relative">${t === 'more' && otTodo().length && tab !== 'test' ? '<i class="ndot"></i>' : ''}${ic(i)}<span>${l}</span></button>`).join('');

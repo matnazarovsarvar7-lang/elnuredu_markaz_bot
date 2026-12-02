@@ -241,3 +241,23 @@ async def test_unreached_students_reported_and_menu_button(env):
     assert any(b.text == K.B_OTEST for row in K.parent_menu(app=True).keyboard for b in row)
     assert any(b.text == K.B_OTEST for row in K.parent_menu().keyboard for b in row)
     assert any(b.text == K.B_OTEST for row in K.student_menu().keyboard for b in row)
+
+
+async def test_fix_question_after_online_approve_rekeys_papers(env):
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pa = await _pid(sess, ids["ea"])
+    await TO.begin(2001, pa); await TO.submit(2001, pa, "BBBB")           # hammasi to'g'ri (kalit BBBB)
+    r = await TF.fix_question(3, ids["t"], 1, text="Yangi savol?", options=["1", "2", "3", "4"], answer="C")
+    assert r["ok"] and r["papers"] == 2
+    async with sess() as s:
+        p = await s.get(TestPaper, pa)
+        assert p.key == "CBBB" and p.correct == 3                          # javob harfi o'zgardi, ball qayta hisoblandi
+        q = (await s.execute(select(TestQuestion).where(TestQuestion.test_id == ids["t"], TestQuestion.qid == 1))).scalar_one()
+        assert q.text == "Yangi savol?" and q.options == ["1", "2", "3", "4"]
+    assert (await TF.fix_question(4, ids["t"], 1, answer="A"))["err"]       # boshqa ustoz — huquq yo'q
+    assert (await TF.fix_question(3, ids["t"], 1, answer="E"))["err"]
+    assert (await TF.fix_question(3, ids["t"], 1, options=["a", "", "c", "d"]))["err"]
+    async with sess() as s:
+        t = await s.get(Test, ids["t"]); t.printed_at = TO.now(); await s.commit()
+    assert "tahrirlab" in (await TF.fix_question(3, ids["t"], 1, answer="A"))["err"]   # chop etilgan — mumkin emas

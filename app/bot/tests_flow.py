@@ -773,6 +773,50 @@ async def fix_rewrite(m: Message, state: FSMContext) -> None:
     await m.answer(f"✅ #{no} qayta yozildi.", reply_markup=await _rkb(tid))
 
 
+async def fix_question(tg: int, tid: int, qid: int, text: str | None = None, options: list | None = None,
+                       answer: str | None = None) -> dict:
+    """Savolni tuzatish (Mini App): matn, variantlar, to'g'ri javob. Ko'rib chiqish paytida yoki onlayn tasdiqlangan
+    (chop etilmagan) testda — o'quvchilarning kalitlari va ball qayta hisoblanadi."""
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        st = await _staff(s, tg)
+        if not t or not await _can_review(s, st, t):
+            return {"err": "Test topilmadi."}
+        online = (t.meta or {}).get("mode") == "online"
+        if not (t.status == "korib" or (t.status == "tasdiq" and online and not t.printed_at)):
+            return {"err": "Bu testni endi tahrirlab bo'lmaydi (chop etilgan yoki yakunlangan)."}
+        q = (await s.execute(select(TestQuestion).where(TestQuestion.test_id == tid, TestQuestion.qid == qid))).scalar_one_or_none()
+        if not q:
+            return {"err": "Savol topilmadi."}
+        if text is not None:
+            if not text.strip():
+                return {"err": "Savol matni bo'sh."}
+            q.text = text.strip()
+        if options is not None:
+            opts = [str(o).strip() for o in options]
+            if len(opts) != 4 or not all(opts):
+                return {"err": "To'rtta variant (A–D) to'ldirilishi kerak."}
+            q.options = opts
+        if answer is not None:
+            if answer not in ("A", "B", "C", "D"):
+                return {"err": "To'g'ri javob A, B, C yoki D bo'lishi kerak."}
+            q.answer = answer
+        changed = 0
+        for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == tid))).scalars():
+            if qid not in p.qids:
+                continue
+            i = p.qids.index(qid)
+            key = list(p.key)
+            key[i] = "ABCD"[p.perms[i].index("ABCD".index(q.answer))]
+            p.key = "".join(key)
+            if p.answers and not p.absent:
+                p.correct = P.score(p.answers, p.key)
+            changed += 1
+        await S.audit(s, st, "test_tuzatish", test=tid, q=qid, web=True, papers=changed)
+        await s.commit()
+    return {"ok": True, "papers": changed}
+
+
 @router.callback_query(F.data.startswith("trt:"))
 async def return_ask(c: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Fx.note)

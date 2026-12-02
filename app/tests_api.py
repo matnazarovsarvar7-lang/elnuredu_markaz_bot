@@ -85,6 +85,8 @@ async def tlist(req: web.Request) -> web.Response:
                         "can_upload": boss and t.status in ("sorov", "qaytarildi"),
                         "can_cancel": t.status in ("sorov", "qaytarildi") and (boss or t.requested_by == st.id),
                         "can_review": can_review,
+                        "can_edit": bool(t.status == "korib" or (t.status == "tasdiq" and (t.meta or {}).get("mode") == "online"
+                                                                  and not t.printed_at)) and await TF._can_review(s, st, t),
                         "papers": {"done": sum(1 for p in ps if p.answers or p.absent), "total": len(ps)} if ps else None,
                         "finished": fin, "mode": (t.meta or {}).get("mode") or "qogoz",
                         "on": (await TO.progress(s, t)) if t.status == "tasdiq" and (t.meta or {}).get("mode") == "online" else None})
@@ -176,8 +178,22 @@ async def review(req: web.Request) -> web.Response:
         g = await s.get(Group, t.group_id)
         items = [{"qid": q.qid, "v": q.variant, "level": q.level, "text": q.text, "options": q.options, "answer": q.answer,
                   "fig": bool(q.figure)} for q in qs]
+        can_edit = bool(t.status == "korib" or (t.status == "tasdiq" and (t.meta or {}).get("mode") == "online" and not t.printed_at))
     return _ok(id=t.id, group=g.name, topic=t.topic, version=t.version, status=t.status, questions=items,
-               want=(t.meta or {}).get("want") or "")
+               want=(t.meta or {}).get("want") or "", can_edit=can_edit, online=(t.meta or {}).get("mode") == "online")
+
+
+async def qfix(req: web.Request) -> web.Response:
+    """{tid, qid, text?, options?[4], answer?} — savolni tahrirlash."""
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    opts = d.get("options")
+    r = await TF.fix_question(tg, _int(d.get("tid")) or 0, _int(d.get("qid")) or 0,
+                              str(d["text"]) if d.get("text") is not None else None,
+                              opts if isinstance(opts, list) else None,
+                              str(d["answer"]).upper() if d.get("answer") is not None else None)
+    return _ok(papers=r["papers"]) if r.get("ok") else OA._err(r["err"], 409)
 
 
 async def approve(req: web.Request) -> web.Response:
@@ -318,7 +334,7 @@ async def online_reset(req: web.Request) -> web.Response:
 
 
 def add_routes(app: web.Application) -> None:
-    for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review),
+    for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review), ("qfix", qfix),
                      ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
                      ("absent", absent), ("finish", finish), ("online", online_open), ("onstat", online_stat),
                      ("onclose", online_close), ("onreset", online_reset)):

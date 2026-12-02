@@ -950,6 +950,13 @@ let TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', fmt: 'qogoz', files: [
 let TSU = {tid: 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null};
 let TSV = {tid: 0, data: null, note: '', ask: false};
 let TSO = {tid: 0, data: null, minutes: 40, close: ''};
+let TSQ = null;
+async function tsQSave() {
+  if (TS.busy || !TSQ) return; TS.busy = true; TS.err = ''; render();
+  const r = await api('/o/api/st/t/qfix', {tid: TSV.tid, qid: TSQ.qid, text: TSQ.text, options: TSQ.opts, answer: TSQ.answer}); TS.busy = false;
+  if (r.ok) { const q = TSV.data.questions.find((x) => x.qid === TSQ.qid && (x.v || '') === TSQ.v); if (q) { q.text = TSQ.text; q.options = [...TSQ.opts]; q.answer = TSQ.answer; } TS.msg = `#${TSQ.qid} saqlandi ✅` + (r.papers ? ` · ${r.papers} ta o‘quvchi kaliti yangilandi` : ''); TSQ = null; } else TS.err = r.error || 'Xatolik';
+  render();
+}
 async function tsOn(tid) {
   const d = new Date(Date.now() + (new Date().getHours() < 21 ? 0 : 86400000)); d.setHours(23, 0, 0, 0); const z = (n) => String(n).padStart(2, '0');
   TSO = {tid, data: null, minutes: 40, close: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T23:00`}; TS.view = 'onl'; TS.msg = ''; TS.err = ''; render(); tsOnLoad();
@@ -1102,7 +1109,7 @@ function vTst() {
   if (TS.view === 'up') {
     const U = TSU, r = U.res;
     const errs = U.errs && U.errs.length ? `<section class="card"><div class="k">Fayldagi xatolar</div>${U.errs.map((e) => `<div class="sub">• ${esc(e)}</div>`).join('')}</section>` : '';
-    const res = r ? `<section class="card"><div class="k">Yuklandi ✅</div><div class="sub" style="white-space:pre-wrap">${esc(r.summary)}</div>${r.own ? '<div class="sub">O‘z testingiz — tasdiqlandi, varaqlar tayyor.</div>' : `<div class="sub">O‘qituvchiga ko‘rib chiqish uchun yuborildi${r.names && r.names.length ? ': ' + esc(r.names.join(', ')) : ''}.</div>`}</section>` : '';
+    const res = r ? `<section class="card"><div class="k">Yuklandi ✅</div><div class="sub" style="white-space:pre-wrap">${esc(r.summary)}</div>${r.own ? '<div class="sub">O‘z testingiz — tasdiqlandi, varaqlar tayyor.</div>' : `<div class="sub">Ko‘rib chiqish uchun yuborildi${r.names && r.names.length ? ': ' + esc(r.names.join(', ')) : ''}.</div><button class="btn" style="margin-top:10px;${gold}" onclick="tsRev(${r.tid})">👀 Ko‘rib chiqish va tasdiqlash (Oflayn / Onlayn)</button>`}</section>` : '';
     return `${note}${bk}<section class="card"><div class="k">Test faylini yuklash${U.tid ? ' · #' + U.tid : ''}</div><div class="sub">.txt formatdagi test fayli (savollar, variantlar, to‘g‘ri javoblar).</div>
       <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer;margin-top:10px">${U.name ? '✅ ' + esc(U.name) + ' — boshqasi' : '📄 .txt faylni tanlash'}<input type="file" accept=".txt,text/plain" style="display:none" onchange="tsTxt(this)"></label>
       <button class="btn" style="margin-top:10px;${gold}" ${d || !U.text ? 'disabled' : ''} onclick="tsUpSend()">Yuklash</button></section>${errs}${res}`;
@@ -1110,13 +1117,18 @@ function vTst() {
   if (TS.view === 'rev') {
     const V = TSV.data; if (!V) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
     if (V.err) return `${note}${bk}<div class="priv"><span>${esc(V.err)}</span></div>`;
-    const qs = V.questions.map((q) => `<div class="row" style="display:block"><div style="font-size:14px"><b>${q.v ? q.v + '-' : ''}${q.qid}.</b> ${esc(q.text)}${q.fig ? ' 🖼' : ''}</div>${(q.options || []).map((o, i) => `<div class="mut" style="font-size:13px;padding-left:10px;${'ABCDE'[i] === q.answer ? 'color:var(--navy);font-weight:700' : ''}">${'ABCDE'[i]}) ${esc(o)}</div>`).join('')}</div>`).join('');
+    const qed = (q) => `<div class="row" style="display:block"><div class="k">${q.v ? q.v + '-' : ''}${q.qid}-savolni tahrirlash</div>
+      <textarea rows="3" oninput="TSQ.text=this.value" style="${inp};height:auto">${esc(TSQ.text)}</textarea>
+      ${TSQ.opts.map((o, i) => `<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label style="display:flex;align-items:center;gap:6px;flex:none"><input type="radio" name="ans" ${TSQ.answer === 'ABCD'[i] ? 'checked' : ''} onchange="TSQ.answer='${'ABCD'[i]}'" style="width:22px;height:22px"><b>${'ABCD'[i]}</b></label><input value="${esc(o)}" oninput="TSQ.opts[${i}]=this.value" style="${inp};margin:0"></div>`).join('')}
+      <div class="sub">Doira — to‘g‘ri javob. ${V.status === 'tasdiq' ? 'Saqlasangiz, o‘quvchilarning kaliti va balli avtomatik qayta hisoblanadi.' : ''}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="${gold}" ${d} onclick="tsQSave()">Saqlash</button><button class="btn" style="background:transparent;color:var(--navy)" onclick="TSQ=null;render()">Bekor</button></div></div>`;
+    const qs = V.questions.map((q) => (TSQ && TSQ.qid === q.qid && TSQ.v === (q.v || '')) ? qed(q) : `<div class="row" style="display:block"><div style="font-size:14px"><b>${q.v ? q.v + '-' : ''}${q.qid}.</b> ${esc(q.text)}${q.fig ? ' 🖼' : ''}${V.can_edit ? ` <button class="chip" onclick="TSQ={qid:${q.qid},v:'${q.v || ''}',text:${esc(JSON.stringify(q.text))},opts:${esc(JSON.stringify(q.options))},answer:'${q.answer}'};render()">✏️</button>` : ''}</div>${(q.options || []).map((o, i) => `<div class="mut" style="font-size:13px;padding-left:10px;${'ABCDE'[i] === q.answer ? 'color:var(--navy);font-weight:700' : ''}">${'ABCDE'[i]}) ${esc(o)}</div>`).join('')}</div>`).join('');
     const star = (w) => (V.want === w ? ' ⭐' : '');
     const approve = (online) => `<button class="btn" style="${V.want === (online ? 'online' : 'qogoz') ? gold : 'background:transparent;color:var(--navy)'}" ${d} onclick="tsApprove(${online})">${online ? '🌐 ONLAYN' : '📄 OFLAYN'}${star(online ? 'online' : 'qogoz')}<br><span style="font-size:12px;font-weight:500">${online ? 'o‘quvchi ilovada yechadi' : 'admin chop etadi'}</span></button>`;
     const act = V.status === 'korib' ? `<div class="k" style="margin:12px 0 0">Tasdiqlash — qanday o‘tkaziladi?</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">${approve(false)}${approve(true)}</div>
       <button class="btn" style="margin-top:8px;background:transparent;color:var(--navy);width:100%" ${d} onclick="tsReturn()">↩️ Qaytarish</button>
       ${TSV.ask ? `<input value="${esc(TSV.note)}" oninput="TSV.note=this.value" placeholder="Nima to‘g‘rilansin?" style="${inp}"><button class="btn" style="margin-top:8px" ${d} onclick="tsReturn()">Qaytarishni yuborish</button>` : ''}` : '';
-    return `${note}${bk}<section class="card"><div class="k">#${V.id} · ${esc(V.group)} · ${esc(V.topic)}</div><div class="sub">To‘g‘ri javob qalin ko‘rsatilgan. ${V.questions.length} ta savol.</div>${act}</section><section class="card">${qs}</section>`;
+    return `${note}${bk}<section class="card"><div class="k">#${V.id} · ${esc(V.group)} · ${esc(V.topic)}</div><div class="sub">To‘g‘ri javob qalin ko‘rsatilgan. ${V.questions.length} ta savol.${V.can_edit ? ' Xato bo‘lsa, savol yonidagi ✏️ ni bosib tuzating.' : ''}</div>${V.status === 'tasdiq' ? `<div class="sub">Test tasdiqlangan${V.online ? ' (onlayn)' : ''}.</div><button class="btn" style="margin-top:8px;${gold}" onclick="tsOn(${V.id})">🌐 Onlayn ochish / holat</button>` : ''}${act}</section><section class="card">${qs}</section>`;
   }
   if (TS.view === 'onl') {
     const O = TSO.data; if (!O) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
@@ -1145,7 +1157,7 @@ function vTst() {
   }
   const rows = TS.data.tests.map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${x.mode === 'online' && x.status === 'tasdiq' ? '🌐 onlayn · ' : ''}${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
     ${x.note ? `<div class="sub" style="color:var(--e-bad)">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : x.can_edit ? `<button class="chip" onclick="tsRev(${x.id})">✏️ Savollar</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
     <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',fmt:'qogoz',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
     <section class="card"><div class="k">Oxirgi testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>`;
