@@ -213,7 +213,22 @@ async def _student_card(sid: int, role: str) -> tuple[str, IM]:
         rows.append([IB(text="📅 Davomat tarixi (tahrirlash)", callback_data=f"ahs:{sid}")])
     if role in ("rahbar", "admin", "moliya", "oqituvchi"):
         rows += [[IB(text=f"⚙️ {e.group.name}: muzlatish / chiqarish", callback_data=f"en:{e.id}")] for e in enrs]
+    if role in ("admin", "moliya", "rahbar"):
+        rows.append([IB(text="⬅️ Orqaga", callback_data="stm:0")])
     return text, IM(inline_keyboard=rows)
+
+
+@router.callback_query(F.data == "stm:0")
+async def student_menu_back(c: CallbackQuery, state: FSMContext) -> None:
+    """Kartadan orqaga — o'quvchi qidirish menyusiga."""
+    _, role = await _role(c.from_user.id)
+    if role not in ("admin", "moliya", "rahbar"):
+        return await c.answer("Bu bo'lim siz uchun emas.", show_alert=True)
+    await state.set_state(Ed.st_search)
+    await c.answer()
+    await c.message.edit_text("O'quvchi ismidan kamida 2 harf yozing yoki ro'yxatni oching:", reply_markup=IM(inline_keyboard=[
+        [IB(text="📋 Guruh bo'yicha ro'yxat", callback_data="gla")],
+        [IB(text="📥 Barcha o'quvchilar — Excel", callback_data="stx")]]))
 
 
 @router.callback_query(F.data.startswith("st:"))
