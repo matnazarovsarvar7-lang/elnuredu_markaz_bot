@@ -531,8 +531,10 @@ async def up_file(m: Message, state: FSMContext, bot: Bot) -> None:
             "🌐 Onlayn: shaxsiy varaqlar tayyorlanmoqda — keyin ochish tugmasi chiqadi." if d.get("fmt") == "online"
             else "📄 Varaqlar tayyorlanib, adminga chop etishga yuboriladi."))
     else:
-        await m.answer(summary + f"\n\n👀 Ko'rib chiqishga yuborildi ({r['n_review']} ta): " + (", ".join(r["names"]) or "rahbar")
-                       + ".\nO'qituvchi tasdiqlagach varaqlar adminga chop etishga ketadi.")
+        await m.answer(summary + f"\n\n👀 Ko'rib chiqish uchun yuborildi ({r['n_review']} ta): " + (", ".join(r["names"]) or "rahbar")
+                       + ".\n⬇️ Test PDF si shu chatga ham keladi — uning ostida ikkita tugma bor: "
+                       "«📄 OFLAYN» (admin chop etadi) va «🌐 ONLAYN» (o'quvchi ilovada yechadi). Birinchi tasdiqlagan format qoladi.\n"
+                       "Topolmasangiz: «📋 Testlar holati» → «👀 ni ko'rib chiqish».")
 
 
 async def ingest_test_file(bot: Bot, tg: int, text: str, d: dict, report_to: int | None = None) -> dict:
@@ -609,7 +611,7 @@ async def ingest_test_file(bot: Bot, tg: int, text: str, d: dict, report_to: int
         async with Session() as s:
             t = await s.get(Test, tid)
             g = await s.get(Group, t.group_id)
-            for i in dict.fromkeys(x for x in (t.requested_by, g.teacher_id, g.assistant_id) if x):
+            for i in dict.fromkeys(x for x in (t.uploaded_by, t.requested_by, g.teacher_id, g.assistant_id) if x):
                 st2 = await s.get(Staff, i)
                 if st2 and st2.tg_id:
                     names.append(st2.full_name)
@@ -619,16 +621,14 @@ async def ingest_test_file(bot: Bot, tg: int, text: str, d: dict, report_to: int
 
 # ================= 3. Ko'rib chiqish =================
 async def _reviewers(s, t: Test) -> list[int]:
-    """Ko'rib chiquvchilar: so'ragan xodim (har doim), guruh o'qituvchisi va yordamchisi.
-    Faylni yuklagan rahbar o'zi so'ramagan va guruh o'qituvchisi bo'lmasa — unga yuborilmaydi."""
+    """Ko'rib chiquvchilar: faylni yuklagan xodim (rahbar o'zi darrov tasdiqlay oladi), so'ragan xodim,
+    guruh o'qituvchisi va yordamchisi. Kim birinchi tasdiqlasa — shu format."""
     g = await s.get(Group, t.group_id)
-    ids = [x for x in (t.requested_by, g.teacher_id, g.assistant_id) if x]
+    ids = [x for x in (t.uploaded_by, t.requested_by, g.teacher_id, g.assistant_id) if x]
     out: list[int] = []
     for i in dict.fromkeys(ids):
         st = await s.get(Staff, i)
         if not (st and st.tg_id):
-            continue
-        if i == t.uploaded_by and i not in (t.requested_by, g.teacher_id):
             continue
         if st.tg_id not in out:
             out.append(st.tg_id)
