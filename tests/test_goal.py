@@ -152,7 +152,7 @@ async def test_home_before_goal_has_no_path(cli):
     st, d = await _post(cli, "/o/api/home")
     assert st == 200 and d["goal"] is None and d["path"] is None
     assert d["name"] == "Madina Yusupova" and d["ini"] == "MY"
-    assert d["meta"]["subjects"] == ["Matematika"] and not d["meta"]["can_attest"]
+    assert d["meta"]["subjects"] == ["Matematika"] and d["meta"]["can_attest"]
     assert [x["name"] for x in d["meta"]["levels"]] == ["C", "C+", "B", "B+", "A", "A+"]
 
 
@@ -180,7 +180,7 @@ async def test_margin_tip_then_declined(cli):
 async def test_invalid_goals_rejected(cli):
     for g in ({"exam": "milliy", "fan": "Fizika", "level": "A"},            # fan faol emas
               {"exam": "milliy", "fan": "Matematika", "level": "Z"},
-              {"exam": "attest", "level": "oliy"},                          # attestatsiya o'rni yo'q
+              {"exam": "attest", "level": "zzz"},                           # noma'lum toifa
               {}):
         st, d = await _post(cli, "/o/api/goal", goal=g)
         assert st == 400 and not d["ok"]

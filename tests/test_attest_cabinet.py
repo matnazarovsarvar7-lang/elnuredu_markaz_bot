@@ -137,16 +137,12 @@ async def test_att_absent_for_non_teacher(cli):
     assert d.get("ok") is False or d.get("att") is None
 
 
-async def test_staff_teacher_sees_att_section_without_seat(cli, monkeypatch):
+async def test_att_section_open_to_everyone(cli, monkeypatch):
+    """Attestatsiya hamma qatnashchiga ochiq: test o'rni bo'lmasa ham bo'lim bor (toifa tanlanmagan, natija yo'q)."""
     from app.logic import onboard as OB
     async def _has(s, tg): return True
     monkeypatch.setattr(OB, "has", _has)
-    from app.db.models import Staff
-    async with cli.sess() as s:
-        s.add(Staff(full_name="Ustoz Test", tg_id=950, roles="oqituvchi", active=True))
-        s.add(Staff(full_name="Kassir Test", tg_id=951, roles="moliya", active=True))
-        await s.commit()
     _, d = await _p(cli, "/o/api/home", uid=950)
-    assert d["ok"] and d["att"] and d["att"]["cat"] == "" and d["att"]["last"] is None and d["meta"]["can_attest"]
-    _, d2 = await _p(cli, "/o/api/home", uid=951)
-    assert d2["ok"] and d2["att"] is None
+    assert d["ok"] and d["meta"]["can_attest"] and d["att"]["cat"] == "" and d["att"]["last"] is None
+    st, g = await _p(cli, "/o/api/goal", uid=950, goal={"exam": "attest", "level": "ikkinchi"})
+    assert st == 200 and g["goal"]["exam"] == "attest"
