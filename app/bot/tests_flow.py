@@ -610,7 +610,8 @@ async def _reviewers(s, t: Test) -> list[int]:
 
 
 def _review_kb(tid: int) -> IM:
-    return IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"tok:{tid}")],
+    return IM(inline_keyboard=[[IB(text="✅ Tasdiqlash (qog'ozda)", callback_data=f"tok:{tid}")],
+                               [IB(text="🌐 Tasdiqlash — onlayn (ilovada yechiladi)", callback_data=f"toa:{tid}")],
                                [IB(text="✏️ Savolni tuzatish", callback_data=f"tfx:{tid}")],
                                [IB(text="↩️ Izoh bilan qaytarish", callback_data=f"trt:{tid}")]])
 
@@ -776,8 +777,9 @@ async def _can_review(s, st: Staff | None, t: Test | None) -> bool:
     return st.id in (t.requested_by, g.teacher_id, g.assistant_id)
 
 
-async def approve_test(bot: Bot, tg: int, tid: int, report_to: int | None = None) -> dict:
-    """Testni tasdiqlash va varaqlarni tayyorlashga yuborish (bot ham, Mini App ham)."""
+async def approve_test(bot: Bot, tg: int, tid: int, report_to: int | None = None, online: bool = False) -> dict:
+    """Testni tasdiqlash va varaqlarni tayyorlashga yuborish (bot ham, Mini App ham).
+    online=True — chop etilmaydi: o'quvchi testni ilovada yechadi (🌐 Onlayn ochish)."""
     async with Session() as s:
         t = await s.get(Test, tid)
         st = await _staff(s, tg)
@@ -788,7 +790,8 @@ async def approve_test(bot: Bot, tg: int, tid: int, report_to: int | None = None
         if t.status != "korib":
             return {"err": "Test hali ko'rib chiqishga tayyor emas."}
         t.status, t.approved_by = "tasdiq", st.id
-        await S.audit(s, st, "test_tasdiq", test=tid)
+        t.meta = {**(t.meta or {}), "mode": "online" if online else "qogoz"}
+        await S.audit(s, st, "test_tasdiq", test=tid, online=online)
         await s.commit()
     await make_papers(bot, tid, report_to or tg)
     return {"ok": True}
@@ -922,6 +925,12 @@ async def make_papers(bot: Bot, tid: int, report_to: int | None = None) -> None:
     if not booklets:
         if report_to:
             await send(bot, report_to, "Guruhda faol o'quvchi yo'q — varaq tayyorlanmadi.")
+        return
+    if (t.meta or {}).get("mode") == "online":            # chop etilmaydi — onlayn ochiladi
+        if report_to:
+            from app.bot.test_online_bot import open_kb
+            await send(bot, report_to, f"🌐 Test #{tid} tayyor: {len(booklets)} ta o'quvchi uchun shaxsiy varaqlar "
+                       "(savollar va javoblar tartibi har kimda boshqacha). Endi onlayn oching:", reply_markup=open_kb(tid))
         return
     b_pdf = SH.booklets_pdf(booklets, settings.center_name)
     a_pdf = SH.answer_sheets_pdf(sheets_, settings.center_name)
@@ -1433,6 +1442,13 @@ async def finish(c: CallbackQuery, bot: Bot) -> None:
                                    [IB(text="✏️ Noaniqlarni tanlash", callback_data=f"tpe:{r['first']}")],
                                    [IB(text="Baribir yakunlash", callback_data=f"tfin:{tid}:u")]]))
         return
+    if w == "online_open":
+        await c.answer()
+        await c.message.answer(f"🌐 Onlayn test hali ochiq: {r['n']} ta o'quvchi topshirmagan. Muddati tugagach natijalar "
+                               "to'liq bo'ladi. Baribir hozir yakunlaysizmi? (topshirmaganlar «qatnashmadi» bo'ladi)",
+                               reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, yakunlash", callback_data=f"tfin:{tid}:ok")],
+                                                                [IB(text="🌐 Onlayn holat", callback_data=f"tov:{tid}")]]))
+        return
     if w == "left":
         await c.message.answer(f"⚠️ {r['n']} ta o'quvchining javobi kiritilmagan. Ular «qatnashmadi» deb "
                                "hisoblanadi. Davom etamizmi?",
@@ -1459,6 +1475,9 @@ async def finish_exam(bot: Bot, tg: int, tid: int, force: bool = False, skip_uns
         if not_ready:
             return {"warn": "not_ready",
                     "text": ", ".join(f"#{x.id} {x.topic[:30]} ({ST.get(x.status, x.status)})" for x in not_ready)}
+        from app import test_online as TO
+        if any(TO.is_open(x) for x in ts) and not force:
+            return {"warn": "online_open", "n": sum(1 for p in ps if not p.answers)}
         uns = [p for p in ps if _uns(p)]
         if uns and not skip_unsure:
             return {"warn": "unsure", "n": len(uns), "first": uns[0].id}
@@ -1582,6 +1601,9 @@ async def tests_list(c: CallbackQuery) -> None:
         done, total, fin, eid = prog[t.id]
         if fin:
             kb.append([IB(text=f"📊 #{t.id} natijalari", callback_data=f"exv:{eid}")])
+        elif (t.meta or {}).get("mode") == "online":
+            kb.append([IB(text=f"🌐 #{t.id} onlayn holati", callback_data=f"tov:{t.id}")])
+            kb.append([IB(text=f"📷 #{t.id} ni tekshirish / yakunlash", callback_data=f"tme:{t.id}")])
         else:
             kb.append([IB(text=f"📷 #{t.id} ni tekshirish (skaner)", callback_data=f"tme:{t.id}")])
     await c.message.answer("📋 <b>Testlar</b>\n" + "\n".join(lines), reply_markup=IM(inline_keyboard=kb) if kb else None)

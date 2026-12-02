@@ -393,6 +393,10 @@ class TestPaper(Base):
     entered_by: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
     scanned: Mapped[bool] = mapped_column(Boolean, default=False)
     unsure: Mapped[list | None] = mapped_column(JSON)          # skaner aniqlay olmagan savollar raqami (1 dan)
+    via: Mapped[str | None] = mapped_column(String(10))         # online | None (qog'oz: skaner/qo'lda)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)   # online: boshlagan vaqt (mahalliy)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    draft: Mapped[str | None] = mapped_column(String(100))     # online: tugallanmagan javoblar (har belgilashda saqlanadi)
 
 
 class Freeze(Base):

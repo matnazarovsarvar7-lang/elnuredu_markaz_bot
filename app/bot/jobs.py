@@ -166,6 +166,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     attwatch.register(sch, bot)
     from app.bot import outcome
     outcome.register(sch, bot)
+    from app import test_online
+    test_online.register(sch, bot)
     from app.bot.lesson_nudge import lesson_nudge_job
     sch.add_job(lesson_nudge_job, "cron", minute="*/5", args=[bot])
     sch.add_job(evening_report, "cron", hour=21, minute=0, args=[bot])

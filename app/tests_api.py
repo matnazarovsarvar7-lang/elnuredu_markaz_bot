@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from app import online_api as OA
 from app import services as S
+from app import test_online as TO
 from app import upload_api as UP
 from app.bot import tests_flow as TF
 from app.db.models import Enrollment, Exam, Group, Student, Test, TestPaper, TestQuestion
@@ -85,7 +86,8 @@ async def tlist(req: web.Request) -> web.Response:
                         "can_cancel": t.status in ("sorov", "qaytarildi") and (boss or t.requested_by == st.id),
                         "can_review": can_review,
                         "papers": {"done": sum(1 for p in ps if p.answers or p.absent), "total": len(ps)} if ps else None,
-                        "finished": fin})
+                        "finished": fin, "mode": (t.meta or {}).get("mode") or "qogoz",
+                        "on": (await TO.progress(s, t)) if t.status == "tasdiq" and (t.meta or {}).get("mode") == "online" else None})
     return _ok(role=role, groups=groups, tests=out)
 
 
@@ -181,7 +183,7 @@ async def approve(req: web.Request) -> web.Response:
     d, tg, role, err = await _me(req)
     if err is not None:
         return err
-    r = await TF.approve_test(req.app["bot"], tg, _int(d.get("tid")) or 0)
+    r = await TF.approve_test(req.app["bot"], tg, _int(d.get("tid")) or 0, online=bool(d.get("online")))
     return _ok() if not r.get("err") else OA._err(r["err"], 409)
 
 
@@ -259,8 +261,59 @@ async def finish(req: web.Request) -> web.Response:
     return _ok(sent=r["sent"])
 
 
+async def online_open(req: web.Request) -> web.Response:
+    """{tid, minutes, close: 'YYYY-MM-DDTHH:MM'} — testni onlayn ochish / muddatni uzaytirish."""
+    from datetime import datetime
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    try:
+        close = datetime.fromisoformat(str(d.get("close") or ""))
+    except ValueError:
+        return OA._err("Yopilish vaqti noto'g'ri", 400)
+    r = await TO.open_online(req.app["bot"], tg, _int(d.get("tid")) or 0, d.get("minutes"), close)
+    return _ok(n=r["n"], sent=r["sent"]) if r.get("ok") else OA._err(r["err"], 409)
+
+
+async def online_stat(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    async with OA.Session() as s:
+        t = await s.get(Test, _int(d.get("tid")) or 0)
+        if not t or not await TF._can_review(s, await TF._staff(s, tg), t):
+            return OA._err("Test topilmadi", 404)
+        pr = await TO.progress(s, t)
+        at = TO.now()
+        rows = []
+        for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars():
+            e = await s.get(Enrollment, p.enrollment_id)
+            stu = await s.get(Student, e.student_id)
+            rows.append({"pid": p.id, "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
+                         "correct": p.correct, "n": len(p.key)})
+    rows.sort(key=lambda r: r["name"])
+    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows)
+
+
+async def online_close(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TO.close_now(req.app["bot"], tg, _int(d.get("tid")) or 0)
+    return _ok() if r.get("ok") else OA._err(r["err"], 409)
+
+
+async def online_reset(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TO.reset_attempt(tg, _int(d.get("pid")) or 0)
+    return _ok() if r.get("ok") else OA._err(r["err"], 409)
+
+
 def add_routes(app: web.Application) -> None:
     for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review),
                      ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
-                     ("absent", absent), ("finish", finish)):
+                     ("absent", absent), ("finish", finish), ("online", online_open), ("onstat", online_stat),
+                     ("onclose", online_close), ("onreset", online_reset)):
         app.router.add_post(f"/o/api/st/t/{path}", fn)

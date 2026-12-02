@@ -36,6 +36,20 @@
 .inp{width:100%;min-height:48px;padding:12px;border-radius:12px;border:1.5px solid var(--e-line);background:var(--e-card);color:var(--e-ink);font:16px var(--e-font)}
 .empty{margin:40px 0;text-align:center;color:var(--muted)}
 .hidden{display:none!important}
+.qtext{font:500 19px/1.5 var(--e-font);white-space:pre-line;color:var(--e-ink)}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px;font-size:.92em;line-height:1.15}
+.fr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px 1px}.fr>span+span{padding:1px 3px 0}
+.fig{margin:6px 0;text-align:center}.fig svg{max-width:100%;height:auto}
+.opt{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:10px 14px;border-radius:16px;border:2px solid var(--e-line);background:var(--e-card);color:var(--e-ink);font:500 17px/1.35 var(--e-font);text-align:left;cursor:pointer}
+.opt b{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--e-soft);font:700 15px var(--e-font)}
+.opt.on{border-color:var(--e-primary);background:var(--e-primary);color:var(--e-primary-ink)}.opt.on b{background:var(--e-accent);color:var(--e-accent-ink)}
+.opt.ok{border-color:var(--e-ok);background:var(--e-ok-bg)}.opt.bad{border-color:var(--e-bad);background:var(--e-bad-bg)}
+.dots{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none}.dots::-webkit-scrollbar{display:none}
+.dot{flex:none;width:38px;height:38px;border-radius:12px;border:1.5px solid var(--e-line);background:var(--e-card);font:700 14px var(--e-font);color:var(--e-ink);cursor:pointer}
+.dot.a{background:var(--e-soft)}.dot.cur{border-color:var(--e-primary);box-shadow:0 0 0 2px var(--e-primary)}
+.solvebar{position:sticky;top:0;z-index:5;margin:-16px -16px 8px;padding:12px 16px;background:var(--e-hero1);color:var(--e-hero-ink);display:flex;align-items:center;gap:10px}
+.solvebar .t{flex:1;min-width:0;font:600 15px var(--e-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{font:700 20px var(--e-font);font-variant-numeric:tabular-nums;padding:6px 12px;border-radius:12px;background:rgba(233,162,59,.2)}.tm.low{background:var(--e-bad);color:#fff}
 </style>
 </head>
 <body class="e">
@@ -55,7 +69,7 @@ async function load() {
   if (!tg || !tg.initData) return fail('Telegram orqali oching', 'Botdagi «Kabinet» tugmasini bosing.');
   const r = await fetch('/o/api/fam/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}).then((x) => x.json()).catch(() => ({ok: false, retry: true, error: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.'}));
   if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik', r.retry);
-  D = r; render();
+  D = r; if (P.get('tab') === 'test') tab = 'test'; render(); loadOt();
 }
 function fail(t, m, retry) {
   document.getElementById('nav').classList.add('hidden');
@@ -64,7 +78,7 @@ function fail(t, m, retry) {
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 function pick(i) { kid = i; render(); }
-function go(t) { tab = t; if (t === 'hw') HW = null; if (t === 'talk') MJ = null; if (t === 'rate') RT = null; if (t === 'shop') { SH = null; SHM = ''; } render(); }
+function go(t) { if (OS) return; tab = t; if (t === 'test') { OT = null; OR = null; } if (t === 'hw') HW = null; if (t === 'talk') MJ = null; if (t === 'rate') RT = null; if (t === 'shop') { SH = null; SHM = ''; } render(); }
 function hdr() {
   const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
@@ -76,7 +90,8 @@ function vHome(k) {
   const hero = `<section class="hero e-hero">${ny()}<div class="hk">Bugun · ${who}</div>${t}${k.att_pct !== null ? `<div class="bar"><i style="width:${k.att_pct}%"></i></div><div class="mut">Shu oy davomat: ${k.att_pct}%</div>` : '<div class="mut">Shu oy davomat hali yo‘q</div>'}</section>`;
   const pay = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">To‘lov</div><span class="badge ${k.debt ? 'r' : 'g'}">${k.debt ? 'Qarz bor' : 'To‘langan'}</span></div><div class="h2">${k.debt ? 'Qoldi: ' + som(k.debt) + ((k.debt_months || []).length ? ' (' + k.debt_months.map((x) => x.slice(5) + '.' + x.slice(0, 4)).join(', ') + ' oy uchun)' : '') : 'Bu oy uchun qarz yo‘q'}</div><div class="sub">Summa va tarix faqat siz va markaz xodimlariga ko‘rinadi.</div>${k.debt && D.role === 'parent' ? '<button class="btn gold" onclick="go(\'pay\')">To‘lov chekini yuborish</button>' : ''}</section>`;
   const gr = k.grades.length ? `<section class="card"><div class="k">Oxirgi baholar</div>${k.grades.map((g) => `<div class="row"><span>${esc(g.g)}</span><span class="sub">${esc(g.d)}</span></div>`).join('')}</section>` : '';
-  return hero + pay + gr + `<section class="card"><div class="row" style="border:0"><div><div class="k">Coin</div><div class="h2">${k.coins}</div></div><span style="color:var(--gold-d)">${ic('shield')}</span></div></section>`
+  const ot = otTodo().filter((x) => D.kids.length < 2 || x.kid === k.id), otc = ot.length ? `<section class="card" style="border-color:var(--e-accent)"><div class="row" style="border:0;min-height:0"><div class="k">Onlayn test</div><span class="badge">${ot.length} ta kutmoqda</span></div><div class="h2">${esc(ot[0].topic)}</div><div class="sub">${esc(ot[0].close)} gacha · ${ot[0].minutes} daqiqa</div><button class="btn gold" onclick="go('test')">Testlarga o‘tish</button></section>` : '';
+  return hero + otc + pay + gr + `<section class="card"><div class="row" style="border:0"><div><div class="k">Coin</div><div class="h2">${k.coins}</div></div><span style="color:var(--gold-d)">${ic('shield')}</span></div></section>`
     + `<div class="priv">${ic('shield')}<span>${D.role === 'parent' ? 'Farzandingiz ma’lumotlari faqat siz, farzandingiz va markaz xodimlariga ko‘rinadi.' : 'Ma’lumotlaringiz faqat sizga, ota-onangizga va markaz xodimlariga ko‘rinadi.'}</span></div>`;
 }
 function vAtt(k) {
@@ -183,7 +198,7 @@ function vTalk(k) {
 const GR = ['home', 'att', 'hw', 'pay'];
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer;border-top:1px solid var(--soft);padding:12px 0;display:flex;gap:12px;align-items:center"><span style="color:var(--navy)">${ic(i)}</span><div><div style="font-size:16px;font-weight:600">${l}</div><div class="sub">${s}</div></div></div>`;
-  return `<section class="card"><div class="k">Yana</div>${it('rate', 'home', 'Reyting', 'Guruhdagi o‘rningiz va ballar')}${it('shop', 'wallet', 'Market', 'Coin evaziga sovg‘a')}${it('talk', 'chat', 'Aloqa', 'Murojaat yuborish')}</section>`;
+  return `<section class="card"><div class="k">Yana</div>${it('test', 'doc', 'Onlayn testlar' + (otTodo().length ? ' · ' + otTodo().length + ' ta' : ''), 'Guruh testini ilovada yechish')}${it('rate', 'home', 'Reyting', 'Guruhdagi o‘rningiz va ballar')}${it('shop', 'wallet', 'Market', 'Coin evaziga sovg‘a')}${it('talk', 'chat', 'Aloqa', 'Murojaat yuborish')}</section>`;
 }
 let RT = null;
 async function loadRt() { const r = await fapi('/o/api/fam/rate', {}); RT = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (tab === 'rate') render(); }
@@ -214,13 +229,101 @@ function vShop(k) {
     <section class="card"><div class="k">Sovg‘alar</div>${prods || '<div class="sub">Hozircha sovg‘alar yo‘q.</div>'}</section>
     ${m.orders.length ? `<section class="card"><div class="k">Buyurtmalarim</div>${m.orders.map((o) => `<div class="row"><span>${esc(o.name)}</span><span class="sub">${esc(o.st)}</span></div>`).join('')}</section>` : ''}`;
 }
+// ================= Onlayn test =================
+let OT = null, OS = null, OR = null;
+const FR_AUTO = /(?<![\w)²³])((?:\((?:[^()]|\([^()]*\))*\))+|[0-9A-Za-z²³⁴⁵ⁿ√π·.,]+)\s*\/\s*(\((?:[^()]|\([^()]*\))*\)|[0-9A-Za-z²³⁴⁵ⁿ√π·.,]+)/g;
+const FR_ALL = new RegExp('\\[\\[(.+?)\\|(.+?)\\]\\]|' + FR_AUTO.source, 'g');
+const unp = (p) => { p = p.trim(); if (p.startsWith('(') && p.endsWith(')')) { let d = 0; for (let i = 0; i < p.length; i++) { d += p[i] === '(' ? 1 : p[i] === ')' ? -1 : 0; if (d === 0 && i < p.length - 1) return p; } return p.slice(1, -1).trim(); } return p; };
+// savol matni: kasrlar [[surat|maxraj]] va (a+b)/(c) ko‘rinishida chiziladi (chop etilgan varaq bilan bir xil qoida)
+function mt(s) {
+  s = String(s ?? ''); let out = '', last = 0, m; FR_ALL.lastIndex = 0;
+  while ((m = FR_ALL.exec(s))) {
+    const num = m[1] !== undefined ? m[1] : m[3], den = m[1] !== undefined ? m[2] : m[4];
+    out += esc(s.slice(last, m.index)) + `<span class="fr"><span>${esc(unp(num))}</span><span>${esc(unp(den))}</span></span>`; last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
+const cleanSvg = (v) => String(v || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/javascript:/gi, '');
+async function loadOt() { const r = await fapi('/o/api/fam/ot/list', {}); OT = r.ok ? r.items : {err: r.error || 'Xatolik'}; if (tab === 'test' && !OS) render(); else if (tab === 'home') render(); }
+const otTodo = () => Array.isArray(OT) ? OT.filter((x) => x.state === 'new' || x.state === 'going') : [];
+const fmtLeft = (s) => { s = Math.max(0, s | 0); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+function vTest(k) {
+  if (OS) return vSolve();
+  if (OR) return vOtResult();
+  if (OT === null) { loadOt(); return '<div class="e-skel card" style="height:120px"></div><div class="e-skel card"></div>'; }
+  if (!Array.isArray(OT)) return `<div class="empty">${esc(OT.err)}</div>`;
+  const mine = OT.filter((x) => D.kids.length < 2 || x.kid === k.id);
+  if (!mine.length) return `<section class="card"><div class="k">Onlayn testlar</div><div class="sub">Hozircha ochiq test yo‘q. Ustoz test ochsa, bu yerda va botda xabar keladi.</div></section>`;
+  const card = (x) => {
+    const st = {new: ['Boshlanmagan', ''], going: ['Davom etyapti', ''], done: ['Topshirildi', 'g'], missed: ['Muddati o‘tdi', 'r']}[x.state];
+    const act = x.state === 'new' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Testni boshlash</button><div class="sub">Boshlagach ${x.minutes} daqiqa. Bitta urinish — tayyor bo‘lganda boshlang.</div>`
+      : x.state === 'going' ? `<button class="btn gold" onclick="otStart(${x.pid})">▶️ Davom etish · ${fmtLeft(x.left)} qoldi</button>`
+      : x.state === 'done' ? `<div class="h2">${x.correct} / ${x.n} · ${x.pct}%</div><button class="btn ghost" onclick="otResult(${x.pid})">${x.review ? 'Xatolarni ko‘rish' : 'Natija'}</button>`
+      : '<div class="sub">Bu testni topshirish vaqti tugagan. Ustoz bilan bog‘laning.</div>';
+    return `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.group)}</div><span class="badge ${st[1]}">${st[0]}</span></div><div class="h2">${esc(x.topic)}</div><div class="sub">${D.role === 'parent' ? esc(x.name.split(' ')[0]) + ' · ' : ''}${x.n} savol · ${x.minutes} daqiqa · ${esc(x.close)} gacha</div>${act}</section>`;
+  };
+  return mine.map(card).join('');
+}
+async function otStart(pid) {
+  const r = await fapi('/o/api/fam/ot/start', {pid});
+  if (!r.ok) { OT = null; alert_(r.error || 'Xatolik'); return; }
+  const ans = (r.answers || '').split('').map((c) => (c === '-' ? '' : c));
+  OS = {pid, topic: r.topic, n: r.n, qs: r.questions, ans, i: Math.max(0, ans.findIndex((a) => !a)), end: Date.now() + r.left * 1000, sending: false, confirm: false, msg: ''};
+  OS.tick = setInterval(otTick, 1000); render(); window.scrollTo(0, 0);
+}
+const alert_ = (m) => { if (tg && tg.showAlert) tg.showAlert(m); else window.alert(m); render(); };
+function otTick() {
+  if (!OS) return; const s = Math.round((OS.end - Date.now()) / 1000), el = document.getElementById('tm');
+  if (el) { el.textContent = fmtLeft(s); el.classList.toggle('low', s <= 60); }
+  if (s <= 0 && !OS.sending) otSubmit(true);
+}
+let svT = null;
+function otSave() { clearTimeout(svT); svT = setTimeout(() => { if (OS) fapi('/o/api/fam/ot/save', {pid: OS.pid, a: OS.ans.map((a) => a || '-').join('')}).then((r) => { if (!r.ok && r.over && OS) otSubmit(true); }); }, 350); }
+function otPick(l) { OS.ans[OS.i] = OS.ans[OS.i] === l ? '' : l; otSave(); render(); }
+function otGo(i) { OS.i = Math.max(0, Math.min(OS.n - 1, i)); OS.confirm = false; render(); window.scrollTo(0, 0); }
+async function otSubmit(force) {
+  if (!OS || OS.sending) return;
+  const miss = OS.ans.filter((a) => !a).length;
+  if (!force && miss && !OS.confirm) { OS.confirm = true; render(); return; }
+  OS.sending = true; render(); clearTimeout(svT); clearInterval(OS.tick);
+  const pid = OS.pid, r = await fapi('/o/api/fam/ot/submit', {pid, a: OS.ans.map((a) => a || '-').join('')});
+  if (!r.ok && !(r.error || '').includes('topshirilgan')) { OS.sending = false; OS.tick = setInterval(otTick, 1000); OS.msg = r.error || 'Xatolik. Qayta urinib ko‘ring.'; render(); return; }
+  OS = null; OT = null; OR = {pid, loading: true}; render(); otResult(pid);
+}
+async function otResult(pid) {
+  OR = {pid, loading: true}; render();
+  const r = await fapi('/o/api/fam/ot/result', {pid}); OR = r.ok ? {pid, ...r} : {pid, err: r.error || 'Xatolik'}; render(); window.scrollTo(0, 0);
+}
+function otBack() { OR = null; OT = null; render(); }
+function vOtResult() {
+  if (OR.loading) return '<div class="e-skel card" style="height:160px"></div>';
+  if (OR.err) return `<section class="card"><div class="sub">${esc(OR.err)}</div><button class="btn ghost" onclick="otBack()">Orqaga</button></section>`;
+  const emo = OR.pct >= 85 ? '🏆' : OR.pct >= 70 ? '👏' : OR.pct >= 50 ? '👍' : '💪';
+  const head = `<section class="hero e-hero"><div class="hk">${esc(OR.topic)}</div><div style="font:700 44px/1.1 var(--e-serif)">${emo} ${OR.correct} / ${OR.n}</div><div class="bar"><i style="width:${OR.pct}%"></i></div><div class="mut">${OR.pct}% to‘g‘ri · test topshirildi</div></section>`;
+  if (!OR.review) return head + `<section class="card"><div class="sub">To‘g‘ri javoblar va xatolar tahlili test yopilgach ochiladi. Natija ustoz yakunlagach ota-onaga ham yuboriladi.</div><button class="btn ghost" onclick="otBack()">Testlarga qaytish</button></section>`;
+  const qs = OR.questions.map((q) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${q.n}-savol</div><span class="badge ${q.mine === q.key ? 'g' : 'r'}">${q.mine === q.key ? 'To‘g‘ri' : q.mine === '-' ? 'Javobsiz' : 'Xato'}</span></div><div class="qtext">${mt(q.text)}</div>${q.fig ? `<div class="fig">${cleanSvg(q.fig)}</div>` : ''}${q.options.map((o, j) => { const L = 'ABCD'[j]; return `<div class="opt ${L === q.key ? 'ok' : L === q.mine ? 'bad' : ''}" style="cursor:default"><b>${L}</b><span>${mt(o)}</span></div>`; }).join('')}</section>`).join('');
+  return head + `<div class="k" style="margin:16px 4px 0">Savollar tahlili</div>` + qs + `<button class="btn ghost" style="margin-top:14px" onclick="otBack()">Testlarga qaytish</button>`;
+}
+function vSolve() {
+  const q = OS.qs[OS.i], cur = OS.ans[OS.i], last = OS.i === OS.n - 1, miss = OS.ans.filter((a) => !a).length;
+  const dots = OS.ans.map((a, i) => `<button class="dot ${a ? 'a' : ''} ${i === OS.i ? 'cur' : ''}" onclick="otGo(${i})">${i + 1}</button>`).join('');
+  const opts = q.options.map((o, j) => { const L = 'ABCD'[j]; return `<button class="opt ${cur === L ? 'on' : ''}" onclick="otPick('${L}')"><b>${L}</b><span>${mt(o)}</span></button>`; }).join('');
+  const conf = OS.confirm ? `<div class="priv" style="background:var(--e-warn-bg);flex-direction:column"><span>${miss} ta savolga javob berilmagan. Baribir topshirasizmi?</span><div style="display:flex;gap:8px"><button class="btn gold" onclick="otSubmit(true)">Topshirish</button><button class="btn ghost" onclick="OS.confirm=false;render()">Davom etaman</button></div></div>` : '';
+  return `<div class="solvebar"><div class="t">${esc(OS.topic)}</div><div class="tm" id="tm">${fmtLeft((OS.end - Date.now()) / 1000)}</div></div>
+    <div class="dots">${dots}</div>
+    <section class="card"><div class="k">${OS.i + 1} / ${OS.n} savol</div><div class="qtext">${mt(q.text)}</div>${q.fig ? `<div class="fig">${cleanSvg(q.fig)}</div>` : ''}${opts}</section>
+    ${OS.msg ? `<div class="priv" style="background:var(--e-bad-bg)"><span>${esc(OS.msg)}</span></div>` : ''}${conf}
+    <div style="display:flex;gap:10px;margin-top:14px"><button class="btn ghost" ${OS.i === 0 ? 'disabled' : ''} onclick="otGo(${OS.i - 1})">◀ Oldingi</button>${last ? `<button class="btn gold" ${OS.sending ? 'disabled' : ''} onclick="otSubmit(false)">${OS.sending ? 'Yuborilmoqda…' : '✅ Topshirish'}</button>` : `<button class="btn" onclick="otGo(${OS.i + 1})">Keyingi ▶</button>`}</div>
+    <div style="margin-top:10px;text-align:center"><button class="chip" style="min-height:40px" ${OS.sending ? 'disabled' : ''} onclick="otSubmit(false)">Hozir topshirish (${OS.n - miss}/${OS.n} javob)</button></div>`;
+}
 function render() {
   const k = D.kids[kid];
   const a = document.getElementById('app'), n = document.getElementById('nav');
   if (!k) { a.innerHTML = hdr() + '<div class="empty">Farzandingiz hali biriktirilmagan. Admin bilan bog‘laning.</div>'; n.classList.add('hidden'); return; }
-  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk}[tab])(k);
+  a.innerHTML = hdr() + chips() + ({home: vHome, att: vAtt, hw: vHw, pay: vPay, more: vMore, rate: vRate, shop: vShop, talk: vTalk, test: vTest}[tab])(k);
+  n.classList.toggle('hidden', !!OS);
   n.classList.remove('hidden');
-  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
+  n.innerHTML = [['home', 'home', 'Asosiy'], ['att', 'cal', 'Davomat'], ['hw', 'doc', 'Vazifa'], ['pay', 'wallet', 'To‘lov'], ['more', 'dots', 'Yana']].map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && ['rate', 'shop', 'talk', 'test'].includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
 }
 load();
 </script>

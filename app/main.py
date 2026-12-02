@@ -19,6 +19,7 @@ from app.bot.attwatch import router as attwatch_router
 from app.bot.late_att import router as late_router
 from app.bot.outcome import router as outcome_router
 from app.bot.wall import router as wall_router
+from app.bot.test_online_bot import router as test_online_router
 from app.bot.status import router as status_router
 from app.bot.cash import router as cash_router
 from app.bot.market import router as market_router
@@ -206,6 +207,7 @@ async def main() -> None:
     dp.include_router(attwatch_router)
     dp.include_router(outcome_router)
     dp.include_router(wall_router)
+    dp.include_router(test_online_router)
     dp.include_router(late_router)
     dp.include_router(exams_router)
     dp.include_router(delegate_router)
