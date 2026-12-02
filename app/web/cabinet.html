@@ -91,6 +91,7 @@ const ico = {
   home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
   exams: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   results: '<path d="M3 21h18M7 17V11M12 17V6M17 17v-4"/>',
+  att: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'};
 const svg = (p, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
@@ -162,11 +163,11 @@ async function gsave() {
 /* ---------------- asosiy ekranlar ---------------- */
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  n.classList.remove('hidden');
-  n.innerHTML = [['home', 'Asosiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalarim'], ['profile', 'Profil']]
+  n.classList.remove('hidden'); n.classList.toggle('five', !!D.att);
+  n.innerHTML = [['home', 'Asosiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalarim'], ...(D.att ? [['att', 'Attestatsiya']] : []), ['profile', 'Profil']]
     .map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''} onclick="go('${k}')">${svg(ico[k])}<span>${t}</span></button>`).join('');
   if (tab === 'exams' && exSub === 'arx' && !ARX && !ARXL) loadArx();
-  a.innerHTML = (tab === 'home' && NURD) ? vNur() : {home: vHome, exams: vExams, results: vResults, profile: vProfile}[tab]();
+  a.innerHTML = (tab === 'home' && NURD) ? vNur() : {home: vHome, exams: vExams, results: vResults, att: vAttTab, profile: vProfile}[tab]();
   window.scrollTo(0, 0);
 }
 function go(k) { tab = k; REJ = null; NURD = null; if (k === 'profile') ME = null; render(); }
@@ -183,14 +184,15 @@ function attVerdict(s, total) {
   for (const [need, label] of s.rules) if (total >= need) return label;
   return s.fall;
 }
+let CURS = null;
 function simMove(v) {
-  SIM = +v; const s = D.stage, t = s.t80 + SIM;
+  SIM = +v; const s = CURS, t = s.t80 + SIM;
   document.getElementById('simv').textContent = SIM;
   document.getElementById('simt').textContent = num(t);
   document.getElementById('simr').textContent = attVerdict(s, t);
 }
-function vAtt() {
-  const s = D.stage, has = s.t80 !== null;
+function vAtt(s) {
+  CURS = s; const has = s.t80 !== null;
   const hero = `<section class="hero e-hero" aria-label="Toifa yo‘li">${ny()}<div class="k">Attestatsiya · ${esc(s.name)}</div>
     <div class="big">${has ? num(s.t80) + ' <span>/ ' + s.max + ' (1-bosqich)</span>' : '—'}</div>
     <div class="foot"><div>${has ? 'Tur: <b>' + esc(D.meta.kinds[s.kind]) + '</b>' : 'Tayyorlov testini ishlang, natijangiz shu yerda ko‘rinadi'}</div></div></section>`;
@@ -207,9 +209,59 @@ function vAtt() {
     <div class="tip" style="background:var(--e-soft);color:var(--e-ink)"><b id="simr">${esc(attVerdict(s, s.t80 + SIM))}</b></div></section>` : '';
   return hero + path + sim;
 }
+/* ---------------- Attestatsiya bo'limi (faqat o'qituvchilar; natija faqat egasiga) ---------------- */
+function attGoal() {
+  const A = D.att, g = D.goal && D.goal.exam === 'attest' ? D.goal : {};
+  G = {edit: true, exam: 'attest', fan: '', level: A.cat || D.meta.my_cat || '', declined: false, kind: A.kind || g.kind || 'majburiy'};
+  renderGoal();
+}
+function vAttTests() {
+  const L = D.exams.filter((e) => e.att);
+  const rows = L.map((e) => {
+    const [t, c] = stTxt[e.state] || ['', 'n'];
+    const done = e.state === 'done' || e.t80 !== null && e.t80 !== undefined;
+    const sc = e.t80 !== null && e.t80 !== undefined ? `<b>${num(e.t80)}</b> / ${D.att.max}` : '';
+    const act = done ? `<button class="pill on" onclick="openRes(${e.z})">Natija</button>` : (e.state === 'closed' ? '' : `<button class="pill" onclick="openBot('o${e.m}')">Holati</button>`);
+    return `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div style="min-width:0"><b style="font-size:14px">${esc(e.title)}</b>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(e.date)}${sc ? ' · ' + sc : ''}</div></div><div style="display:flex;align-items:center;gap:8px;flex:none">${done ? '' : `<span class="badge ${c}">${t}</span>`}${act}</div></div>`;
+  }).join('');
+  return `<section class="card" aria-label="Tayyorlov testlari"><div class="k">Tayyorlov testlari</div>
+    ${L.length ? `<div style="margin-top:6px">${rows}</div>` : '<div class="sub" style="margin-top:8px">Hozircha test yo‘q. Yangi tayyorlov testi chiqqach shu yerda ko‘rinadi.</div>'}</section>`;
+}
+function vAttAnalysis() {
+  const l = D.att.last;
+  if (!l) return `<section class="card" aria-label="Natija tahlili"><div class="k">Natija tahlili</div><div class="sub" style="margin-top:8px">Birinchi tayyorlov testini tugatgach bo‘limlar va zaif mavzularingiz shu yerda ko‘rinadi.</div></section>`;
+  return `<section class="card" aria-label="Natija tahlili"><div class="row"><div class="k">Natija tahlili</div><button style="background:none;border:0;font-weight:600;font-size:14px;cursor:pointer;min-height:48px" onclick="openRes(${l.z})">Batafsil</button></div>
+    <div style="font-size:13px;color:var(--muted)">${esc(l.title)} · ${esc(l.date)} · <b style="color:var(--navy)">${num(l.t80)} / ${D.att.max}</b></div>
+    ${l.sections.length ? `<div style="margin-top:14px;display:flex;flex-direction:column;gap:10px">${l.sections.map((x) => `<div><div class="row" style="font-size:13px"><span>${esc(x.name)}</span><b>${x.pct}%</b></div><div class="track"><i style="width:${x.pct}%"></i></div></div>`).join('')}</div>` : ''}
+    ${l.weak ? `<div class="tip">Eng ko‘p xato: <b>${esc(l.weak.name)}</b> — ${l.weak.n} savoldan ${l.weak.miss} tasi. Shu mavzuni takrorlang.</div>` : ''}
+    <div style="margin-top:10px;font-size:12px;color:var(--muted)">Bu natija faqat sizga ko‘rinadi: reyting va o‘rin ko‘rsatilmaydi.</div></section>`;
+}
+function vAttGuide() {
+  const g = D.att.guide;
+  const st = g.struct.map((x) => `<div class="row" style="padding:8px 0;font-size:14px"><span>${esc(x.name)}</span><b>${x.n} savol · har biri ${x.each} ball</b></div>`).join('');
+  const cats = g.cats.map((c) => `<div style="padding:10px 0;border-top:1px solid var(--soft)"><b style="font-size:14px">${esc(c.name)}</b>
+    ${c.rules.map(([n, l]) => `<div class="row" style="font-size:13px;color:var(--muted);margin-top:4px"><span>${esc(l)}</span><b style="color:var(--navy)">≥ ${n} ball</b></div>`).join('')}
+    <div style="font-size:13px;color:var(--muted);margin-top:4px">Yetmasa: ${esc(c.fall)}</div></div>`).join('');
+  return `<section class="card" aria-label="Yo‘riqnoma"><div class="k">Yo‘riqnoma</div>
+    <div class="h2" style="font-size:18px">Attestatsiya qanday hisoblanadi</div>
+    <div class="sub">Jami 100 ball: 1-bosqich — test (<b>${g.s1}</b> ball), 2-bosqich — pedagogik mahorat (<b>${g.s2}</b> ball). Toifa bir attestatsiyada ko‘pi bilan bir pog‘ona oshadi.</div>
+    <div style="margin-top:8px">${st}</div>
+    <details style="margin-top:6px"><summary style="min-height:48px;display:flex;align-items:center;font-weight:600;font-size:14px;cursor:pointer">Barcha toifalar bo‘yicha chegaralar</summary>${cats}</details>
+    <div style="margin-top:8px;font-size:12px;color:var(--muted)">Manba: Vazirlar Mahkamasining 572-son qarori. Navbatdan tashqari attestatsiyada o‘ta olmasangiz toifangiz tushirilmaydi.</div></section>`;
+}
+function vAttTab() {
+  const A = D.att;
+  if (!A.cat) return vHead() + `<section class="hero e-hero" aria-label="Attestatsiya">${ny()}<div class="k">Attestatsiya</div>
+    <div class="big" style="font-size:24px">Toifangizni tanlang</div><div class="foot"><div>Toifangiz bo‘yicha yo‘l, kerakli ball va simulyator shu yerda chiqadi</div></div></section>
+    <button class="btn d" style="margin-top:14px" onclick="attGoal()">Toifani tanlash</button>` + vAttGuide();
+  return vHead() + vAtt(A) + vAttTests() + vAttAnalysis() + vAttGuide() +
+    `<button class="btn" style="margin-top:14px;background:transparent;color:var(--e-ink);border:1.5px solid var(--e-line)" onclick="attGoal()">Toifa yoki turini o‘zgartirish</button>`;
+}
+
 function vPath() {
   const g = D.goal, p = D.path;
-  if (g.exam === 'attest') return vAtt();
+  if (g.exam === 'attest') return vAtt(D.stage);
   const gi = p.names.indexOf(p.goal), ci = p.current ? p.names.indexOf(p.current) : -1;
   const bars = p.fill.map((f, i) => `<i class="${i === gi ? 'g' : ''}"><b style="width:${Math.round(f * 100)}%"></b></i>`).join('');
   const names = p.names.map((n, i) => `<span class="${i === gi ? 'g' : (i === ci ? 'c' : '')}">${n}</span>`).join('');
@@ -289,7 +341,7 @@ function vEmpty() {
 }
 function vTiles() {
   const t = (ic, b, sm, f, pri) => `<button class="e-tile ${pri ? 'pri' : ''}" onclick="${f}"><span class="ic">${svg(ico[ic])}</span><b>${b}</b><small>${sm}</small></button>`;
-  return `<div class="e-tiles">${t('exams', 'Imtihonlar', 'Rasmiy MOC', "go('exams')", true)}${t('results', 'Natijalarim', 'Ball o‘sishi', "go('results')")}${t('exams', 'Mashq arxivi', 'Eski imtihonlar', "exSub='arx';go('exams')")}${t('profile', 'Maqsadim', 'Daraja va profil', "go('profile')")}</div>`;
+  return `<div class="e-tiles">${t('exams', 'Imtihonlar', 'Rasmiy MOC', "go('exams')", true)}${t('results', 'Natijalarim', 'Ball o‘sishi', "go('results')")}${t('exams', 'Mashq arxivi', 'Eski imtihonlar', "exSub='arx';go('exams')")}${D.att ? t('att', 'Attestatsiya', 'Toifa yo‘li va testlar', "go('att')") : t('profile', 'Maqsadim', 'Daraja va profil', "go('profile')")}</div>`;
 }
 function vHome() { return vHead() + vPath() + vTiles() + vNext() + vLast() + vEmpty() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
 

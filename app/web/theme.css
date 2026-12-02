@@ -151,3 +151,6 @@ html[data-v="b"] .e-nav button.on{background:rgba(233,162,59,.18);box-shadow:ins
 html[data-v="b"] .e-chip.on{background:var(--e-primary);box-shadow:0 6px 14px -6px rgba(14,42,71,.6)}
 html[data-v="b"] .e-badge{border:1px solid rgba(233,162,59,.4)}
 html[data-v="b"] .e-hero .e-k,html[data-v="b"] .hero .hk,html[data-v="b"] .hero .k{color:#F2B454}
+
+/* 5 tugmali pastki menyu: yorliqlar sig'sin */
+.e-nav.five button{padding-left:2px;padding-right:2px}.e-nav.five button span{font-size:10.5px;letter-spacing:-.01em;white-space:nowrap}

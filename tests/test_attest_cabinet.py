@@ -107,3 +107,31 @@ async def test_goal_kind_reaches_bot_message(cli):
     async with cli.sess() as s:
         z = await s.get(MocSeat, cli.ids["z"])
         assert z.online["kind"] == "tashqari" and z.online["toifa"] == "birinchi"      # ro'yxatdagi toifa o'chib ketmaydi
+
+
+async def test_att_section_without_goal(cli):
+    """Maqsad tanlanmagan bo'lsa ham attestatsiya bo'limi ro'yxatdan o'tishdagi toifa bilan ishlaydi."""
+    _, d = await _p(cli, "/o/api/home")
+    a = d["att"]
+    assert a["cat"] == "birinchi" and a["kind"] == "majburiy" and a["max"] == 80
+    assert a["t80"] == round(62.0 / 80 * 80, 1)
+    assert a["last"]["z"] == cli.ids["z"] and a["last"]["sections"][0]["pct"] == 71
+    assert [o["need"] for o in a["opts"]] == [80, 70]
+    assert a["guide"]["s1"] == 80 and a["guide"]["struct"][0]["n"] == 35 and len(a["guide"]["cats"]) == 4
+    assert any(e["att"] and e["t80"] == a["t80"] for e in d["exams"])
+
+
+async def test_att_section_is_private_and_uses_goal(cli):
+    await _p(cli, "/o/api/goal", goal={"exam": "attest", "level": "ikkinchi", "kind": "tashqari"})
+    _, d = await _p(cli, "/o/api/home")
+    assert d["att"]["cat"] == "ikkinchi" and d["att"]["kind"] == "tashqari" and "fall" in d["att"]
+    # boshqa qatnashchining natijasi (702) bu odamning ma'lumotida yo'q
+    assert all(e["z"] != 2 for e in d["exams"]) and d["att"]["last"]["z"] == cli.ids["z"]
+    assert "rank" not in d["att"]["last"] and "n" not in d["att"]["last"]
+
+
+async def test_att_absent_for_non_teacher(cli):
+    from tests.test_goal import _init
+    r = await cli.post("/o/api/home", json={"init": _init(999)})
+    d = await r.json()
+    assert d.get("ok") is False or d.get("att") is None

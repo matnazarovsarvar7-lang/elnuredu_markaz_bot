@@ -451,6 +451,26 @@ async def home(req: web.Request) -> web.Response:
         stage = {"t80": t80, "max": AT.STAGE1, "s2": AT.STAGE2, "cat": goal["level"],
                  "name": AT.CATS.get(goal["level"], ""), "kind": goal.get("kind", "majburiy"),
                  **AT.plan(t80, goal["level"], goal.get("kind", "majburiy"))}
+    att = None
+    if can_attest:                                      # «Attestatsiya» bo'limi: maqsad turidan qat'i nazar o'z ma'lumoti
+        a_cat = goal["level"] if goal and goal["exam"] == "attest" else my_cat
+        a_kind = goal.get("kind", "majburiy") if goal and goal["exam"] == "attest" else "majburiy"
+        a_fin = [(z, m) for z, m in rows if (m.meta or {}).get("attest") and m.status == "yakun" and z.result
+                 and M.parse_spec(m.spec).mode in ("rasch", "shkala", "ball")]
+        a_last = None
+        a_t80 = None
+        if a_fin:
+            z, m = a_fin[0]
+            res = z.result or {}
+            a_t80 = AT.to_stage1(res.get("total", 0), res.get("total_max", 0))
+            weak, _ = RV.weak_topics(res)
+            a_last = {"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "t80": a_t80,
+                      "sections": [{"name": x["name"], "pct": round(100 * (x.get("raw") or 0) / x["raw_max"])}
+                                   for x in res.get("sections", []) if x.get("raw_max")],
+                      "weak": weak[0] if weak else None}
+        att = {"cat": a_cat if a_cat in AT.CATS else "", "kind": a_kind, "t80": a_t80, "max": AT.STAGE1, "s2": AT.STAGE2,
+               "name": AT.CATS.get(a_cat, ""), "last": a_last, "guide": AT.guide(),
+               **(AT.plan(a_t80, a_cat, a_kind) if a_cat in AT.CATS else {})}
     # yaqin imtihon: faqat o'zi yozilganlardan eng yaqini
     t = O.now()
     best = None
@@ -471,7 +491,9 @@ async def home(req: web.Request) -> web.Response:
                "pay": bool(m.price and z.paid < m.price), "state": _exam_state(m, z)}
     exams = [{"m": m.id, "z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "state": _exam_state(m, z),
               "total": (z.result or {}).get("total") if z.result else None,
-              "level": (z.result or {}).get("level") or ""} for z, m in rows]
+              "level": (z.result or {}).get("level") or "", "att": bool((m.meta or {}).get("attest")),
+              "t80": AT.to_stage1(z.result.get("total", 0), z.result.get("total_max", 0))
+              if z.result and (m.meta or {}).get("attest") else None} for z, m in rows]
     history = [{"z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "total": (z.result or {}).get("total", 0),
                 "max": (z.result or {}).get("total_max", 0), "level": (z.result or {}).get("level") or "",
                 "att": bool((m.meta or {}).get("attest"))}
@@ -481,7 +503,7 @@ async def home(req: web.Request) -> web.Response:
         prof = await OB.get(s, tg)
     name = (prof or {}).get("name") or next((z.name for z, _ in rows if z.name), "")
     return web.json_response({
-        "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage,
+        "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage, "att": att,
         "nur": nur_bal, "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
         "meta": {"subjects": active, "can_attest": can_attest, "kinds": AT.KINDS, "my_cat": my_cat,
                  "levels": [{"name": n, "need": a} for a, n in G.levels()],

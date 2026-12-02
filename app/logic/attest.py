@@ -96,3 +96,14 @@ def plan(t80: float | None, cat: str, kind: str = "majburiy") -> dict:
     lowest = RULES[cat][-1][0] if cat in RULES else 0
     return {"opts": opts, "fall": fall, "warn": bool(t80 is not None and t80 + STAGE2 < lowest and clean_kind(kind) == "majburiy"),
             "rules": [[n, l] for n, l in RULES.get(cat, [])]}
+
+
+# 1-bosqich (test) tuzilishi: (bo'lim, savol soni, har biri necha ball) — SPEC bilan bir xil
+STRUCT = [("Mutaxassislik fani", 35, 2), ("Kasb standarti", 5, 2)]
+
+
+def guide() -> dict:
+    """Yo'riqnoma kartasi uchun: tuzilish va barcha toifalar bo'yicha chegaralar (faqat shu moduldagi 572-son ma'lumotlari)."""
+    return {"s1": STAGE1, "s2": STAGE2,
+            "struct": [{"name": n, "n": q, "each": e} for n, q, e in STRUCT],
+            "cats": [{"key": k, "name": CATS[k], "rules": [[n, l] for n, l in RULES[k]], "fall": FALL[k]} for k in RULES]}

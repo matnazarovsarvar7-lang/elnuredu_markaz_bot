@@ -1,15 +1,402 @@
-{"api": {
- "home": {"ok": true, "ini": "AV", "name": "Aliyev Vali", "nur": 50, "certs": 0, "photo": false,
-  "goal": {"exam": "milliy", "fan": "Matematika", "level": "B"},
-  "meta": {"subjects": ["Matematika", "Fizika"], "levels": [{"name": "C", "need": 46}, {"name": "C+", "need": 52}, {"name": "B", "need": 60}, {"name": "B+", "need": 66}, {"name": "A", "need": 70}, {"name": "A+", "need": 76}], "can_attest": false, "cats": {}, "kinds": {}, "my_cat": ""},
-  "path": {"names": ["C", "C+", "B", "B+", "A", "A+"], "goal": "B", "current": "NC", "fill": [0.9, 0.2, 0, 0, 0, 0], "total": 39.9, "reached": false, "goal_at": 60, "left": 20.1, "delta": null},
-  "next": {"m": 7, "state": "soon", "title": "Milliy sertifikat · 05.12 · 1-smena", "fan": "Matematika", "n_q": 45, "minutes": 150, "start": "05.12 10:00", "pay": false, "cd": {"days": 3, "hours": 14, "minutes": 20}},
-  "last": {"z": 3, "title": "Milliy sertifikat · 29.11 · 1-smena", "date": "29.11", "total": 39.87, "level": "NC", "rank": 12, "n": 41, "sections": [{"name": "Algebra", "pct": 61}, {"name": "Geometriya", "pct": 38}], "weak": {"name": "Geometriya", "n": 10, "miss": 7}},
-  "exams": [{"m": 7, "z": 0, "state": "soon", "title": "Milliy sertifikat · 05.12", "date": "05.12 10:00", "total": null}, {"m": 3, "z": 3, "state": "done", "title": "Milliy sertifikat · 29.11", "date": "29.11", "total": 39.87, "level": "NC"}],
-  "history": [{"z": 3, "title": "Milliy sertifikat · 29.11", "date": "29.11.2026", "total": 39.87, "max": 100, "level": "NC"}, {"z": 2, "title": "Milliy sertifikat · 22.11", "date": "22.11.2026", "total": 31.2, "max": 100, "level": ""}]},
- "open": {"ok": true, "items": [{"m": 8, "title": "Milliy sertifikat · 12.12", "date": "12.12 10:00", "n_q": 45, "minutes": 150, "price": 0}]},
- "arxiv": {"ok": true, "items": [{"m": 3, "title": "Milliy sertifikat · 29.11 · 1-smena", "date": "29.11", "n_q": 45, "minutes": 150, "diff": 3, "mine": {"total": 39.9, "level": "NC"}, "crowd": 41, "avg": 52, "private": false, "real": "done", "learn": "none", "real_pct": 15, "learn_pct": 0, "n_test": 35, "place_ok": true}, {"m": 2, "title": "Milliy sertifikat · 22.11", "date": "22.11", "n_q": 45, "minutes": 150, "diff": 1, "mine": null, "crowd": 0, "avg": null, "private": false, "real": "none", "learn": "none", "n_test": 35, "place_ok": false}]},
- "me/data": {"ok": true, "name": "Aliyev Vali", "has_profile": true, "phone_tail": "11", "photo": false, "practice": 2, "consent": "01.12.2026"},
- "nur": {"ok": true, "balance": 50, "bonus": 30, "cap": 10, "link": "https://t.me/bot?start=x", "friends": [], "history": [{"reason": "Xush kelibsiz", "date": "01.12", "amount": 50}]}
+{
+ "api": {
+  "home": {
+   "ok": true,
+   "ini": "AV",
+   "name": "Aliyev Vali",
+   "nur": 50,
+   "certs": 0,
+   "photo": false,
+   "goal": {
+    "exam": "milliy",
+    "fan": "Matematika",
+    "level": "B"
+   },
+   "meta": {
+    "subjects": [
+     "Matematika",
+     "Fizika"
+    ],
+    "levels": [
+     {
+      "name": "C",
+      "need": 46
+     },
+     {
+      "name": "C+",
+      "need": 52
+     },
+     {
+      "name": "B",
+      "need": 60
+     },
+     {
+      "name": "B+",
+      "need": 66
+     },
+     {
+      "name": "A",
+      "need": 70
+     },
+     {
+      "name": "A+",
+      "need": 76
+     }
+    ],
+    "can_attest": true,
+    "cats": {
+     "oliy": "Oliy toifa",
+     "birinchi": "Birinchi toifa (yetakchi o'qituvchi)",
+     "ikkinchi": "Ikkinchi toifa",
+     "mutaxassis": "Mutaxassis"
+    },
+    "kinds": {
+     "majburiy": "Navbatdagi (majburiy)",
+     "tashqari": "Navbatdan tashqari"
+    },
+    "my_cat": "birinchi"
+   },
+   "path": {
+    "names": [
+     "C",
+     "C+",
+     "B",
+     "B+",
+     "A",
+     "A+"
+    ],
+    "goal": "B",
+    "current": "NC",
+    "fill": [
+     0.9,
+     0.2,
+     0,
+     0,
+     0,
+     0
+    ],
+    "total": 39.9,
+    "reached": false,
+    "goal_at": 60,
+    "left": 20.1,
+    "delta": null
+   },
+   "next": {
+    "m": 7,
+    "state": "soon",
+    "title": "Milliy sertifikat · 05.12 · 1-smena",
+    "fan": "Matematika",
+    "n_q": 45,
+    "minutes": 150,
+    "start": "05.12 10:00",
+    "pay": false,
+    "cd": {
+     "days": 3,
+     "hours": 14,
+     "minutes": 20
+    }
+   },
+   "last": {
+    "z": 3,
+    "title": "Milliy sertifikat · 29.11 · 1-smena",
+    "date": "29.11",
+    "total": 39.87,
+    "level": "NC",
+    "rank": 12,
+    "n": 41,
+    "sections": [
+     {
+      "name": "Algebra",
+      "pct": 61
+     },
+     {
+      "name": "Geometriya",
+      "pct": 38
+     }
+    ],
+    "weak": {
+     "name": "Geometriya",
+     "n": 10,
+     "miss": 7
+    }
+   },
+   "exams": [
+    {
+     "m": 5,
+     "z": 1,
+     "title": "Attestatsiya tayyorlov",
+     "date": "29.11.2026",
+     "state": "done",
+     "total": 54,
+     "level": "",
+     "att": true,
+     "t80": 67.5
+    },
+    {
+     "m": 6,
+     "z": 2,
+     "title": "Attestatsiya tayyorlov 2",
+     "date": "10.12.2026",
+     "state": "soon",
+     "total": null,
+     "level": "",
+     "att": true,
+     "t80": null
+    },
+    {
+     "m": 7,
+     "z": 0,
+     "state": "soon",
+     "title": "Milliy sertifikat · 05.12",
+     "date": "05.12 10:00",
+     "total": null
+    },
+    {
+     "m": 3,
+     "z": 3,
+     "state": "done",
+     "title": "Milliy sertifikat · 29.11",
+     "date": "29.11",
+     "total": 39.87,
+     "level": "NC"
+    }
+   ],
+   "history": [
+    {
+     "z": 3,
+     "title": "Milliy sertifikat · 29.11",
+     "date": "29.11.2026",
+     "total": 39.87,
+     "max": 100,
+     "level": "NC"
+    },
+    {
+     "z": 2,
+     "title": "Milliy sertifikat · 22.11",
+     "date": "22.11.2026",
+     "total": 31.2,
+     "max": 100,
+     "level": ""
+    }
+   ],
+   "att": {
+    "cat": "birinchi",
+    "kind": "majburiy",
+    "t80": 67.5,
+    "max": 80,
+    "s2": 20,
+    "name": "Birinchi toifa (yetakchi o'qituvchi)",
+    "last": {
+     "z": 1,
+     "title": "Attestatsiya tayyorlov",
+     "date": "29.11.2026",
+     "t80": 67.5,
+     "sections": [
+      {
+       "name": "Mutaxassislik fani",
+       "pct": 71
+      },
+      {
+       "name": "Kasb standarti",
+       "pct": 55
+      }
+     ],
+     "weak": {
+      "name": "Pedagogik texnologiyalar",
+      "n": 6,
+      "miss": 4
+     }
+    },
+    "guide": {
+     "s1": 80,
+     "s2": 20,
+     "struct": [
+      {
+       "name": "Mutaxassislik fani",
+       "n": 35,
+       "each": 2
+      },
+      {
+       "name": "Kasb standarti",
+       "n": 5,
+       "each": 2
+      }
+     ],
+     "cats": [
+      {
+       "key": "oliy",
+       "name": "Oliy toifa (bosh o'qituvchi)",
+       "rules": [
+        [
+         80,
+         "Oliy toifa saqlanadi"
+        ]
+       ],
+       "fall": "Birinchi toifaga tushiriladi"
+      },
+      {
+       "key": "birinchi",
+       "name": "Birinchi toifa (yetakchi o'qituvchi)",
+       "rules": [
+        [
+         80,
+         "Oliy toifa beriladi"
+        ],
+        [
+         70,
+         "Birinchi toifa saqlanadi"
+        ]
+       ],
+       "fall": "Ikkinchi toifaga tushiriladi"
+      },
+      {
+       "key": "ikkinchi",
+       "name": "Ikkinchi toifa (katta o'qituvchi)",
+       "rules": [
+        [
+         70,
+         "Birinchi toifa beriladi"
+        ],
+        [
+         60,
+         "Ikkinchi toifa saqlanadi"
+        ]
+       ],
+       "fall": "Mutaxassis lavozimiga tushiriladi"
+      },
+      {
+       "key": "mutaxassis",
+       "name": "Mutaxassis (oliy ma'lumotli o'qituvchi)",
+       "rules": [
+        [
+         60,
+         "Ikkinchi toifa beriladi"
+        ],
+        [
+         55,
+         "Lavozim saqlanadi"
+        ]
+       ],
+       "fall": "Lavozimiga muvofiq emas deb topiladi"
+      }
+     ]
+    },
+    "opts": [
+     {
+      "label": "Oliy toifa beriladi",
+      "need": 80,
+      "ask": 12.5,
+      "state": "ask"
+     },
+     {
+      "label": "Birinchi toifa saqlanadi",
+      "need": 70,
+      "ask": 2.5,
+      "state": "ask"
+     }
+    ],
+    "fall": "Ikkinchi toifaga tushiriladi",
+    "warn": false,
+    "rules": [
+     [
+      80,
+      "Oliy toifa beriladi"
+     ],
+     [
+      70,
+      "Birinchi toifa saqlanadi"
+     ]
+    ]
+   },
+   "stage": null
+  },
+  "open": {
+   "ok": true,
+   "items": [
+    {
+     "m": 8,
+     "title": "Milliy sertifikat · 12.12",
+     "date": "12.12 10:00",
+     "n_q": 45,
+     "minutes": 150,
+     "price": 0
+    }
+   ]
+  },
+  "arxiv": {
+   "ok": true,
+   "items": [
+    {
+     "m": 3,
+     "title": "Milliy sertifikat · 29.11 · 1-smena",
+     "date": "29.11",
+     "n_q": 45,
+     "minutes": 150,
+     "diff": 3,
+     "mine": {
+      "total": 39.9,
+      "level": "NC"
+     },
+     "crowd": 41,
+     "avg": 52,
+     "private": false,
+     "real": "done",
+     "learn": "none",
+     "real_pct": 15,
+     "learn_pct": 0,
+     "n_test": 35,
+     "place_ok": true
+    },
+    {
+     "m": 2,
+     "title": "Milliy sertifikat · 22.11",
+     "date": "22.11",
+     "n_q": 45,
+     "minutes": 150,
+     "diff": 1,
+     "mine": null,
+     "crowd": 0,
+     "avg": null,
+     "private": false,
+     "real": "none",
+     "learn": "none",
+     "n_test": 35,
+     "place_ok": false
+    }
+   ]
+  },
+  "me/data": {
+   "ok": true,
+   "name": "Aliyev Vali",
+   "has_profile": true,
+   "phone_tail": "11",
+   "photo": false,
+   "practice": 2,
+   "consent": "01.12.2026"
+  },
+  "nur": {
+   "ok": true,
+   "balance": 50,
+   "bonus": 30,
+   "cap": 10,
+   "link": "https://t.me/bot?start=x",
+   "friends": [],
+   "history": [
+    {
+     "reason": "Xush kelibsiz",
+     "date": "01.12",
+     "amount": 50
+    }
+   ]
+  }
  },
- "views": {"home": "", "exams": "go('exams')", "arxiv": "exSub='arx';go('exams')", "results": "go('results')", "profile": "go('profile')", "goal": "startGoal(true)"}}
+ "views": {
+  "home": "",
+  "exams": "go('exams')",
+  "arxiv": "exSub='arx';go('exams')",
+  "results": "go('results')",
+  "profile": "go('profile')",
+  "goal": "startGoal(true)",
+  "att": "go('att')"
+ }
+}
