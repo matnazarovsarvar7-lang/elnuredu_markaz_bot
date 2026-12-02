@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 
 from aiogram import Bot, F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
+from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import select
 
 from app import test_online as TO
+from app.bot import keyboards as K
 from app.bot import tests_flow as TF
 from app.db.models import Enrollment, Group, Student, Test, TestPaper
 from app.db.session import Session
@@ -69,7 +70,10 @@ async def do_open(c: CallbackQuery, bot: Bot) -> None:
         return await c.answer(r["err"], show_alert=True)
     await c.answer("Ochildi")
     await c.message.edit_text(f"🌐 Test #{tid} onlayn ochildi: {m} daqiqa · {close:%d.%m %H:%M} gacha.\n"
-                              f"Xabar yuborildi: {r['sent']} ta (ota-ona/o'quvchi). Kirgan o'quvchining vaqti tugasa "
+                              f"Xabar yuborildi: {r['sent']} ta (ota-ona/o'quvchi).\n"
+                              + (f"⚠️ <b>Xabar BORMAGAN</b> (botga ulanmagan): {', '.join(r['unreached'][:25])}. "
+                                 "Ota-onasiga botni /start qilib, «🌐 Onlayn test» tugmasini bosishni ayting.\n" if r.get("unreached") else "")
+                              + f"Kirgan o'quvchining vaqti tugasa "
                               "saqlangan javoblari bilan avtomatik topshiriladi; muddatgacha kirmaganlarga natija 0 ball qo'yiladi.",
                               reply_markup=IM(inline_keyboard=[[IB(text="📊 Onlayn holat", callback_data=f"tov:{tid}")]]))
 
@@ -86,7 +90,8 @@ async def status_text(tid: int) -> tuple[str, IM] | None:
         for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == tid))).scalars():
             e = await s.get(Enrollment, p.enrollment_id)
             stu = await s.get(Student, e.student_id)
-            names[TO.state_of(t, p, at) if TO.cfg(t) else "new"].append(stu.full_name)
+            names[TO.state_of(t, p, at) if TO.cfg(t) else "new"].append(
+                stu.full_name + ("" if await TO.reachable(s, stu.id) else " 📵"))
     if not pr["configured"]:
         return f"🌐 Test #{tid} hali onlayn ochilmagan.", open_kb(tid)
     head = (f"🌐 <b>Onlayn test #{tid}</b> · {g.name} · {t.topic[:40]}\n"
@@ -121,3 +126,35 @@ async def close(c: CallbackQuery, bot: Bot) -> None:
         return await c.answer(r["err"], show_alert=True)
     await c.answer("Yopildi")
     await c.message.answer(f"🔒 Test #{tid} yopildi. Boshlaganlar saqlangan javoblari bilan yakunlandi.")
+
+
+@router.message(F.text == K.B_OTEST)
+async def my_online_tests(m: Message) -> None:
+    """Ota-ona / o'quvchi: ochiq onlayn testlar ro'yxati — har biriga to'g'ridan-to'g'ri «Boshlash» tugmasi."""
+    from aiogram.types import WebAppInfo
+    from app.family_api import family_url
+    async with Session() as s:
+        items = await TO.my_tests(s, m.from_user.id)
+    base = family_url()
+    if not items:
+        who_ok = False
+        async with Session() as s:
+            who_ok = bool(await TO._allowed_sids(s, m.from_user.id))
+        await m.answer("Hozircha ochiq onlayn test yo'q. Ustoz test ochsa, bu yerga xabar keladi." if who_ok else
+                       "Bu bo'lim ota-ona va o'quvchilar uchun. Farzandingiz biriktirilmagan bo'lsa, admin bilan bog'laning.")
+        return
+    todo = [x for x in items if x["state"] in ("new", "going")]
+    lines = ["🌐 <b>Onlayn testlar</b>"]
+    kb = []
+    for x in items[:10]:
+        st = {"new": "🕓 boshlanmagan", "going": "⏳ davom etyapti", "done": f"✅ {x.get('correct')}/{x['n']}",
+              "missed": "⛔ 0 ball (muddati o'tgan)"}[x["state"]]
+        lines.append(f"\n{x['name']} · {x['group']}\n<b>{x['topic'][:50]}</b> — {st}\n⏱ {x['minutes']} daq · 📅 {x['close']} gacha")
+    for x in todo[:8]:
+        if base:
+            kb.append([IB(text=f"▶️ {x['name'].split()[0]}: {x['topic'][:28]}", web_app=WebAppInfo(url=f"{base}?tab=test"))])
+    if not base:
+        lines.append("\n⚠️ Ilova havolasi sozlanmagan — adminga ayting.")
+    elif not todo:
+        kb.append([IB(text="📖 Natijalar", web_app=WebAppInfo(url=f"{base}?tab=test"))])
+    await m.answer("\n".join(lines), reply_markup=IM(inline_keyboard=kb) if kb else None)

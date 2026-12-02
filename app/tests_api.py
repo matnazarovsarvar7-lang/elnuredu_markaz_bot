@@ -273,7 +273,7 @@ async def online_open(req: web.Request) -> web.Response:
     except ValueError:
         return OA._err("Yopilish vaqti noto'g'ri", 400)
     r = await TO.open_online(req.app["bot"], tg, _int(d.get("tid")) or 0, d.get("minutes"), close)
-    return _ok(n=r["n"], sent=r["sent"]) if r.get("ok") else OA._err(r["err"], 409)
+    return _ok(n=r["n"], sent=r["sent"], unreached=r.get("unreached", [])) if r.get("ok") else OA._err(r["err"], 409)
 
 
 async def online_stat(req: web.Request) -> web.Response:
@@ -290,7 +290,7 @@ async def online_stat(req: web.Request) -> web.Response:
         for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars():
             e = await s.get(Enrollment, p.enrollment_id)
             stu = await s.get(Student, e.student_id)
-            row = {"pid": p.id, "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
+            row = {"pid": p.id, "sid": stu.id, "reach": await TO.reachable(s, stu.id), "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
                    "correct": p.correct, "n": len(p.key), "leaves": p.leaves or 0}
             if p.answers and not p.absent:
                 tp = await TO.paper_topics(s, p)

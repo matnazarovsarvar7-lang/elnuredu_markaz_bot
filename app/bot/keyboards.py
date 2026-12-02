@@ -9,6 +9,7 @@ B_CONTACT = "📱 Raqamni yuborish"
 B_SWITCH = "🔄 Rolni almashtirish"
 B_TODAY = "📋 Bugungi darslar"
 B_CHILD = "👦 Farzandim"
+B_OTEST = "🌐 Onlayn test"
 B_ME = "📊 Mening holatim"
 B_HOMEWORK = "📚 Uy vazifasi"
 B_PAY_IN = "💵 To'lov kiritish"
@@ -154,20 +155,23 @@ def parent_menu(switch: bool = False, app: bool = False) -> ReplyKeyboardMarkup:
     """app=True: barcha bo'limlar «🏠 Kabinet» Mini App'da — pastki menyu qisqa. Ilova havolasi yo'q bo'lsa to'liq menyu."""
     last = [KeyboardButton(text=B_HELP)] + ([KeyboardButton(text=B_SWITCH)] if switch else [])
     if app:
-        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_CHILD)], last], resize_keyboard=True, is_persistent=True)
+        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_CHILD), KeyboardButton(text=B_OTEST)], last],
+                                   resize_keyboard=True, is_persistent=True)
     return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_CHILD), KeyboardButton(text=B_RATING)],
                                          [KeyboardButton(text=B_HOMEWORK), KeyboardButton(text=B_MARKET)],
                                          [KeyboardButton(text=B_PARENT_PAY), KeyboardButton(text=B_APPEAL)],
+                                         [KeyboardButton(text=B_OTEST)],
                                          last], resize_keyboard=True, is_persistent=True)
 
 
 def student_menu(app: bool = False) -> ReplyKeyboardMarkup:
     if app:
-        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_ME), KeyboardButton(text=B_HELP)]],
+        return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_ME), KeyboardButton(text=B_OTEST)], [KeyboardButton(text=B_HELP)]],
                                    resize_keyboard=True, is_persistent=True)
     return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=B_ME), KeyboardButton(text=B_RATING)],
                                          [KeyboardButton(text=B_HOMEWORK), KeyboardButton(text=B_MARKET)],
-                                         [KeyboardButton(text=B_APPEAL), KeyboardButton(text=B_HELP)]],
+                                         [KeyboardButton(text=B_APPEAL), KeyboardButton(text=B_OTEST)],
+                                         [KeyboardButton(text=B_HELP)]],
                                resize_keyboard=True, is_persistent=True)
 
 

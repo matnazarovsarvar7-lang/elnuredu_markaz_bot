@@ -108,16 +108,17 @@ async def open_online(bot, tg: int, tid: int, minutes: int, close_at: datetime) 
             e = await s.get(Enrollment, p.enrollment_id)
             sids.append((e.student_id, p.id))
         await s.commit()
-    sent = await _notify_open(bot, sids, topic, gname, minutes, close_at)
-    return {"ok": True, "n": len(todo), "sent": sent}
+    sent, unreached = await _notify_open(bot, sids, topic, gname, minutes, close_at)
+    return {"ok": True, "n": len(todo), "sent": sent, "unreached": unreached}
 
 
-async def _notify_open(bot, sids: list[tuple[int, int]], topic: str, gname: str, minutes: int, close_at: datetime) -> int:
+async def _notify_open(bot, sids: list[tuple[int, int]], topic: str, gname: str, minutes: int, close_at: datetime) -> tuple[int, list[str]]:
+    """(yuborilgan xabarlar soni, xabar BORMAGAN o'quvchilar — ota-ona/o'zi botga ulanmagan yoki bloklagan)."""
     from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, WebAppInfo
     from app.bot.notify import send
     from app.family_api import family_url
     base = family_url()
-    sent = 0
+    sent, unreached = 0, []
     async with Session() as s:
         for sid, pid in sids:
             stu = await s.get(Student, sid)
@@ -129,9 +130,13 @@ async def _notify_open(bot, sids: list[tuple[int, int]], topic: str, gname: str,
                     "📵 Savollarni skrinshot/rasmga olish va tarqatish taqiqlanadi: ekranda ism suv belgisi bor, "
                     "ilovadan chiqishlar ustozga ko'rinadi.")
             kb = IM(inline_keyboard=[[IB(text="▶️ Testga o'tish", web_app=WebAppInfo(url=f"{base}?tab=test"))]]) if base else None
+            ok = 0
             for tgt in tgs:
-                sent += bool(await send(bot, tgt, text, reply_markup=kb))
-    return sent
+                ok += bool(await send(bot, tgt, text, reply_markup=kb))
+            sent += ok
+            if not ok:
+                unreached.append(stu.full_name)
+    return sent, unreached
 
 
 async def progress(s, t: Test) -> dict:
@@ -143,6 +148,11 @@ async def progress(s, t: Test) -> dict:
     c = cfg(t)
     return {**out, "open": is_open(t, at), "close": c["close"] if c else None, "minutes": c["minutes"] if c else None,
             "configured": bool(c)}
+
+
+async def reachable(s, sid: int) -> bool:
+    """O'quvchiga (ota-onasi yoki o'zi orqali) botda xabar yetib boradimi."""
+    return bool(await S.parent_tg_ids(s, sid))
 
 
 async def reset_attempt(tg: int, pid: int) -> dict:

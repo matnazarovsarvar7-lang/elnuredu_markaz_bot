@@ -223,3 +223,18 @@ async def test_late_submit_ignores_new_answers(env):
         p = await s.get(TestPaper, pid); p.started_at = TO.now() - timedelta(minutes=31); await s.commit()
     r = await TO.submit(2001, pid, "BBBB")                      # muddatdan keyin yangi javoblar bilan
     assert r["ok"] and r["correct"] == 2
+
+
+async def test_unreached_students_reported_and_menu_button(env):
+    c, sess, ids, bot = env
+    async with sess() as s:                                          # Boshqa Bola ham, ota-onasi ham botga ulanmagan
+        b = (await s.execute(select(Student).where(Student.full_name == "Boshqa Bola"))).scalar_one()
+        b.tg_id = None; await s.commit()
+    r = await TO.open_online(bot, 3, ids["t"], 30, _close())
+    assert r["ok"] and r["unreached"] == ["Boshqa Bola"] and r["sent"] >= 1
+    async with sess() as s:
+        assert await TO.reachable(s, 1) and not await TO.reachable(s, 2)
+    from app.bot import keyboards as K
+    assert any(b.text == K.B_OTEST for row in K.parent_menu(app=True).keyboard for b in row)
+    assert any(b.text == K.B_OTEST for row in K.parent_menu().keyboard for b in row)
+    assert any(b.text == K.B_OTEST for row in K.student_menu().keyboard for b in row)
