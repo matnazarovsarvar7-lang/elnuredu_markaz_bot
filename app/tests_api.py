@@ -135,7 +135,7 @@ async def request(req: web.Request) -> web.Response:
             return OA._err("Sana noto'g'ri", 400)
     r = await TF.request_test(req.app["bot"], tg, gid, _int(d.get("eid")) or None,
                               None if students is None else [_int(x) for x in students], str(d.get("topic") or ""), n,
-                              files, planned)
+                              files, planned, d.get("fmt") if d.get("fmt") in ("online", "qogoz") else None)
     if r.get("err"):
         for fid, uid, tk in taken_tokens:
             UP.give_back(tg, tk, fid, uid)
@@ -176,7 +176,8 @@ async def review(req: web.Request) -> web.Response:
         g = await s.get(Group, t.group_id)
         items = [{"qid": q.qid, "v": q.variant, "level": q.level, "text": q.text, "options": q.options, "answer": q.answer,
                   "fig": bool(q.figure)} for q in qs]
-    return _ok(id=t.id, group=g.name, topic=t.topic, version=t.version, status=t.status, questions=items)
+    return _ok(id=t.id, group=g.name, topic=t.topic, version=t.version, status=t.status, questions=items,
+               want=(t.meta or {}).get("want") or "")
 
 
 async def approve(req: web.Request) -> web.Response:

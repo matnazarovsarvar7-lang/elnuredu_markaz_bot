@@ -127,3 +127,45 @@ async def test_full_cycle(cli):
     async with cli.sess() as s:
         assert (await s.get(Exam, eid)).status == "otdi"
     assert (await _p(cli, "papers", 34, tid=tid))["finished"]
+
+
+async def test_format_choice_kept_until_review_and_online_approve(cli):
+    """Onlayn/qog'oz tanlovi so'rovdan tasdiqlashgacha saqlanadi; onlayn tasdiqda chop etilmaydi."""
+    r = await _p(cli, "request", 34, gid=cli.gid, topic="Kasrlar", n=10, fmt="online")
+    tid = r["tid"]
+    async with cli.sess() as s:
+        assert (await s.get(Test, tid)).meta["want"] == "online"
+    assert (await _p(cli, "upload", 32, tid=tid, text=build()))["ok"]
+    rv = await _p(cli, "review", 34, tid=tid)
+    assert rv["want"] == "online"
+    cli.bot.sent.clear()
+    assert (await _p(cli, "approve", 34, tid=tid, online=True))["ok"]
+    async with cli.sess() as s:
+        t = await s.get(Test, tid)
+        assert t.meta["mode"] == "online" and t.meta["want"] == "online"
+    assert not any(tg == 33 and what == "doc" for tg, what in cli.bot.sent)          # adminga chop etishga bormadi
+
+
+async def test_default_format_is_paper_and_admin_gets_print(cli):
+    r = await _p(cli, "request", 34, gid=cli.gid, topic="Kasrlar", n=10, fmt="qogoz")
+    tid = r["tid"]
+    assert (await _p(cli, "upload", 32, tid=tid, text=build()))["ok"]
+    assert (await _p(cli, "review", 34, tid=tid))["want"] == "qogoz"
+    cli.bot.sent.clear()
+    assert (await _p(cli, "approve", 34, tid=tid))["ok"]
+    async with cli.sess() as s:
+        assert (await s.get(Test, tid)).meta["mode"] == "qogoz"
+    assert any(tg == 33 and what == "doc" for tg, what in cli.bot.sent)               # admin chop etadi
+
+
+async def test_own_upload_online_skips_printing(cli):
+    from app.bot import tests_flow as TF
+    cli.bot.sent.clear()
+    r = await TF.ingest_test_file(cli.bot, 34, build(), {"gid": cli.gid, "fmt": "online"}, 34)
+    assert r["own"]
+    async with cli.sess() as s:
+        t = await s.get(Test, r["tid"])
+        assert t.status == "tasdiq" and t.meta["mode"] == "online"
+        assert len((await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars().all()) == 2
+    assert not any(tg == 33 and what == "doc" for tg, what in cli.bot.sent)
+    assert any(tg == 34 and "onlayn" in str(w).lower() for tg, w in cli.bot.sent)         # ochish tugmasi taklifi

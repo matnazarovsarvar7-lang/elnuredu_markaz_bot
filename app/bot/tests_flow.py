@@ -121,6 +121,7 @@ class Rq(StatesGroup):
     when = State()
     topic = State()
     count = State()
+    fmt = State()
     photos = State()
 
 
@@ -308,13 +309,39 @@ async def _after_scope(c: CallbackQuery, state: FSMContext) -> None:
     d = await state.get_data()
     await c.answer()
     if d.get("mode") == "tsu":
-        await state.set_state(Up.file)
-        await c.message.edit_text(f"Test: {_scope_text(d)}.\n\n📎 Test faylini (.txt) yuboring. "
-                                  "Format — «Test tuzish prompti» dagi andoza.\nBekor qilish: /start")
+        await state.set_state(Rq.fmt)
+        await c.message.edit_text(f"Test: {_scope_text(d)}.\n\n" + FMT_Q, reply_markup=FMT_KB)
         return
     await state.set_state(Rq.topic)
     await c.message.edit_text(f"Test: {_scope_text(d)}.\n\nMavzu(lar)ni yozing.\n"
                               "<i>Masalan: Aniq va noaniq artikllar (a, an, the)</i>")
+
+
+FMT_Q = ("Test qanday o'tkaziladi?\n\n📄 <b>Qog'ozda (oflayn)</b> — varaqlar adminga chop etishga boradi, "
+         "o'quvchi qog'ozda yechadi, natijani skaner/qo'lda kiritasiz.\n"
+         "🌐 <b>Onlayn</b> — har bir o'quvchi testni ilovada (o'z yoki ota-onasining sahifasida) yechadi, "
+         "natija avtomatik hisoblanadi.")
+FMT_KB = IM(inline_keyboard=[[IB(text="📄 Qog'ozda (oflayn)", callback_data="tfm:q")],
+                             [IB(text="🌐 Onlayn (ilovada)", callback_data="tfm:o")]])
+
+
+@router.callback_query(Rq.fmt, F.data.startswith("tfm:"))
+async def pick_format(c: CallbackQuery, state: FSMContext) -> None:
+    fmt = "online" if c.data.endswith(":o") else "qogoz"
+    d = await state.get_data()
+    await state.update_data(fmt=fmt)
+    await c.answer()
+    tag = "🌐 Onlayn" if fmt == "online" else "📄 Qog'ozda"
+    if d.get("mode") == "tsu":
+        await state.set_state(Up.file)
+        await c.message.edit_text(f"Test: {_scope_text(d)} · {tag}.\n\n📎 Test faylini (.txt) yuboring. "
+                                  "Format — «Test tuzish prompti» dagi andoza.\nBekor qilish: /start")
+        return
+    await state.set_state(Rq.photos)
+    await c.message.edit_text(f"{tag}.\n\n📷 O'tilgan mavzuning kitob sahifalarini yuboring:\n"
+                              f"• <b>{MAX_PHOTOS} varaqgacha</b> — rasm yoki PDF\n"
+                              f"• <b>{MAX_PHOTOS} varaqdan ko'p</b> — faqat PDF (bitta fayl qilib)\n"
+                              "Tugatgach «✅ So'rovni yuborish» ni bosing.", reply_markup=SEND_KB)
 
 
 @router.message(Rq.topic)
@@ -331,12 +358,8 @@ async def rq_topic(m: Message, state: FSMContext) -> None:
 @router.callback_query(Rq.count, F.data.startswith("tsn:"))
 async def rq_count(c: CallbackQuery, state: FSMContext) -> None:
     await state.update_data(n=int(c.data.split(":")[1]), photos=[])
-    await state.set_state(Rq.photos)
-    await c.message.edit_text("📷 O'tilgan mavzuning kitob sahifalarini yuboring:\n"
-                              f"• <b>{MAX_PHOTOS} varaqgacha</b> — rasm yoki PDF\n"
-                              f"• <b>{MAX_PHOTOS} varaqdan ko'p</b> — faqat PDF (bitta fayl qilib)\n"
-                              "Tugatgach «✅ So'rovni yuborish» ni bosing.",
-                              reply_markup=IM(inline_keyboard=[[IB(text="✅ So'rovni yuborish", callback_data="tsq:send")]]))
+    await state.set_state(Rq.fmt)
+    await c.message.edit_text(FMT_Q, reply_markup=FMT_KB)
 
 
 MAX_PHOTOS = 3
@@ -379,7 +402,7 @@ async def rq_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     d = await state.get_data()
     await state.clear()
     r = await request_test(bot, c.from_user.id, d["gid"], d.get("eid"), d.get("students"), d["topic"], d["n"],
-                           d.get("photos", []), d.get("planned"))
+                           d.get("photos", []), d.get("planned"), d.get("fmt"))
     if r.get("err"):
         await c.message.edit_text("❌ " + r["err"])
         return
@@ -392,7 +415,7 @@ async def rq_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
 
 
 async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: list[int] | None, topic: str, n: int,
-                       files: list[str], planned: str | None = None) -> dict:
+                       files: list[str], planned: str | None = None, fmt: str | None = None) -> dict:
     """Test so'rovi (bot ham, Mini App ham): rahbarga materiallar bilan boradi. files — rasm file_id lari va «doc:»+PDF file_id.
     Qaytaradi: {"err"} yoki {"tid", "left": hali testi yo'q o'quvchilar soni}."""
     topic = (topic or "").strip()[:200]
@@ -427,7 +450,7 @@ async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: l
         files = [f for f in (files or []) if isinstance(f, str)][:12]
         t = Test(group_id=g.id, exam_id=ex.id if ex else None, topic=topic, n_questions=int(n), photos=files,
                  status="sorov", source="rahbar", requested_by=st.id, students=students,
-                 meta={"sana": planned} if planned else {})
+                 meta={**({"sana": planned} if planned else {}), **({"want": fmt} if fmt in ("online", "qogoz") else {})})
         s.add(t)
         await s.flush()
         if ex and not ex.test_id:
@@ -441,6 +464,7 @@ async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: l
     d = {"students": students, "names": names}
     text = (f"📨 <b>Test so'rovi #{tid}</b>\n{who} · {gname}\nNazorat: {when}\nKimlar uchun: {_scope_text(d)}\n"
             f"Mavzu: {topic}\n"
+            f"Format: {'🌐 onlayn (ilovada yechiladi)' if fmt == 'online' else '📄 qog' + chr(39) + 'ozda'}\n"
             + _bank_line(len(students) if students is not None else len(order), int(n)) +
             f"Savollar: {n} ta · rasm: {sum(1 for f in files if not f.startswith('doc:'))} ta"
             f" · PDF: {sum(1 for f in files if f.startswith('doc:'))} ta\n\n"
@@ -503,7 +527,9 @@ async def up_file(m: Message, state: FSMContext, bot: Bot) -> None:
         return
     summary = r["summary"]
     if r["own"]:
-        await m.answer(summary + "\n\nO'zingiz yuklaganingiz uchun tasdiqlandi. Varaqlar tayyorlanmoqda...")
+        await m.answer(summary + "\n\nO'zingiz yuklaganingiz uchun tasdiqlandi. " + (
+            "🌐 Onlayn: shaxsiy varaqlar tayyorlanmoqda — keyin ochish tugmasi chiqadi." if d.get("fmt") == "online"
+            else "📄 Varaqlar tayyorlanib, adminga chop etishga yuboriladi."))
     else:
         await m.answer(summary + f"\n\n👀 Ko'rib chiqishga yuborildi ({r['n_review']} ta): " + (", ".join(r["names"]) or "rahbar")
                        + ".\nO'qituvchi tasdiqlagach varaqlar adminga chop etishga ketadi.")
@@ -543,13 +569,15 @@ async def ingest_test_file(bot: Bot, tg: int, text: str, d: dict, report_to: int
                                text=q.text, options=q.options, answer=q.answer))
         t.n_questions, t.n_variants, t.common = tf.n, tf.variants, tf.common
         planned = d.get("planned") or (t.meta or {}).get("sana")      # so'rovdagi sana yo'qolmasin
+        want = d.get("fmt") or (t.meta or {}).get("want")             # so'ralgan format (onlayn / qog'oz) yo'qolmasin
         t.meta, t.version, t.uploaded_by = tf.meta, (t.version or 0) + 1, st.id
-        if planned:
-            t.meta = {**(tf.meta or {}), "sana": planned}
+        t.meta = {**(tf.meta or {}), **({"sana": planned} if planned else {}),
+                  **({"want": want} if want in ("online", "qogoz") else {})}
         own = not _is_boss(st)
         t.status = "tasdiq" if own else "korib"
         if own:
             t.approved_by = st.id
+            t.meta = {**t.meta, "mode": "online" if want == "online" else "qogoz"}
         await S.audit(s, st, "test_yuklash", test=t.id, version=t.version)
         await s.commit()
         tid = t.id
@@ -609,11 +637,19 @@ async def _reviewers(s, t: Test) -> list[int]:
     return out
 
 
-def _review_kb(tid: int) -> IM:
-    return IM(inline_keyboard=[[IB(text="✅ Tasdiqlash (qog'ozda)", callback_data=f"tok:{tid}")],
-                               [IB(text="🌐 Tasdiqlash — onlayn (ilovada yechiladi)", callback_data=f"toa:{tid}")],
-                               [IB(text="✏️ Savolni tuzatish", callback_data=f"tfx:{tid}")],
-                               [IB(text="↩️ Izoh bilan qaytarish", callback_data=f"trt:{tid}")]])
+def _review_kb(tid: int, want: str | None = None) -> IM:
+    """Ikkita tasdiqlash tugmasi: 📄 oflayn (adminga chop etishga) va 🌐 onlayn (o'quvchilar sahifasida). So'ralgani birinchi."""
+    off = [IB(text="📄 Tasdiqlash — OFLAYN (admin chop etadi)" + (" ⭐" if want == "qogoz" else ""), callback_data=f"tok:{tid}")]
+    on = [IB(text="🌐 Tasdiqlash — ONLAYN (o'quvchi ilovada)" + (" ⭐" if want == "online" else ""), callback_data=f"toa:{tid}")]
+    return IM(inline_keyboard=([on, off] if want == "online" else [off, on]) + [
+        [IB(text="✏️ Savolni tuzatish", callback_data=f"tfx:{tid}")],
+        [IB(text="↩️ Izoh bilan qaytarish", callback_data=f"trt:{tid}")]])
+
+
+async def _rkb(tid: int) -> IM:
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        return _review_kb(tid, (t.meta or {}).get("want") if t else None)
 
 
 async def _review_file(s, t: Test) -> bytes:
@@ -634,18 +670,20 @@ async def send_review(bot: Bot, tid: int, only: int | None = None) -> int:
     cap = (f"👀 <b>Test #{tid} ko'rib chiqish uchun</b> ({t.version}-nusxa)\n{g.name} · {t.topic}\n"
            f"{t.n_questions} savol · " + ("bank rejimi (har o'quvchiga shaxsiy)" if t.n_variants == 0
                                              else f"{t.n_variants} variant") + "\n\n"
+           + ("🌐 So'ralgan format: <b>onlayn</b>\n" if (t.meta or {}).get("want") == "online" else
+              "📄 So'ralgan format: <b>qog'ozda</b>\n" if (t.meta or {}).get("want") == "qogoz" else "") +
            "Faylda har savolning to'g'ri javobi belgilangan. Tekshiring:\n"
-           "• hammasi to'g'ri — «✅ Tasdiqlash»;\n• kichik xato — «✏️ Savolni tuzatish» (raqami bilan);\n"
+           "• hammasi to'g'ri — tasdiqlang: 📄 oflayn (adminga chop etishga) yoki 🌐 onlayn (o'quvchilar ilovada yechadi);\n• kichik xato — «✏️ Savolni tuzatish» (raqami bilan);\n"
            "• ko'p xato — «↩️ Izoh bilan qaytarish».")
     sent = 0
     for tg in to:
         try:
             await bot.send_document(tg, BufferedInputFile(pdf, f"test_{tid}_v{t.version}.pdf"), caption=cap,
-                                    reply_markup=_review_kb(tid))
+                                    reply_markup=await _rkb(tid))
             sent += 1
         except Exception:
             log.exception("review pdf %s", tid)
-            sent += bool(await send(bot, tg, cap, reply_markup=_review_kb(tid)))
+            sent += bool(await send(bot, tg, cap, reply_markup=await _rkb(tid)))
     return sent
 
 
@@ -702,7 +740,7 @@ async def fix_answer(c: CallbackQuery, state: FSMContext) -> None:
         await s.commit()
         tid = q.test_id
     await state.clear()
-    await c.message.edit_text(f"✅ #{q.qid}: to'g'ri javob {old} → {letter}.", reply_markup=_review_kb(tid))
+    await c.message.edit_text(f"✅ #{q.qid}: to'g'ri javob {old} → {letter}.", reply_markup=await _rkb(tid))
 
 
 @router.callback_query(F.data.startswith("tfw:"))
@@ -732,7 +770,7 @@ async def fix_rewrite(m: Message, state: FSMContext) -> None:
         await s.commit()
         tid, no = tq.test_id, tq.qid
     await state.clear()
-    await m.answer(f"✅ #{no} qayta yozildi.", reply_markup=_review_kb(tid))
+    await m.answer(f"✅ #{no} qayta yozildi.", reply_markup=await _rkb(tid))
 
 
 @router.callback_query(F.data.startswith("trt:"))

@@ -946,7 +946,7 @@ function vExm() {
 
 // ---- Testlar: so'rash, yuklash, ko'rib chiqish, natija (botdagi «📝 Nazoratlar» bilan bir xil) ----
 let TS = {data: null, view: 'list', msg: '', err: '', busy: false};
-let TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', files: [], ro: null, pick: null, msg: ''};
+let TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', fmt: 'qogoz', files: [], ro: null, pick: null, msg: ''};
 let TSU = {tid: 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null};
 let TSV = {tid: 0, data: null, note: '', ask: false};
 let TSO = {tid: 0, data: null, minutes: 40, close: ''};
@@ -1007,9 +1007,9 @@ async function tsSend() {
         const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
         if (!up.ok) throw new Error(up.error || 'Faylni yuklab bo‘lmadi'); tokens.push(up.token);
       }
-      const r = await api('/o/api/st/t/request', {gid: R.gid, eid: R.eid || null, students, topic: R.topic, n: +R.n, tokens, planned: R.eid ? null : (R.planned || null)});
+      const r = await api('/o/api/st/t/request', {gid: R.gid, eid: R.eid || null, students, topic: R.topic, n: +R.n, fmt: R.fmt, tokens, planned: R.eid ? null : (R.planned || null)});
       if (!r.ok) throw new Error(r.error || 'Xatolik');
-      TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', files: [], ro: null, pick: null, msg: ''}; TS.data = null; TS.view = 'list';
+      TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', fmt: 'qogoz', files: [], ro: null, pick: null, msg: ''}; TS.data = null; TS.view = 'list';
       TS.msg = 'So‘rov rahbarga yuborildi ✅' + (r.left ? ` Hali testi yo‘q o‘quvchilar: ${r.left}.` : '');
     } catch (e) { TS.err = String(e.message || e).slice(0, 200); }
     TS.busy = false; render();
@@ -1034,7 +1034,8 @@ async function tsRev(tid) {
 function tsApprove(online) {
   ask(online ? 'Test onlayn tasdiqlansinmi? Keyin ochish vaqtini belgilaysiz.' : 'Test tasdiqlansinmi? Varaqlar tayyorlanadi.', async () => {
     TS.busy = true; render(); const r = await api('/o/api/st/t/approve', {tid: TSV.tid, online: !!online}); TS.busy = false;
-    if (r.ok) { TS.data = null; TS.view = 'list'; TS.msg = 'Test tasdiqlandi ✅'; } else TS.err = r.error || 'Xatolik'; render();
+    if (r.ok && online) { const tid = TSV.tid; TS.data = null; tsOn(tid); return; }
+    if (r.ok) { TS.data = null; TS.view = 'list'; TS.msg = 'Test tasdiqlandi ✅ Varaqlar adminga chop etishga yuborildi.'; } else TS.err = r.error || 'Xatolik'; render();
   });
 }
 async function tsReturn() {
@@ -1090,6 +1091,10 @@ function vTst() {
       <input value="${esc(R.topic)}" oninput="TSR.topic=this.value" placeholder="Mavzu (masalan: Kvadrat tenglamalar)" style="${inp}">
       <input value="${R.n}" inputmode="numeric" oninput="TSR.n=this.value.replace(/\\D/g,'')" placeholder="Savollar soni (5–60)" style="${inp}">
       ${R.eid ? '' : `<input type="date" value="${esc(R.planned)}" oninput="TSR.planned=this.value" style="${inp};box-sizing:border-box;max-width:100%;min-width:0;display:block;-webkit-appearance:none;appearance:none;height:50px"><div class="sub">Nazorat sanasi (ixtiyoriy)</div>`}
+      <div class="k" style="margin:14px 0 0">Test qanday o‘tkaziladi?</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+        <button class="btn" style="${R.fmt === 'qogoz' ? 'background:var(--e-primary);color:var(--e-primary-ink)' : 'background:transparent;color:var(--navy)'}" onclick="TSR.fmt='qogoz';render()">📄 Qog‘ozda<br><span style="font-size:12px;font-weight:500">oflayn · admin chop etadi</span></button>
+        <button class="btn" style="${R.fmt === 'online' ? 'background:var(--e-primary);color:var(--e-primary-ink)' : 'background:transparent;color:var(--navy)'}" onclick="TSR.fmt='online';render()">🌐 Onlayn<br><span style="font-size:12px;font-weight:500">o‘quvchi ilovada yechadi</span></button></div>
       <div class="sub" style="margin-top:8px">Mavzu rasmi yoki PDF (kitob sahifalari) — ixtiyoriy, 6 tagacha.</div>${fl}
       <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer;margin-top:8px">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="tsFiles(this)"></label>
       <button class="btn" style="margin-top:12px;${gold}" ${d} onclick="tsSend()">Rahbarga yuborish</button></section>`;
@@ -1106,8 +1111,10 @@ function vTst() {
     const V = TSV.data; if (!V) return `${note}${bk}<div class="empty">Yuklanmoqda…</div>`;
     if (V.err) return `${note}${bk}<div class="priv"><span>${esc(V.err)}</span></div>`;
     const qs = V.questions.map((q) => `<div class="row" style="display:block"><div style="font-size:14px"><b>${q.v ? q.v + '-' : ''}${q.qid}.</b> ${esc(q.text)}${q.fig ? ' 🖼' : ''}</div>${(q.options || []).map((o, i) => `<div class="mut" style="font-size:13px;padding-left:10px;${'ABCDE'[i] === q.answer ? 'color:var(--navy);font-weight:700' : ''}">${'ABCDE'[i]}) ${esc(o)}</div>`).join('')}</div>`).join('');
-    const act = V.status === 'korib' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn" style="${gold}" ${d} onclick="tsApprove(false)">✅ Tasdiqlash (qog‘oz)</button><button class="btn" style="background:transparent;color:var(--navy)" ${d} onclick="tsReturn()">↩️ Qaytarish</button></div>
-      <button class="btn" style="margin-top:8px;background:transparent;color:var(--navy);width:100%" ${d} onclick="tsApprove(true)">🌐 Tasdiqlash — onlayn (ilovada yechiladi)</button>
+    const star = (w) => (V.want === w ? ' ⭐' : '');
+    const approve = (online) => `<button class="btn" style="${V.want === (online ? 'online' : 'qogoz') ? gold : 'background:transparent;color:var(--navy)'}" ${d} onclick="tsApprove(${online})">${online ? '🌐 ONLAYN' : '📄 OFLAYN'}${star(online ? 'online' : 'qogoz')}<br><span style="font-size:12px;font-weight:500">${online ? 'o‘quvchi ilovada yechadi' : 'admin chop etadi'}</span></button>`;
+    const act = V.status === 'korib' ? `<div class="k" style="margin:12px 0 0">Tasdiqlash — qanday o‘tkaziladi?</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">${approve(false)}${approve(true)}</div>
+      <button class="btn" style="margin-top:8px;background:transparent;color:var(--navy);width:100%" ${d} onclick="tsReturn()">↩️ Qaytarish</button>
       ${TSV.ask ? `<input value="${esc(TSV.note)}" oninput="TSV.note=this.value" placeholder="Nima to‘g‘rilansin?" style="${inp}"><button class="btn" style="margin-top:8px" ${d} onclick="tsReturn()">Qaytarishni yuborish</button>` : ''}` : '';
     return `${note}${bk}<section class="card"><div class="k">#${V.id} · ${esc(V.group)} · ${esc(V.topic)}</div><div class="sub">To‘g‘ri javob qalin ko‘rsatilgan. ${V.questions.length} ta savol.</div>${act}</section><section class="card">${qs}</section>`;
   }
@@ -1140,7 +1147,7 @@ function vTst() {
     ${x.note ? `<div class="sub" style="color:var(--e-bad)">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
-    <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
+    <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',fmt:'qogoz',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
     <section class="card"><div class="k">Oxirgi testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>`;
 }
 
