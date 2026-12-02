@@ -313,8 +313,9 @@ async def online_stat(req: web.Request) -> web.Response:
                 row["strong"], row["weak"] = tp["strong"][:3], tp["weak"][:3]
             rows.append(row)
         gt = await TO.group_topics(s, t)
+        cands = await TO.candidates(s, t)
     rows.sort(key=lambda r: r["name"])
-    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows, topics=gt["rows"], gweak=gt["weak"], gstrong=gt["strong"])
+    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows, cands=cands, topic=t.topic, topics=gt["rows"], gweak=gt["weak"], gstrong=gt["strong"])
 
 
 async def online_close(req: web.Request) -> web.Response:
@@ -333,9 +334,17 @@ async def online_reset(req: web.Request) -> web.Response:
     return _ok() if r.get("ok") else OA._err(r["err"], 409)
 
 
+async def online_add(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    r = await TO.add_student(req.app["bot"], tg, _int(d.get("tid")) or 0, _int(d.get("eid")) or 0)
+    return _ok(name=r["name"], sent=r["sent"], unreached=r["unreached"], open=r["open"]) if r.get("ok") else OA._err(r["err"], 409)
+
+
 def add_routes(app: web.Application) -> None:
     for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review), ("qfix", qfix),
                      ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
                      ("absent", absent), ("finish", finish), ("online", online_open), ("onstat", online_stat),
-                     ("onclose", online_close), ("onreset", online_reset)):
+                     ("onclose", online_close), ("onreset", online_reset), ("onadd", online_add)):
         app.router.add_post(f"/o/api/st/t/{path}", fn)

@@ -244,6 +244,23 @@ function vLaunch() {
     <div><div class="hk" style="margin-bottom:4px">Bugun sizdan</div>${L.steps.map((x, i) => `<div style="font:600 14px/1.5 var(--e-font)">${i + 1}. ${esc(x)}</div>`).join('')}</div>
     <div class="mut" style="font-style:italic">${esc(L.quote)}</div></section>`;
 }
+// ---- Onlayn testlar: katta kartalar (bosh sahifa + Testlar) ----
+let OL = null;
+async function loadOl() { if (OL !== null) return; OL = []; const r = await api('/o/api/st/t/list', {}); OL = r.ok ? r.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished) : []; if (tab === 'home') render(); }
+function onGo(id, ed) { tab = 'tst'; TS = {data: null, view: 'list', msg: '', err: '', busy: false}; if (ed) tsRev(id); else tsOn(id); }
+function vOnCards(list) {
+  if (!list || !list.length) return '';
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
+  return list.map((x) => { const o = x.on || {}, pc = o.total ? Math.round(100 * o.done / o.total) : 0;
+    const st = !o.configured ? '⏳ Hali ochilmagan' : o.open ? '🟢 Ochiq' : '🔴 Yopilgan';
+    return `<section class="hero e-hero" style="margin-top:14px"><div class="hk">🌐 ONLAYN TEST · ${esc(x.group)}</div>
+      <div style="font:600 26px/1.15 var(--e-serif)">${esc(x.topic)}</div>
+      <div class="mut">${x.n} savol · ${st}${o.configured ? ` · ${o.minutes} daqiqa` : ''}</div>
+      ${o.total ? `<div style="height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden"><div style="width:${pc}%;height:100%;background:var(--gold)"></div></div><div class="mut">Topshirdi ${o.done}/${o.total} · yechyapti ${o.going || 0} · boshlamadi ${o.new || 0}</div>` : ''}
+      <button class="btn" style="${gold};font-size:17px;padding:14px" onclick="onGo(${x.id})">${o.configured ? '📊 Holat va boshqarish' : '⚡ Ochish'}</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="onGo(${x.id},1)">✏️ Savollar</button><button class="btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="onGo(${x.id})">➕ O‘quvchi qo‘shish</button></div></section>`; }).join('');
+}
+function vOnBig() { if (tab !== 'home' || D.role === 'admin' || D.role === 'moliya') return ''; if (OL === null) { loadOl(); return ''; } return vOnCards(OL); }
 const roomT = (r) => /xona/i.test(r) ? r : r + '-xona';
 const item = (icn, t, s, r) => `<div class="row"><div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--navy);display:flex;align-items:center;justify-content:center;flex:none">${ic(icn)}</div><div><div style="font:600 14px/1.3 var(--e-font)">${t}</div><div class="sub">${s}</div></div></div>${r || ''}</div>`;
 const back = '<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="tg && tg.close()">Botga qaytish</button>';
@@ -949,7 +966,7 @@ let TS = {data: null, view: 'list', msg: '', err: '', busy: false};
 let TSR = {gid: 0, eid: 0, topic: '', n: 20, planned: '', fmt: 'qogoz', files: [], ro: null, pick: null, msg: ''};
 let TSU = {tid: 0, gid: 0, eid: 0, students: null, name: '', text: '', res: null};
 let TSV = {tid: 0, data: null, note: '', ask: false};
-let TSO = {tid: 0, data: null, minutes: 40, close: ''};
+let TSO = {tid: 0, data: null, minutes: 40, close: '', add: 0};
 let TSQ = null;
 async function tsQSave() {
   if (TS.busy || !TSQ) return; TS.busy = true; TS.err = ''; render();
@@ -960,6 +977,11 @@ async function tsQSave() {
 async function tsOn(tid) {
   const d = new Date(Date.now() + (new Date().getHours() < 21 ? 0 : 86400000)); d.setHours(23, 0, 0, 0); const z = (n) => String(n).padStart(2, '0');
   TSO = {tid, data: null, minutes: 40, close: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T23:00`}; TS.view = 'onl'; TS.msg = ''; TS.err = ''; render(); tsOnLoad();
+}
+async function tsOnAdd() {
+  if (TS.busy || !TSO.add) return; TS.busy = true; TS.err = ''; render();
+  const r = await api('/o/api/st/t/onadd', {tid: TSO.tid, eid: +TSO.add}); TS.busy = false; TSO.add = 0;
+  if (r.ok) { OL = null; TS.msg = `${r.name} testga qo‘shildi ✅` + (r.open ? (r.sent ? ' Xabar yuborildi.' : ' ⚠️ Botga ulanmagan — xabar bormadi.') : ' Test ochilganda xabar boradi.'); await tsOnLoad(); } else { TS.err = r.error || 'Xatolik'; render(); }
 }
 async function tsOnLoad() { const r = await api('/o/api/st/t/onstat', {tid: TSO.tid}); TSO.data = r.ok ? r : {err: r.error || 'Xatolik'}; if (TS.view === 'onl') render(); }
 async function tsOnOpen() {
@@ -1140,7 +1162,8 @@ function vTst() {
       <button class="btn" style="margin-top:10px;${gold}" ${d} onclick="tsOnOpen()">${O.configured ? 'Muddatni yangilash' : '🌐 Onlayn ochish va xabar yuborish'}</button>`;
     const rows = O.rows.map((r) => `<div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(r.name)}${r.weak && r.weak.length ? `<br><span class="mut" style="font-size:12px">🎯 ${esc(r.weak.join(', '))}</span>` : ''}${r.strong && r.strong.length ? `<br><span class="mut" style="font-size:12px">💪 ${esc(r.strong.join(', '))}</span>` : ''}</span><span style="display:flex;gap:6px;align-items:center"><span class="badge ${ST[r.state][1]}">${ST[r.state][0]}${r.state === 'done' ? ' ' + r.correct + '/' + r.n : ''}</span>${r.reach === false ? `<span class="badge" title="Ota-ona botga ulanmagan — xabar bormagan" style="background:var(--e-bad-bg)">📵</span>` : ''}${r.leaves ? `<span class="badge" title="Ilovadan chiqish" style="${r.leaves >= 3 ? 'background:var(--e-bad-bg)' : ''}">↗ ${r.leaves}</span>` : ''}${r.state !== 'new' && O.open ? `<button class="chip" onclick="tsOnReset(${r.pid})">↺</button>` : ''}</span></div>`).join('');
     const sum = O.configured ? `<div class="sub">${O.open ? '🟢 Ochiq' : '🔴 Yopiq'} · ${O.minutes} daqiqa · ${esc(String(O.close).replace('T', ' ').slice(0, 16))} gacha<br>Topshirdi ${O.done}/${O.total} · yechyapti ${O.going} · boshlamadi ${O.new} · o‘tkazdi ${O.missed}</div>` : '<div class="sub">Hali ochilmagan.</div>';
-    return `${note}${bk}<section class="card"><div class="k">🌐 Onlayn test #${TSO.tid}</div>${sum}${O.open || !O.configured ? form : ''}${O.open ? `<button class="btn" style="margin-top:8px;background:transparent;color:var(--navy)" ${d} onclick="tsOnClose()">⏹ Hozir yopish</button>` : ''}</section>${O.topics && O.topics.length ? `<section class="card"><div class="k">Guruh: mavzular bo‘yicha</div>${O.gweak.length ? `<div class="sub">🎯 Takrorlash kerak: ${esc(O.gweak.join(', '))}</div>` : ''}${O.gstrong.length ? `<div class="sub">💪 Kuchli: ${esc(O.gstrong.join(', '))}</div>` : ''}${O.topics.map((x) => `<div class="row"><span style="font-size:14px">${esc(x.name)}</span><span class="badge ${x.pct >= 80 ? 'g' : ''}">${x.pct}%</span></div>`).join('')}</section>` : ''}${O.configured ? `<section class="card"><div class="k">O‘quvchilar · ↗ = ilovadan chiqishlar</div>${rows}</section>` : ''}
+    const addc = `<section class="card"><div class="k">➕ O‘quvchi qo‘shish</div><div class="sub">Guruhda bor, lekin bu testda yo‘q o‘quvchi.</div>${O.cands && O.cands.length ? `<select onchange="TSO.add=this.value;render()" style="${inp}"><option value="">O‘quvchini tanlang…</option>${O.cands.map((c) => `<option value="${c.eid}" ${+TSO.add === c.eid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button class="btn" style="margin-top:8px;${gold}" ${d} ${TSO.add ? '' : 'disabled'} onclick="tsOnAdd()">Testga qo‘shish</button>` : '<div class="sub">Hamma o‘quvchi testda bor.</div>'}</section>`;
+    return `${note}${bk}<section class="card"><div class="k">🌐 Onlayn test #${TSO.tid} · ${esc(O.topic || '')}</div><button class="btn" style="margin:8px 0;background:transparent;color:var(--navy)" onclick="tsRev(${TSO.tid})">✏️ Savollarni ko‘rish / tahrirlash</button>${sum}${O.open || !O.configured ? form : ''}${O.open ? `<button class="btn" style="margin-top:8px;background:transparent;color:var(--navy)" ${d} onclick="tsOnClose()">⏹ Hozir yopish</button>` : ''}</section>${O.topics && O.topics.length ? `<section class="card"><div class="k">Guruh: mavzular bo‘yicha</div>${O.gweak.length ? `<div class="sub">🎯 Takrorlash kerak: ${esc(O.gweak.join(', '))}</div>` : ''}${O.gstrong.length ? `<div class="sub">💪 Kuchli: ${esc(O.gstrong.join(', '))}</div>` : ''}${O.topics.map((x) => `<div class="row"><span style="font-size:14px">${esc(x.name)}</span><span class="badge ${x.pct >= 80 ? 'g' : ''}">${x.pct}%</span></div>`).join('')}</section>` : ''}${addc}${O.configured ? `<section class="card"><div class="k">O‘quvchilar · ↗ = ilovadan chiqishlar</div>${rows}</section>` : ''}
       <button class="btn" style="margin-top:8px;background:transparent;color:var(--navy)" onclick="tsOnLoad()">🔄 Yangilash</button>`;
   }
   if (TS.view === 'ent') {
@@ -1160,6 +1183,7 @@ function vTst() {
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : x.can_edit ? `<button class="chip" onclick="tsRev(${x.id})">✏️ Savollar</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
     <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',fmt:'qogoz',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
+    ${vOnCards(TS.data.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished))}
     <section class="card"><div class="k">Oxirgi testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>`;
 }
 
@@ -1204,7 +1228,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
 }

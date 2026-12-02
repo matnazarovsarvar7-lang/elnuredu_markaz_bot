@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import re
+import zlib
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -153,6 +154,58 @@ async def progress(s, t: Test) -> dict:
 async def reachable(s, sid: int) -> bool:
     """O'quvchiga (ota-onasi yoki o'zi orqali) botda xabar yetib boradimi."""
     return bool(await S.parent_tg_ids(s, sid))
+
+
+async def candidates(s, t: Test) -> list[dict]:
+    """Guruhda bor, lekin bu testda varag'i yo'q o'quvchilar (keyin qo'shilganlar, yangi kelganlar)."""
+    have = {p.enrollment_id for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars()}
+    out = []
+    for e in await S.group_roster(s, t.group_id, now().date()):
+        if e.id not in have:
+            out.append({"eid": e.id, "name": e.student.full_name})
+    return sorted(out, key=lambda x: x["name"])
+
+
+async def add_student(bot, tg: int, tid: int, eid: int) -> dict:
+    """Tasdiqlangan onlayn testga yana bitta o'quvchi qo'shish: shaxsiy varaq tuziladi; test ochiq bo'lsa — xabar boradi."""
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        st = await TF._staff(s, tg)
+        if not t or not await TF._can_review(s, st, t):
+            return {"err": "Bu testga o'quvchi qo'shish huquqingiz yo'q."}
+        if t.status != "tasdiq" or (t.meta or {}).get("mode") != "online":
+            return {"err": "Bu onlayn tasdiqlangan test emas."}
+        e = await s.get(Enrollment, eid)
+        if not e or e.group_id != t.group_id:
+            return {"err": "O'quvchi bu guruhda emas."}
+        if (await s.execute(select(TestPaper.id).where(TestPaper.test_id == tid, TestPaper.enrollment_id == eid))).first():
+            return {"err": "Bu o'quvchi testda allaqachon bor."}
+        base = list((await s.execute(select(TestPaper).where(TestPaper.test_id == tid).order_by(TestPaper.id))).scalars())
+        if not base:
+            return {"err": "Varaqlar hali tayyor emas."}
+        qs = list((await s.execute(select(TestQuestion).where(TestQuestion.test_id == tid))).scalars())
+        by_id = {}
+        for q in qs:
+            by_id.setdefault(q.qid, q)
+        src = base[eid % len(base)]                      # boshqa o'quvchining savollar to'plami, aralashtirib beriladi
+        vq = [by_id[i] for i in src.qids if i in by_id]
+        if len(vq) != len(src.qids):
+            return {"err": "Savollar to'plami to'liq emas."}
+        pp = P.make_paper(src.variant, vq, seed=zlib.crc32(f"{tid}:{eid}:add".encode()))
+        paper = TestPaper(test_id=tid, enrollment_id=eid, code=f"T{tid}-{len(base) + 1:02d}", variant=src.variant,
+                          qids=pp.qids, perms=pp.perms, key=pp.key)
+        s.add(paper)
+        await S.audit(s, st, "test_add_student", test=tid, enrollment=eid)
+        await s.flush()
+        pid, name = paper.id, (await s.get(Student, e.student_id)).full_name
+        sid, topic = e.student_id, t.topic
+        g = await s.get(Group, t.group_id)
+        c = cfg(t)
+        await s.commit()
+    sent, unreached = 0, []
+    if c and is_open(t):
+        sent, unreached = await _notify_open(bot, [(sid, pid)], topic, g.name, c["minutes"], datetime.fromisoformat(c["close"]))
+    return {"ok": True, "name": name, "sent": sent, "unreached": unreached, "open": bool(c and is_open(t))}
 
 
 async def reset_attempt(tg: int, pid: int) -> dict:

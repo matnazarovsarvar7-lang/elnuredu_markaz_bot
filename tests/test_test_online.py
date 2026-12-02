@@ -261,3 +261,27 @@ async def test_fix_question_after_online_approve_rekeys_papers(env):
     async with sess() as s:
         t = await s.get(Test, ids["t"]); t.printed_at = TO.now(); await s.commit()
     assert "tahrirlab" in (await TF.fix_question(3, ids["t"], 1, answer="A"))["err"]   # chop etilgan — mumkin emas
+
+
+async def test_add_student_to_online_test(env):
+    c, sess, ids, bot = env
+    async with sess() as s:
+        g = (await s.execute(select(Group))).scalar_one()
+        n = Student(full_name="Yangi Kelgan", phone="+998900000077", tg_id=3077)
+        s.add(n); await s.flush()
+        d = date(2026, 12, 1)
+        e = Enrollment(student_id=n.id, group_id=g.id, join_date=d, registered_at=d)
+        s.add(e); await s.commit(); eid = e.id
+        t = await s.get(Test, ids["t"])
+        assert [x["eid"] for x in await TO.candidates(s, t)] == [eid]
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    assert (await TO.add_student(bot, 4, ids["t"], eid))["err"]                 # boshqa ustoz — huquq yo'q
+    r = await TO.add_student(bot, 3, ids["t"], eid)
+    assert r["ok"] and r["open"] and r["sent"] == 1 and r["name"] == "Yangi Kelgan"
+    assert (await TO.add_student(bot, 3, ids["t"], eid))["err"]                 # ikki marta emas
+    pid = await _pid(sess, eid)
+    assert (await TO.begin(3077, pid))["ok"]                                    # o'zi ochib yecha oladi
+    async with sess() as s:
+        assert await TO.candidates(s, await s.get(Test, ids["t"])) == []
+        p = await s.get(TestPaper, pid)
+        assert sorted(p.qids) == [1, 2, 3, 4] and len(p.key) == 4
