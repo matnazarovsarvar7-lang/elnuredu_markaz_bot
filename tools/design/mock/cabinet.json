@@ -306,7 +306,32 @@
       70,
       "Birinchi toifa saqlanadi"
      ]
-    ]
+    ],
+    "deadlines": {
+     "window": {
+      "open": false,
+      "start": "2027-01-01",
+      "stop": "2027-03-01",
+      "days": 30
+     },
+     "cycle": 5,
+     "exempt": [
+      "Fan nomzodi, PhD yoki fan doktori darajasi va ilmiy unvoni (katta ilmiy xodim, dotsent, professor) borlar",
+      "Pedagogik ish staji uch yildan kam bo'lganlar",
+      "Homilador ayollar — homiladorlik davrida va ishga qaytgach bir yil",
+      "Ota-onalik ta'tilidagi ayollar — ta'til davrida va ishga qaytgach bir yil",
+      "Uch yoshgacha bolasi bor ayollar",
+      "Uzoq (uch oydan ortiq) davolanayotganlar — davolanish davrida va ishga qaytgach olti oy",
+      "O'qish yoki malaka oshirish uchun xorijga yuborilganlar — xorijda bo'lgan davrda",
+      "Ijtimoiy himoyaga muhtoj shaxslar uchun eng kam ish haqi bilan ishga olinganlar — ishga olinganidan uch yil"
+     ],
+     "docs": [
+      "Ta'lim to'g'risidagi hujjat (xorijda o'qigan bo'lsa — hujjatni O'zbekistonda tan olish haqidagi guvohnoma)",
+      "Qayta tayyorlov diplomi nusxasi (bo'lsa)",
+      "Pedagogik mahorat va psixologik tayyorgarlik baholash natijasi bo'yicha ma'lumotnoma (o'rta maxsus va professional ta'lim pedagoglari uchun)"
+     ],
+     "source": "VM 572-son qarori, Nizom (lex.uz). Qoidalar o'zgargan bo'lishi mumkin — ariza berishdan oldin lex.uz va davlat xizmatlari portalida tekshiring."
+    }
    },
    "stage": null
   },

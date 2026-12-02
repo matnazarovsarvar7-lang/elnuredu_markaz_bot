@@ -154,3 +154,5 @@ html[data-v="b"] .e-hero .e-k,html[data-v="b"] .hero .hk,html[data-v="b"] .hero 
 
 /* 5 tugmali pastki menyu: yorliqlar sig'sin */
 .e-nav.five button{padding-left:2px;padding-right:2px}.e-nav.five button span{font-size:10.5px;letter-spacing:-.01em;white-space:nowrap}
+
+details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}details>summary::after{content:"▾";margin-left:auto;padding-left:10px;color:var(--e-mut)}details[open]>summary::after{content:"▴"}

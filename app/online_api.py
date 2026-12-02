@@ -469,7 +469,7 @@ async def home(req: web.Request) -> web.Response:
                                    for x in res.get("sections", []) if x.get("raw_max")],
                       "weak": weak[0] if weak else None}
         att = {"cat": a_cat if a_cat in AT.CATS else "", "kind": a_kind, "t80": a_t80, "max": AT.STAGE1, "s2": AT.STAGE2,
-               "name": AT.CATS.get(a_cat, ""), "last": a_last, "guide": AT.guide(),
+               "name": AT.CATS.get(a_cat, ""), "last": a_last, "guide": AT.guide(), "deadlines": AT.deadlines(O.now().date()),
                **(AT.plan(a_t80, a_cat, a_kind) if a_cat in AT.CATS else {})}
     # yaqin imtihon: faqat o'zi yozilganlardan eng yaqini
     t = O.now()

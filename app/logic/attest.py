@@ -6,6 +6,8 @@ Toifa bir attestatsiyada ko'pi bilan bir pog'ona oshadi. Chegaralar joriy toifag
 """
 from __future__ import annotations
 
+from datetime import date
+
 STAGE1, STAGE2 = 80.0, 20.0
 
 CATS = {
@@ -107,3 +109,44 @@ def guide() -> dict:
     return {"s1": STAGE1, "s2": STAGE2,
             "struct": [{"name": n, "n": q, "each": e} for n, q, e in STRUCT],
             "cats": [{"key": k, "name": CATS[k], "rules": [[n, l] for n, l in RULES[k]], "fall": FALL[k]} for k in RULES]}
+
+
+# ---- Muddatlar va hujjatlar (VM 572-son qaror, Nizom; lex.uz tekshirilgan 02.12.2026) ----
+# ariza qabuli: har yili 1-yanvardan 1-martga va 1-avgustdan 1-oktabrga qadar (19-band); 1-mart va 1-oktabrda qabul to'xtaydi (31-band)
+WINDOWS = ((1, 1, 3, 1), (8, 1, 10, 1))      # (boshlanish oy, kun, to'xtash oy, kun)
+CYCLE_YEARS = 5                               # har besh yilda bir marta majburiy (4-band)
+EXEMPT = [                                    # navbatdagi majburiy attestatsiyaga jalb etilmaydi (6-band)
+    "Fan nomzodi, PhD yoki fan doktori darajasi va ilmiy unvoni (katta ilmiy xodim, dotsent, professor) borlar",
+    "Pedagogik ish staji uch yildan kam bo'lganlar",
+    "Homilador ayollar — homiladorlik davrida va ishga qaytgach bir yil",
+    "Ota-onalik ta'tilidagi ayollar — ta'til davrida va ishga qaytgach bir yil",
+    "Uch yoshgacha bolasi bor ayollar",
+    "Uzoq (uch oydan ortiq) davolanayotganlar — davolanish davrida va ishga qaytgach olti oy",
+    "O'qish yoki malaka oshirish uchun xorijga yuborilganlar — xorijda bo'lgan davrda",
+    "Ijtimoiy himoyaga muhtoj shaxslar uchun eng kam ish haqi bilan ishga olinganlar — ishga olinganidan uch yil",
+]
+DOCS = [                                      # so'rovnomaga ilova qilinadigan hujjatlar (23-band)
+    "Ta'lim to'g'risidagi hujjat (xorijda o'qigan bo'lsa — hujjatni O'zbekistonda tan olish haqidagi guvohnoma)",
+    "Qayta tayyorlov diplomi nusxasi (bo'lsa)",
+    "Pedagogik mahorat va psixologik tayyorgarlik baholash natijasi bo'yicha ma'lumotnoma (o'rta maxsus va professional ta'lim pedagoglari uchun)",
+]
+SOURCE = "VM 572-son qarori, Nizom (lex.uz). Qoidalar o'zgargan bo'lishi mumkin — ariza berishdan oldin lex.uz va davlat xizmatlari portalida tekshiring."
+
+
+def apply_window(today: date) -> dict:
+    """Ariza qabulining joriy yoki eng yaqin oynasi: {'open': bool, 'start': date, 'stop': date, 'days': int}.
+    open bo'lsa days — qabul to'xtashigacha, aks holda boshlanishigacha qolgan kun."""
+    cands = []
+    for y in (today.year, today.year + 1):
+        for sm, sd, em, ed in WINDOWS:
+            cands.append((date(y, sm, sd), date(y, em, ed)))
+    for st, stop in sorted(cands):
+        if today < stop:
+            is_open = today >= st
+            return {"open": is_open, "start": st.isoformat(), "stop": stop.isoformat(),
+                    "days": ((stop if is_open else st) - today).days}
+    raise RuntimeError("unreachable")
+
+
+def deadlines(today: date) -> dict:
+    return {"window": apply_window(today), "cycle": CYCLE_YEARS, "exempt": EXEMPT, "docs": DOCS, "source": SOURCE}

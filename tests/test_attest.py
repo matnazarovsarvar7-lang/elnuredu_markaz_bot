@@ -37,3 +37,16 @@ def test_text_respects_kind():
     assert "muvofiq emas" in maj.lower() and "tushirilmaydi" not in maj
     assert "muvofiq emas" not in tash.lower() and "tushirilmaydi" in tash
     assert A.text(30, 80, "mutaxassis", None) == maj
+
+
+def test_apply_window_and_deadlines():
+    from datetime import date
+    w = A.apply_window(date(2026, 12, 2))
+    assert w == {"open": False, "start": "2027-01-01", "stop": "2027-03-01", "days": 30}
+    w = A.apply_window(date(2027, 2, 10))
+    assert w["open"] and w["stop"] == "2027-03-01" and w["days"] == 19
+    w = A.apply_window(date(2027, 3, 1))                 # 1-martda qabul to'xtaydi: keyingi oyna avgustda
+    assert not w["open"] and w["start"] == "2027-08-01"
+    assert A.apply_window(date(2027, 9, 30))["open"] and A.apply_window(date(2027, 10, 1))["start"] == "2028-01-01"
+    d = A.deadlines(date(2026, 12, 2))
+    assert d["cycle"] == 5 and len(d["exempt"]) == 8 and len(d["docs"]) == 3 and "lex.uz" in d["source"]
