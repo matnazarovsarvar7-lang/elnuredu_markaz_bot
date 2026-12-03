@@ -106,11 +106,77 @@ async def who_by_tg(s: AsyncSession, tg_id: int) -> Who:
             return Who(parent=par, via_staff=st)
         return Who(staff=st, can_parent=bool(par and par.children))
     p = (await s.execute(select(Parent).where(Parent.tg_id == tg_id)
-                         .options(selectinload(Parent.children)))).scalar_one_or_none()
-    if p:
+                         .options(selectinload(Parent.children)))).scalars().first()
+    if p and p.children:
         return Who(parent=p)
-    stu = (await s.execute(select(Student).where(Student.tg_id == tg_id))).scalar_one_or_none()
-    return Who(student=stu)
+    stu = (await s.execute(select(Student).where(Student.tg_id == tg_id))).scalars().first()
+    if stu:
+        return Who(student=stu)
+    healed = await heal_by_phone(s, tg_id)                  # raqam keyin boshqa kartaga o'tgan bo'lsa — qayta ulaydi
+    if healed:
+        return healed
+    return Who(parent=p) if p else Who()
+
+
+async def known_phones(s: AsyncSession, tg_id: int) -> list[str]:
+    """Shu Telegram akkaunt oldin ko'rsatgan raqamlar: kirish profili + (eski) ota-ona/o'quvchi kartasi."""
+    out: list[str] = []
+    row = await s.get(Setting, f"prof:{tg_id}")
+    if row and isinstance(row.value, dict):
+        out.append(row.value.get("phone"))
+    out += list((await s.execute(select(Parent.phone).where(Parent.tg_id == tg_id))).scalars())
+    out += list((await s.execute(select(Student.phone).where(Student.tg_id == tg_id))).scalars())
+    seen: list[str] = []
+    for x in out:
+        n = norm_phone(x)
+        if n and n not in seen:
+            seen.append(n)
+    return seen
+
+
+async def heal_by_phone(s: AsyncSession, tg_id: int) -> Who | None:
+    """Odam oldin ro'yxatdan o'tgan, keyin admin raqamni boshqa kartaga (ota-onadan o'quvchiga va h.k.) ko'chirgan:
+    Telegram ulanishi uzilib qolgan. Raqam bo'yicha mos kartaga qayta bog'laymiz (ulanmagan yoki o'zining kartasiga)."""
+    for ph in await known_phones(s, tg_id):
+        for cand in {ph, ph[1:], ph[4:]}:                   # +998901234567 / 998... / 901234567 — eski yozuvlar uchun
+            stu = (await s.execute(select(Student).where(Student.phone == cand, Student.status != "ketgan",
+                                                         (Student.tg_id.is_(None)) | (Student.tg_id == tg_id)))).scalars().first()
+            par = (await s.execute(select(Parent).where(Parent.phone == cand, (Parent.tg_id.is_(None)) | (Parent.tg_id == tg_id))
+                                   .options(selectinload(Parent.children)))).scalars().first()
+            if par and par.children:
+                par.tg_id, par.bot_blocked_at = tg_id, None
+                await s.commit()
+                return Who(parent=par)
+            if stu:
+                stu.tg_id, stu.bot_blocked_at = tg_id, None
+                await s.commit()
+                return Who(student=stu)
+    return None
+
+
+async def adopt_phone(s: AsyncSession, student: Student) -> int | None:
+    """Admin o'quvchining raqamini kiritdi/o'zgartirdi: shu raqam bilan botga oldin kirgan odam (eski ota-ona yozuvi
+    yoki kirish profili) bo'lsa — darhol shu o'quvchiga bog'laydi. Bog'langan tg_id ni qaytaradi."""
+    n = norm_phone(student.phone)
+    if not n or student.tg_id:
+        return None
+    tg = None
+    for par in (await s.execute(select(Parent).where(Parent.phone == n, Parent.tg_id.is_not(None)))).scalars():
+        if not (await s.execute(select(Parent).where(Parent.id == par.id).options(selectinload(Parent.children)))).scalar_one().children:
+            tg = par.tg_id                                  # ota-ona kartasidan chiqarilgan eski yozuv
+            break
+    if tg is None:
+        for row in (await s.execute(select(Setting).where(Setting.key.like("prof:%")))).scalars():
+            if isinstance(row.value, dict) and norm_phone(row.value.get("phone")) == n:
+                tg = int(row.key.split(":", 1)[1])
+                break
+    if tg is None:
+        return None
+    if (await s.execute(select(Student.id).where(Student.tg_id == tg, Student.id != student.id))).first():
+        return None                                         # bu akkaunt boshqa o'quvchiga bog'langan — tegmaymiz
+    student.tg_id, student.bot_blocked_at = tg, None
+    await s.flush()
+    return tg
 
 
 async def relink_staff(s: AsyncSession, tg_id: int) -> Staff | None:
@@ -138,18 +204,21 @@ async def relink_staff(s: AsyncSession, tg_id: int) -> Staff | None:
 async def link_by_phone(s: AsyncSession, tg_id: int, phone: str) -> Who:
     """Telefon raqam bo'yicha topib, Telegram akkauntiga bog'laydi.
     Ma'lumot kartada qoladi — yangi akkauntdan kirilsa ham hammasi qaytadi."""
-    st = (await s.execute(select(Staff).where(Staff.phone == phone, Staff.active))).scalar_one_or_none()
+    st = (await s.execute(select(Staff).where(Staff.phone == phone, Staff.active))).scalars().first()
     if st:
         st.tg_id = tg_id
         if not st.current_role and st.role_list():
             st.current_role = st.role_list()[0]
         return Who(staff=st)
     p = (await s.execute(select(Parent).where(Parent.phone == phone)
-                         .options(selectinload(Parent.children)))).scalar_one_or_none()
-    if p:
+                         .options(selectinload(Parent.children)))).scalars().first()
+    if p and p.children:
         p.tg_id, p.bot_blocked_at = tg_id, None
         return Who(parent=p)
-    stu = (await s.execute(select(Student).where(Student.phone == phone))).scalar_one_or_none()
+    stu = (await s.execute(select(Student).where(Student.phone == phone, Student.status != "ketgan"))).scalars().first()
+    if not stu and p:
+        p.tg_id, p.bot_blocked_at = tg_id, None
+        return Who(parent=p)
     if stu:
         stu.tg_id, stu.bot_blocked_at = tg_id, None
         return Who(student=stu)

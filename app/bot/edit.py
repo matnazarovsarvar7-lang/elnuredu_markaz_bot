@@ -277,13 +277,15 @@ async def student_phone_set(m: Message, state: FSMContext) -> None:
     async with Session() as s:
         stu = await s.get(Student, d["sid"])
         stu.phone = phone
+        linked = await S.adopt_phone(s, stu)
         who = await S.who_by_tg(s, m.from_user.id)
         await S.audit(s, who.staff, "oquvchi_tel", student=stu.full_name, phone=phone)
         await s.commit()
         role = who.staff.current_role
     await state.clear()
     text, kb = await _student_card(d["sid"], role)
-    await m.answer("Saqlandi ✅\n\n" + text, reply_markup=kb)
+    await m.answer("Saqlandi ✅" + (" Bu raqam bilan botga kirgan odam o'quvchiga ulandi — endi bot uni taniydi." if linked else "")
+                   + "\n\n" + text, reply_markup=kb)
 
 
 # ---------- ✏️ o'quvchini tahrirlash ----------

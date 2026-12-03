@@ -125,6 +125,7 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
             return
     async with Session() as s:
         who = await S.who_by_tg(s, m.from_user.id)
+        await s.commit()                                           # raqam bo'yicha qayta ulangan bo'lsa saqlanadi
         newly = None
         if not who.staff:
             newly = await S.relink_staff(s, m.from_user.id)       # xodim raqami keyin kiritilgan bo'lsa — bog'laydi
