@@ -13,6 +13,8 @@ Session = async_sessionmaker(engine, expire_on_commit=False)
 MIGRATIONS = [
     "ALTER TABLE moc_seats ADD COLUMN online JSON",
     "ALTER TABLE test_questions ADD COLUMN topic VARCHAR(120)",
+    "ALTER TABLE cash_closes ADD COLUMN given INTEGER",
+    "ALTER TABLE attendance ADD COLUMN absence_note VARCHAR(300)",
     "ALTER TABLE exam_results ADD COLUMN topics JSON",
     "ALTER TABLE print_books ADD COLUMN price INTEGER",
     "ALTER TABLE print_books ADD COLUMN bought BOOLEAN DEFAULT FALSE",

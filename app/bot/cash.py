@@ -215,6 +215,7 @@ async def close_cash(bot: Bot, tg: int, counted: int) -> dict:
         cid = (await s.execute(select(CashClose.id).order_by(CashClose.id.desc()))).scalars().first()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         name = who.staff.full_name
+        is_fin = who.staff.current_role == "moliya"
     sign = "+" if diff > 0 else ""
     text = (f"🔐 <b>Kassa yopildi · {t:%d.%m}</b> ({name})\nBo'lishi kerak: {S.fmt_som(exp)}"
             + (f" (shundan {S.fmt_som(pend)} — sizga topshirishga tayyor konvert, hali qabul qilmagansiz)" if pend else "")
@@ -231,7 +232,16 @@ async def close_cash(bot: Bot, tg: int, counted: int) -> dict:
         if b != tg:
             await send(bot, b, text, reply_markup=kb)
     give = 0 if status == "boshlang" else max(0, min(counted, exp) - pend)   # ortiqcha pul avtomatik topshirilmaydi
-    return {"status": status, "diff": diff, "give": give, "pend": pend}
+    handed = 0
+    if give > 0 and is_fin:                       # kassa yopildi — pul rahbarga topshirilgan deb qayd etiladi, moliya kassasi 0 bo'ladi
+        r = await send_handover(bot, tg, give, "rahbar", None)
+        if r.get("ok"):
+            handed = give
+            async with Session() as s:
+                cl = await s.get(CashClose, cid)
+                cl.given = give
+                await s.commit()
+    return {"status": status, "diff": diff, "give": give, "pend": pend, "handed": handed}
 
 
 @router.message(Cl.counted)
@@ -248,10 +258,12 @@ async def close_save(m: Message, state: FSMContext, bot: Bot) -> None:
     if r["status"] == "boshlang":
         await m.answer("✅ Kassa boshlang'ich qoldig'i qayd etildi. Ertadan bot har kuni solishtiradi.")
         return
-    give = r["give"]
+    give, handed = r["give"], r.get("handed", 0)
     hand = IM(inline_keyboard=[[IB(text=f"💼 Rahbarga topshirish — {S.fmt_som(give)}",
-                                   callback_data=f"hoq:{give}")]]) if give > 0 else None
+                                   callback_data=f"hoq:{give}")]]) if give > 0 and not handed else None
     await m.answer(("✅ Kassa mos. Rahmat!" if r["status"] == "mos" else "⚠️ Farq bor. Rahbarga xabar berildi.")
+                   + (f"\n\n💼 {S.fmt_som(handed)} rahbarga topshirilgan deb qayd etildi — konvertga solib bering. "
+                      "Kassangizda: <b>0 so'm</b>. Rahbar sanab tasdiqlaydi." if handed else "")
                    + ("\n\nPulni konvertga solib rahbarga bering va pastdagi tugmani bosing:" if hand else ""),
                    reply_markup=hand)
 
@@ -276,7 +288,7 @@ async def close_decide(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
                 s.add(pr)
             cl.decision, note = "jarima", ("−2 ball yozildi" if pr else f"{PRL.PENALTY_FREE_UNTIL:%d.%m} gacha jarima ball hisoblanmaydi — yozilmadi")
         elif act == "fix":
-            await _set_opening(s, cl.counted)
+            await _set_opening(s, max(0, cl.counted - (cl.given or 0)))     # rahbarga topshirilgani qoldiqdan ayriladi
             cl.decision, note = "tuzatildi", "Qoldiq sanalgan summaga tenglashtirildi"
         else:
             cl.decision, note = "qayta", "Qayta sanashga ruxsat berildi"

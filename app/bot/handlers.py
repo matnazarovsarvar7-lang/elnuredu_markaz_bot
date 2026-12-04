@@ -8,6 +8,7 @@ from aiogram import Bot, F, Router
 from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.orm import selectinload
 
@@ -338,6 +339,10 @@ async def toggle_att(c: CallbackQuery) -> None:
     await c.answer()
 
 
+class AbNote(StatesGroup):
+    text = State()
+
+
 REASONS = {"kasal": "Kasal", "oila": "Oilaviy sabab", "maktab": "Maktab tadbiri", "sababsiz": "Sababsiz",
            "javobsiz": "Telefonni ko'tarmadi", "boshqa": "Boshqa"}
 
@@ -374,7 +379,33 @@ async def absent_reason(c: CallbackQuery) -> None:
         who = await S.who_by_tg(s, c.from_user.id)
         await S.audit(s, who.staff, "kelmadi_sabab", attendance_id=a.id, reason=REASONS[code])
         await s.commit()
-    await c.message.edit_text(c.message.html_text.split("\nQo'ng'iroq")[0] + f"\nSabab: <b>{REASONS[code]}</b> ✅")
+    await c.message.edit_text(c.message.html_text.split("\nQo'ng'iroq")[0] + f"\nSabab: <b>{REASONS[code]}</b> ✅",
+                              reply_markup=IM(inline_keyboard=[[IB(text="✍️ Izoh yozish", callback_data=f"abn:{aid}")]]))
+
+
+@router.callback_query(F.data.startswith("abn:"))
+async def absent_note_ask(c: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(AbNote.text)
+    await state.update_data(aid=int(c.data.split(":")[1]))
+    await c.answer()
+    await c.message.answer("✍️ Izohni yozing (qo'ng'iroqda nima dedi?). Masalan: <i>2 kun kasal, dushanba keladi</i>")
+
+
+@router.message(AbNote.text, F.text, ~F.text.startswith("/"))
+async def absent_note_save(m: Message, state: FSMContext) -> None:
+    from app.db.models import Attendance
+    aid = (await state.get_data()).get("aid")
+    await state.clear()
+    note = " ".join((m.text or "").split())[:300]
+    async with Session() as s:
+        a = await s.get(Attendance, aid)
+        if not a or a.mark != "y":
+            return await m.answer("Yozuv topilmadi.")
+        a.absence_note = note
+        who = await S.who_by_tg(s, m.from_user.id)
+        await S.audit(s, who.staff, "kelmadi_izoh", attendance_id=aid)
+        await s.commit()
+    await m.answer(f"✅ Izoh saqlandi: {note}")
 
 
 async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) -> dict:

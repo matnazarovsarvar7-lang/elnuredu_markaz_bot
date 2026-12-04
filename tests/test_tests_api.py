@@ -169,3 +169,27 @@ async def test_own_upload_online_skips_printing(cli):
         assert len((await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars().all()) == 2
     assert not any(tg == 33 and what == "doc" for tg, what in cli.bot.sent)
     assert any(tg == 34 and "onlayn" in str(w).lower() for tg, w in cli.bot.sent)         # ochish tugmasi taklifi
+
+
+async def test_boss_report_only_finished(cli):
+    from datetime import datetime, timedelta
+    from app import test_online as TO
+    from app.bot import tests_flow as TF
+    r = await TF.ingest_test_file(cli.bot, 34, build(), {"gid": cli.gid, "fmt": "online"}, 34)
+    tid = r["tid"]
+    rep = await _p(cli, "rep", 32)
+    assert rep["ok"] and rep["items"] == []                                 # onlayn hali ochilmagan — hisobotda yo'q
+    assert not (await _p(cli, "rep", 34))["ok"]                             # ustoz hisobotni ko'ra olmaydi
+    assert (await TO.open_online(cli.bot, 34, tid, 30, datetime.now() + timedelta(hours=3)))["ok"]
+    assert (await _p(cli, "rep", 32))["items"] == []                        # ochiq — joriy, hisobotda emas
+    lst = await _p(cli, "list", 32)
+    assert [x["done"] for x in lst["tests"] if x["id"] == tid] == [False]
+    await TO.close_now(cli.bot, 34, tid)
+    rep = await _p(cli, "rep", 32)
+    assert [x["id"] for x in rep["items"]] == [tid] and rep["items"][0]["total"] == 2 and rep["items"][0]["mode"] == "online"
+    assert (await _p(cli, "list", 32))["tests"][0]["done"] is True
+    one = await _p(cli, "repone", 32, tid=tid)
+    assert one["ok"] and len(one["rows"]) == 2
+    assert (await _p(cli, "rep", 32, mode="qogoz"))["items"] == []
+    x = await _p(cli, "repx", 32)
+    assert x["ok"] and x["n"] == 1 and any(tg == 32 and w == "doc" for tg, w in cli.bot.sent)

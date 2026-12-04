@@ -161,3 +161,21 @@ async def test_close_cash_web(cli):
     assert not (await _p(cli, "/o/api/fin/close", 31, counted="x"))["ok"]
     info = await _p(cli, "/o/api/fin/ho/info", 31)
     assert info["ok"] and info["close"]["done"] in ("mos", "farq")
+
+
+async def test_close_zeroes_cash_by_handover(cli):
+    from datetime import datetime, timedelta
+    from app.bot import cash as CA
+    async with cli.sess() as s:                                   # kassa 0 dan boshlangan, 500 000 naqd tushgan
+        s.add(Setting(key="cash_opening", value={"amount": 0, "at": (datetime.utcnow() - timedelta(hours=2)).isoformat(timespec="seconds"),
+                                                 "day": date.today().isoformat()}))
+        eid = (await s.execute(select(Enrollment.id))).scalars().first()
+        s.add(Payment(enrollment_id=eid, month="2026-12", amount=500_000, method="naqd", status="tasdiq", paid_date=date.today()))
+        await s.commit()
+    r = await _p(cli, "/o/api/fin/close", 31, counted=500_000)
+    assert r["ok"] and r["status"] == "mos" and r["handed"] == 500_000
+    async with cli.sess() as s:
+        assert await CA.expected_cash(s) == 0                     # moliya kassasi nol
+        pend = await CA._pending(s)
+        assert [h.amount for h in pend] == [500_000]              # rahbar qabul qilishi kutilmoqda
+    assert any(tg == 32 and "Inkassatsiya" in txt for tg, txt in cli.bot.sent)

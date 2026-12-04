@@ -253,7 +253,7 @@ async def close_day(req: web.Request) -> web.Response:
     r = await close_cash(req.app["bot"], tg, counted)
     if r.get("err"):
         return OA._err(r["err"], 409)
-    return web.json_response({"ok": True, "status": r["status"], "give": r["give"]})
+    return web.json_response({"ok": True, "status": r["status"], "give": r["give"], "handed": r.get("handed", 0)})
 
 
 async def ho_cancel(req: web.Request) -> web.Response:

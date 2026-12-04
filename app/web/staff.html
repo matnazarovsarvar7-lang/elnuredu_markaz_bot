@@ -57,7 +57,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'abs') { AB = null; ABM = ''; } if (t === 'trep') { TR = null; TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false}; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -246,7 +246,7 @@ function vLaunch() {
 }
 // ---- Onlayn testlar: katta kartalar (bosh sahifa + Testlar) ----
 let OL = null;
-async function loadOl() { if (OL !== null) return; OL = []; const r = await api('/o/api/st/t/list', {}); OL = r.ok ? r.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished) : []; if (tab === 'home') render(); }
+async function loadOl() { if (OL !== null) return; OL = []; const r = await api('/o/api/st/t/list', {}); OL = r.ok ? r.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished && !x.done) : []; if (tab === 'home') render(); }
 function onGo(id, ed) { tab = 'tst'; TS = {data: null, view: 'list', msg: '', err: '', busy: false}; if (ed) tsRev(id); else tsOn(id); }
 function vOnCards(list) {
   if (!list || !list.length) return '';
@@ -278,7 +278,7 @@ function vTeacher() {
 function vAdmin() {
   const n = D.leads + D.pays;
   const hero = `<section class="hero e-hero"><div class="hk">Bugun kutilmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${n}</span><span class="mut">ta ish</span></div><div class="mut">Yangi arizalar va to‘lov cheklari. «Arizalar» bo‘limida hal qiling.</div></section>`;
-  const list = `<section class="card">${item('users', 'Yangi arizalar', 'Botda «🧲 Arizalar»', `<span class="badge ${D.leads ? '' : 'g'}">${D.leads}</span>`)}${item('wallet', 'To‘lov cheklari', 'Tasdiq kutmoqda', `<span class="badge ${D.pays ? '' : 'g'}">${D.pays}</span>`)}${D.debts !== null ? item('doc', 'Qarzdorlar', 'Shu oy', `<span class="badge ${D.debts ? 'r' : 'g'}">${D.debts}</span>`) : ''}</section>`;
+  const list = `<section class="card"><div onclick="go('abs')" style="cursor:pointer">${item('alert', 'Kelmaganlar', 'Sabab va izoh yozing', `<span class="badge ${D.abs ? '' : 'g'}">${D.abs || 0}</span>`)}</div>${item('users', 'Yangi arizalar', 'Botda «🧲 Arizalar»', `<span class="badge ${D.leads ? '' : 'g'}">${D.leads}</span>`)}${item('wallet', 'To‘lov cheklari', 'Tasdiq kutmoqda', `<span class="badge ${D.pays ? '' : 'g'}">${D.pays}</span>`)}${D.debts !== null ? item('doc', 'Qarzdorlar', 'Shu oy', `<span class="badge ${D.debts ? 'r' : 'g'}">${D.debts}</span>`) : ''}</section>`;
   return hero + list + back + `<div class="priv">${ic('shield')}<span>Telefon raqamlar faqat vakolatli xodimga ko‘rinadi va bu ekranda ko‘rsatilmaydi.</span></div>`;
 }
 const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, ' ') + ' so‘m';
@@ -428,6 +428,57 @@ function vDebt() {
   return `<section class="hero e-hero"><div class="hk">Qarzdorlar · ${esc(DB.month)}</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${DB.items.length + DB.old.length}</span><span class="mut">ta</span></div>${DB.total !== null ? `<div class="mut">Jami: ${som(DB.total)}</div>` : ''}</section><section class="card">${rows}${old}</section>`;
 }
 
+let TR = null, TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false};
+async function loadTr() { const r = await api('/o/api/st/t/rep', {mode: TRF.mode, month: TRF.month}); TR = r.ok ? r : {items: [], months: [], err: r.error || 'Xatolik'}; if (tab === 'trep') render(); }
+function trSet(k, v) { TRF[k] = v; TRF.open = 0; TRF.rows = null; TR = null; render(); }
+async function trOpen(id) { if (TRF.open === id) { TRF.open = 0; render(); return; } TRF.open = id; TRF.rows = null; render(); const r = await api('/o/api/st/t/repone', {tid: id}); TRF.rows = r.ok ? r.rows : []; render(); }
+async function trXls() { if (TRF.busy) return; TRF.busy = true; TRF.msg = ''; render(); const r = await api('/o/api/st/t/repx', {mode: TRF.mode, month: TRF.month}); TRF.busy = false; TRF.msg = r.ok ? `Excel fayl botga yuborildi ✅ (${r.n} ta test). Telegramdagi bot chatini oching.` : (r.error || 'Xatolik'); render(); }
+function vTrep() {
+  if (TR === null) { loadTr(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (TR.err) return `<div class="priv"><span>${esc(TR.err)}</span></div>`;
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
+  const chip = (k, v, l) => `<button class="chip ${TRF[k] === v ? 'on' : ''}" onclick="trSet('${k}', '${v}')">${l}</button>`;
+  const rows = TR.items.map((x) => `<section class="card" style="cursor:pointer" onclick="trOpen(${x.id})"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.date)} · ${esc(x.group)}</div><span class="badge ${x.mode === 'online' ? '' : 'n'}">${x.mode === 'online' ? '🌐 Onlayn' : '📄 Oflayn'}</span></div>
+    <div class="h2">${esc(x.topic)}</div>
+    <div class="sub">${x.n} savol · topshirdi ${x.done}/${x.total}${x.missed ? ` · 0 ball: ${x.missed}` : ''}${x.absent ? ` · kelmadi: ${x.absent}` : ''} · o‘rtacha <b>${x.avg === null ? '—' : x.avg + '%'}</b></div>
+    ${TRF.open === x.id ? (TRF.rows === null ? '<div class="sub">Yuklanmoqda…</div>' : TRF.rows.map((r, i) => `<div class="row" style="min-height:34px"><span style="font-size:14px">${i + 1}. ${esc(r.name)}</span><b style="font-size:14px">${r.pct === null ? esc(r.state) : r.correct + '/' + r.n + ' · ' + r.pct + '%'}</b></div>`).join('')) : ''}</section>`).join('');
+  return `<section class="hero e-hero"><div class="hk">Testlar hisoboti</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${TR.items.length}</span><span class="mut">ta tugagan test</span></div><div class="mut">Onlayn (yopilgan) va oflayn (yakunlangan). Testni bosing — o‘quvchilar natijasi.</div></section>
+    <div class="chips" style="margin-top:12px">${chip('mode', '', 'Hammasi')}${chip('mode', 'online', '🌐 Onlayn')}${chip('mode', 'qogoz', '📄 Oflayn')}</div>
+    ${TR.months.length ? `<div class="chips">${chip('month', '', 'Barcha oylar')}${TR.months.map((m) => chip('month', m, m)).join('')}</div>` : ''}
+    <button class="btn" style="${gold};margin:12px 0" ${TRF.busy || !TR.items.length ? 'disabled' : ''} onclick="trXls()">${TRF.busy ? 'Tayyorlanmoqda…' : '📥 Excel hisobotni botga yuborish'}</button>
+    ${TRF.msg ? `<div class="priv"><span>${esc(TRF.msg)}</span></div>` : ''}
+    ${rows || '<div class="empty">Tugagan test yo‘q.</div>'}<button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('home')">Orqaga</button>`;
+}
+let AB = null, ABM = '', ABF = 'todo';
+async function loadAb() { const r = await api('/o/api/off/abs', {}); AB = r.ok ? r : {items: [], todo: 0, reasons: [], err: r.error || 'Xatolik'}; if (tab === 'abs') render(); }
+function abNote(aid, v) { const x = AB.items.find((i) => i.aid === aid); if (x) x.draft = v; }
+async function abSave(aid, code) {
+  const x = AB.items.find((i) => i.aid === aid); if (!x || x.busy) return;
+  const body = {aid}; if (code) body.reason = code; if (x.draft !== undefined) body.note = x.draft;
+  if (!code && !(x.draft || '').trim()) { ABM = 'Sabab tanlang yoki izoh yozing'; render(); return; }
+  x.busy = true; render();
+  const r = await api('/o/api/off/abs/set', body); x.busy = false;
+  if (r.ok) { const had = !!x.reason; x.reason = r.reason; x.note = r.note; delete x.draft; if (!had) { AB.todo = Math.max(0, AB.todo - 1); if (D.abs) D.abs = Math.max(0, D.abs - 1); } ABM = 'Saqlandi ✅'; } else ABM = r.error || 'Xatolik';
+  render();
+}
+function vAbs() {
+  if (AB === null) { loadAb(); return '<div class="empty">Yuklanmoqda…</div>'; }
+  if (AB.err) return `<div class="priv"><span>${esc(AB.err)}</span></div>`;
+  const gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
+  const list = AB.items.filter((x) => ABF === 'all' || !x.reason);
+  const rows = list.map((x) => `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">${esc(x.date)} · ${esc(x.group)}</div>${x.reason ? '<span class="badge g">Sabab bor</span>' : '<span class="badge">Sabab yo‘q</span>'}</div>
+    <div class="h2">${esc(x.name)}</div>
+    ${x.phones.map((p) => `<a href="tel:${esc(p.replace(/[^+\d]/g, ''))}" style="display:inline-block;margin-right:12px;font:600 16px var(--e-font);color:var(--navy)">☎ ${esc(p)}</a>`).join('')}
+    ${x.reason ? `<div class="sub">Sabab: <b>${esc(x.reason)}</b>${x.note ? ' — ' + esc(x.note) : ''}</div>` : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${AB.reasons.map((r) => `<button class="chip ${x.reason === r.v ? 'on' : ''}" ${x.busy ? 'disabled' : ''} onclick="abSave(${x.aid}, '${r.k}')">${esc(r.v)}</button>`).join('')}</div>
+    <textarea rows="2" maxlength="300" placeholder="Izoh: qo‘ng‘iroqda nima dedi? (masalan: 2 kun kasal, dushanba keladi)" oninput="abNote(${x.aid}, this.value)" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink);font:15px var(--e-font)">${esc(x.draft !== undefined ? x.draft : x.note)}</textarea>
+    <button class="btn" style="${gold};margin-top:8px" ${x.busy ? 'disabled' : ''} onclick="abSave(${x.aid}, '')">${x.busy ? 'Saqlanmoqda…' : 'Izohni saqlash'}</button></section>`).join('');
+  return `<section class="hero e-hero"><div class="hk">Kelmaganlar · oxirgi ${AB.days} kun</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${AB.todo}</span><span class="mut">ta sababi yozilmagan</span></div><div class="mut">Qo‘ng‘iroq qiling, sababni tanlang va izoh yozing.</div></section>
+    ${ABM ? `<div class="priv" style="margin-top:14px"><span>${esc(ABM)}</span></div>` : ''}
+    <div style="display:flex;gap:8px;margin:12px 0"><button class="chip ${ABF === 'todo' ? 'on' : ''}" onclick="ABF='todo';render()">Sababi yo‘q (${AB.todo})</button><button class="chip ${ABF === 'all' ? 'on' : ''}" onclick="ABF='all';render()">Hammasi (${AB.items.length})</button></div>
+    ${rows || '<div class="empty">Hammasining sababi yozilgan ✅</div>'}<button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('home')">Orqaga</button>`;
+}
+
 let LD = null, LDMSG = '';
 async function loadLd() { const r = await api('/o/api/off/leads', {}); LD = r.ok ? r : {items: [], err: r.error || 'Xatolik', month_total: 0, month_conv: 0}; if (tab === 'ld') render(); }
 function ldSet(id, st) {
@@ -528,7 +579,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['trep', 'abs', 'exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -540,7 +591,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('abs', 'alert', 'Kelmaganlar', 'Sabab va izoh yozish')}${it('trep', 'doc', 'Testlar hisoboti', 'Tugagan onlayn va oflayn testlar · Excel')}${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''}, MQW = {text: '', busy: false, msg: ''};
 function mqwText(v) { MQW.text = v; }
@@ -723,7 +774,7 @@ function vClose() {
   const c = HO.close; if (!c || c.err) return '';
   const gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
   const R = CLS.res;
-  const res = R ? `<div class="priv" style="margin-top:10px"><span>${R.status === 'mos' ? '✅ Kassa mos. Rahmat!' : R.status === 'boshlang' ? '✅ Boshlang‘ich qoldiq qayd etildi.' : '⚠️ Farq bor. Rahbarga xabar berildi.'}${R.give > 0 ? ` Endi ${som(R.give)} ni konvertga solib rahbarga bering va yuqorida «Topshirish» ni bosing.` : ''}</span></div>` : '';
+  const res = R ? `<div class="priv" style="margin-top:10px"><span>${R.status === 'mos' ? '✅ Kassa mos. Rahmat!' : R.status === 'boshlang' ? '✅ Boshlang‘ich qoldiq qayd etildi.' : '⚠️ Farq bor. Rahbarga xabar berildi.'}${R.handed > 0 ? ` ${som(R.handed)} rahbarga topshirilgan deb qayd etildi — konvertga solib bering. Kassangizda: 0 so‘m.` : R.give > 0 ? ` Endi ${som(R.give)} ni konvertga solib rahbarga bering va yuqorida «Topshirish» ni bosing.` : ''}</span></div>` : '';
   if (c.done && !R) return `<section class="card"><div class="k">Kassani yopish</div><div class="sub">${c.done === 'avto' ? '✅ Hamma pul topshirilgan — kassa o‘zi yopildi.' : 'Bugungi kassa yopilgan.' + (c.done === 'farq' ? ' ⚠️ Farq — rahbar ko‘rib chiqadi.' : ' ✅ Mos.')}</div></section>`;
   if (R) return `<section class="card"><div class="k">Kassani yopish</div>${res}</section>`;
   return `<section class="card"><div class="k">Kassani yopish</div>${CLS.err ? `<div class="sub" style="color:var(--e-bad)">${esc(CLS.err)}</div>` : ''}
@@ -1178,13 +1229,13 @@ function vTst() {
     return `${note}${bk}<section class="card"><div class="k">Natijalar · ${esc(E.topic)}</div><div class="sub">Kiritilgan: ${done}/${E.items.length}${E.finished ? ' · yakunlangan' : ''}</div>${E.not_ready.length ? `<div class="sub">Varaqsiz testlar: ${esc(E.not_ready.join(', '))}</div>` : ''}${rows}</section>${w}
       ${E.finished ? '' : `<button class="btn" style="margin-top:6px;${gold}" ${d} onclick="tsFin(false)">Yakunlash va ota-onalarga yuborish</button>`}`;
   }
-  const rows = TS.data.tests.map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${x.mode === 'online' && x.status === 'tasdiq' ? '🌐 onlayn · ' : ''}${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
+  const rows = TS.data.tests.filter((x) => !(D.role === 'rahbar' && x.done)).map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${x.mode === 'online' && x.status === 'tasdiq' ? '🌐 onlayn · ' : ''}${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
     ${x.note ? `<div class="sub" style="color:var(--e-bad)">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : x.can_edit ? `<button class="chip" onclick="tsRev(${x.id})">✏️ Savollar</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
     <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',fmt:'qogoz',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
-    ${vOnCards(TS.data.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished))}
-    <section class="card"><div class="k">Oxirgi testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>`;
+    ${vOnCards(TS.data.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished && !x.done))}
+    <section class="card"><div class="k">Joriy testlar</div>${rows || '<div class="sub">Hozircha test yo‘q.</div>'}</section>${D.role === 'rahbar' ? `<button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('trep')">📊 Tugagan testlar hisoboti</button>` : ''}`;
 }
 
 // ---- O'quvchi davomat tarixi + tahrirlash ----
@@ -1228,7 +1279,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, abs: vAbs, trep: vTrep, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
 }

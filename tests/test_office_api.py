@@ -74,3 +74,30 @@ async def test_add_lead(cli):
     assert "Yangi Bola Ikki" in [x["name"] for x in items]
     assert not (await _p(cli, p, 42, name="Yana Bola", phone="+998901112299"))["ok"]            # endi bu raqam ham ochiq
     assert (await _p(cli, "/o/api/off/lead/subjects", 41))["ok"]
+
+
+async def test_absentees_reason_and_note(cli, monkeypatch):
+    from datetime import date, time
+    from app import family_api as F
+    from app.db.models import Attendance, Enrollment, Group, Lesson, Parent, Student, StudentParent
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 4))
+    async with cli.sess() as s:
+        g = Group(name="Fizika juft", days="har", start_time=time(16, 0))
+        st = Student(full_name="Madina Omonova", phone="+998974520014")
+        s.add_all([g, st]); await s.flush()
+        e = Enrollment(student_id=st.id, group_id=g.id, join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1))
+        les = Lesson(group_id=g.id, date=date(2026, 12, 3))
+        s.add_all([e, les]); await s.flush()
+        s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark="y"))
+        await s.commit()
+    r = await _p(cli, "/o/api/off/abs", 41)
+    assert r["ok"] and r["todo"] == 1 and r["items"][0]["name"] == "Madina Omonova" and r["items"][0]["phones"] == ["+998974520014"]
+    aid = r["items"][0]["aid"]
+    assert not (await _p(cli, "/o/api/off/abs", 43))["ok"]                            # moliya ko'rmaydi
+    assert not (await _p(cli, "/o/api/off/abs/set", 41, aid=aid))["ok"]               # bo'sh so'rov
+    assert not (await _p(cli, "/o/api/off/abs/set", 41, aid=aid, reason="zzz"))["ok"]
+    ok = await _p(cli, "/o/api/off/abs/set", 41, aid=aid, note="2 kun kasal, dushanba keladi")   # faqat izoh
+    assert ok["ok"] and ok["reason"] == "Boshqa" and ok["note"].startswith("2 kun")
+    assert (await _p(cli, "/o/api/off/abs/set", 42, aid=aid, reason="kasal"))["reason"] == "Kasal"  # rahbar ham yoza oladi
+    r = await _p(cli, "/o/api/off/abs", 41)
+    assert r["todo"] == 0 and r["items"][0]["reason"] == "Kasal" and r["items"][0]["note"].startswith("2 kun")

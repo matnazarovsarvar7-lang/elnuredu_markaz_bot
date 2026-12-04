@@ -54,7 +54,11 @@ async def teacher_view(s, st, role: str, t) -> dict:
 async def admin_view(s) -> dict:
     leads = (await s.execute(select(func.count(Lead.id)).where(Lead.status == "yangi"))).scalar() or 0
     pays = len(await S.pending_payments(s))
-    return {"leads": leads, "pays": pays, "debts": None}      # admin qarzdorlar ro'yxatini ko'rmaydi
+    from datetime import timedelta
+    absn = (await s.execute(select(func.count(Attendance.id)).join(Lesson, Lesson.id == Attendance.lesson_id).where(
+        Attendance.mark == "y", Attendance.absence_reason.is_(None), Lesson.cancelled.is_not(True),
+        Lesson.date >= F._today() - timedelta(days=14)))).scalar() or 0
+    return {"leads": leads, "pays": pays, "abs": absn, "debts": None}      # admin qarzdorlar ro'yxatini ko'rmaydi
 
 
 async def _income(s, t) -> int:

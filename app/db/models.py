@@ -153,6 +153,7 @@ class Attendance(Base):
     homework: Mapped[str | None] = mapped_column(String(20))   # done | part | none
     grade: Mapped[str | None] = mapped_column(String(20))
     absence_reason: Mapped[str | None] = mapped_column(String(120))
+    absence_note: Mapped[str | None] = mapped_column(String(300))   # admin izohi (qo'ng'iroqdan keyin)
     left_at: Mapped[datetime | None] = mapped_column(DateTime)          # "dars tugadi, uyga chiqdi" xabari yuborilgan vaqt
 
 
@@ -424,6 +425,7 @@ class CashClose(Base):
     diff: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20))        # boshlang | mos | farq
     decision: Mapped[str | None] = mapped_column(String(20))
+    given: Mapped[int | None] = mapped_column(Integer)      # yopilganda rahbarga avtomatik topshirilgan summa
     by_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

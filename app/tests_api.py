@@ -88,7 +88,7 @@ async def tlist(req: web.Request) -> web.Response:
                         "can_edit": bool(t.status == "korib" or (t.status == "tasdiq" and (t.meta or {}).get("mode") == "online"
                                                                   and not t.printed_at)) and await TF._can_review(s, st, t),
                         "papers": {"done": sum(1 for p in ps if p.answers or p.absent), "total": len(ps)} if ps else None,
-                        "finished": fin, "mode": (t.meta or {}).get("mode") or "qogoz",
+                        "finished": fin, "done": _is_done(t, ex), "mode": (t.meta or {}).get("mode") or "qogoz",
                         "on": (await TO.progress(s, t)) if t.status == "tasdiq" and (t.meta or {}).get("mode") == "online" else None})
     return _ok(role=role, groups=groups, tests=out)
 
@@ -342,9 +342,125 @@ async def online_add(req: web.Request) -> web.Response:
     return _ok(name=r["name"], sent=r["sent"], unreached=r["unreached"], open=r["open"]) if r.get("ok") else OA._err(r["err"], 409)
 
 
+# ---------- Hisobot: tugagan onlayn va oflayn testlar (faqat rahbar) ----------
+def _is_done(t: Test, ex: Exam | None) -> bool:
+    """Tugagan test: nazorat yakunlangan yoki onlayn test yopilgan (muddati o'tgan / yopilgan)."""
+    if ex and ex.status == "otdi":
+        return True
+    return bool((t.meta or {}).get("mode") == "online" and TO.cfg(t) and not TO.is_open(t))
+
+
+async def _paper_rows(s, t: Test) -> list[dict]:
+    rows = []
+    for p, e in (await s.execute(select(TestPaper, Enrollment).join(Enrollment, Enrollment.id == TestPaper.enrollment_id)
+                                 .where(TestPaper.test_id == t.id))).all():
+        stu = await s.get(Student, e.student_id)
+        n = len(p.qids or [])
+        if p.absent:
+            stt = "Kelmadi"
+        elif p.via == "missed":
+            stt = "Kirmadi (0)"
+        elif p.answers:
+            stt = "Topshirdi"
+        else:
+            stt = "Topshirmadi"
+        done = bool(p.answers) and not p.absent
+        c = p.correct if p.correct is not None else (0 if p.via == "missed" else None)
+        rows.append({"name": stu.full_name, "state": stt, "correct": c, "n": n,
+                     "pct": round(100 * c / n) if (c is not None and n and (done or p.via == "missed")) else None})
+    rows.sort(key=lambda r: (-(r["pct"] if r["pct"] is not None else -1), r["name"]))
+    return rows
+
+
+async def rep_list(req: web.Request) -> web.Response:
+    """Tugagan testlar hisoboti: {mode?: online|qogoz, month?: 'YYYY-MM'}. Faqat rahbar."""
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    if role != "rahbar":
+        return OA._err("Hisobot faqat rahbar uchun", 403)
+    mode, month = str(d.get("mode") or ""), str(d.get("month") or "")
+    async with OA.Session() as s:
+        q = (select(Test, Group.name).join(Group, Group.id == Test.group_id).where(Test.status == "tasdiq")
+             .order_by(Test.id.desc()).limit(300))
+        out, months = [], set()
+        for t, gname in (await s.execute(q)).all():
+            m = (t.meta or {}).get("mode") or "qogoz"
+            ex = await s.get(Exam, t.exam_id) if t.exam_id else None
+            if not _is_done(t, ex):
+                continue
+            ym = f"{t.created_at:%Y-%m}" if t.created_at else ""
+            months.add(ym)
+            if (mode and m != mode) or (month and ym != month):
+                continue
+            rows = await _paper_rows(s, t)
+            pcts = [r["pct"] for r in rows if r["pct"] is not None]
+            out.append({"id": t.id, "group": gname, "topic": (t.topic or "")[:80], "mode": m, "date": f"{t.created_at:%d.%m.%Y}" if t.created_at else "",
+                        "n": t.n_questions, "total": len(rows), "done": sum(1 for r in rows if r["state"] == "Topshirdi"),
+                        "missed": sum(1 for r in rows if r["state"] in ("Kirmadi (0)", "Topshirmadi")),
+                        "absent": sum(1 for r in rows if r["state"] == "Kelmadi"),
+                        "avg": round(sum(pcts) / len(pcts)) if pcts else None})
+    return _ok(items=out, months=sorted(months, reverse=True))
+
+
+async def rep_one(req: web.Request) -> web.Response:
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    if role != "rahbar":
+        return OA._err("Hisobot faqat rahbar uchun", 403)
+    async with OA.Session() as s:
+        t = await s.get(Test, _int(d.get("tid")) or 0)
+        if not t:
+            return OA._err("Test topilmadi", 404)
+        return _ok(rows=await _paper_rows(s, t))
+
+
+async def rep_xlsx(req: web.Request) -> web.Response:
+    """Hisobotni Excel fayl qilib botga (rahbarning shaxsiy chatiga) yuboradi."""
+    import io
+    from aiogram.types import BufferedInputFile
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    r = await rep_list(req)
+    body = r.text if hasattr(r, "text") else ""
+    import json
+    data = json.loads(body)
+    if not data.get("ok"):
+        return r
+    d, tg, role, _ = await _me(req)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Testlar"
+    ws.append(["№", "Sana", "Guruh", "Mavzu", "Turi", "Savollar", "O'quvchi", "Topshirdi", "Kirmadi/0", "Kelmadi", "O'rtacha %"])
+    for x in data["items"]:
+        ws.append([x["id"], x["date"], x["group"], x["topic"], "Onlayn" if x["mode"] == "online" else "Oflayn", x["n"],
+                   x["total"], x["done"], x["missed"], x["absent"], x["avg"]])
+    ws2 = wb.create_sheet("Natijalar")
+    ws2.append(["Test №", "Guruh", "Mavzu", "Turi", "O'quvchi", "Holat", "To'g'ri", "Savol", "%"])
+    async with OA.Session() as s:
+        for x in data["items"]:
+            t = await s.get(Test, x["id"])
+            for row in await _paper_rows(s, t):
+                ws2.append([x["id"], x["group"], x["topic"], "Onlayn" if x["mode"] == "online" else "Oflayn", row["name"],
+                            row["state"], row["correct"], row["n"], row["pct"]])
+    for w in (ws, ws2):
+        for c in w[1]:
+            c.font = Font(bold=True)
+        for col in w.columns:
+            w.column_dimensions[col[0].column_letter].width = min(40, max(10, max(len(str(c.value or "")) for c in col) + 2))
+    buf = io.BytesIO()
+    wb.save(buf)
+    name = f"testlar-hisoboti-{date.today():%Y-%m-%d}.xlsx"
+    await req.app["bot"].send_document(tg, BufferedInputFile(buf.getvalue(), filename=name),
+                                       caption=f"📊 Testlar hisoboti — {len(data['items'])} ta test")
+    return _ok(sent=True, n=len(data["items"]))
+
+
 def add_routes(app: web.Application) -> None:
     for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review), ("qfix", qfix),
                      ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
                      ("absent", absent), ("finish", finish), ("online", online_open), ("onstat", online_stat),
-                     ("onclose", online_close), ("onreset", online_reset), ("onadd", online_add)):
+                     ("onclose", online_close), ("onreset", online_reset), ("onadd", online_add),
+                     ("rep", rep_list), ("repone", rep_one), ("repx", rep_xlsx)):
         app.router.add_post(f"/o/api/st/t/{path}", fn)

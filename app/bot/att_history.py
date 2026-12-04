@@ -82,7 +82,7 @@ def lesson_line(les: Lesson, a: Attendance | None) -> str:
     mark = a.mark if a else None
     parts = [f"{MARK_ICON[mark]} {les.date:%d.%m} {MARK_NAME.get(mark, 'belgilanmagan')}"]
     if mark == "y":
-        parts.append(f"· sabab: {a.absence_reason}" if a.absence_reason else "· sabab kiritilmagan")
+        parts.append(f"· sabab: {a.absence_reason}" + (f" ({a.absence_note})" if a.absence_note else "") if a.absence_reason else "· sabab kiritilmagan")
     elif mark:
         if a.homework:
             parts.append(f"· {HW_ICON[a.homework]} vazifa {HW_NAME[a.homework]}")
