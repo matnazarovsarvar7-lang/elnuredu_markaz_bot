@@ -168,6 +168,8 @@ async def main() -> None:
     dp.include_router(top)
     from app.bot import nav
     nav.setup(dp, bot)
+    from app.bot.money_digest import router as money_digest_router
+    dp.include_router(money_digest_router)
     dp.include_router(nav.router)
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)

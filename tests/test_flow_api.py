@@ -39,3 +39,13 @@ def test_summary_growth_best_worst_yoy():
 
 def test_pct_zero_prev_is_none():
     assert FA.pct(5, 0) is None and FA.pct(150, 100) == 50.0
+
+
+def test_digest_and_history_text():
+    from app.bot import money_digest as MD
+    sm = FA.summarize(_data(), "hafta", date(2026, 12, 7))      # dushanba: o'tgan hafta 30.11–06.12
+    t = MD.digest_text(sm)
+    assert "Haftalik pul xulosasi" in t and "30.11–06.12" in t
+    assert "2 100 000" in t and "Sof natija" in t               # 2 mln to'lov + 100k xizmat
+    h = MD.history_text(sm)
+    assert "Haftalik pul tarixi" in h and "30.11" in h

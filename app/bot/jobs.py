@@ -195,6 +195,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     sch.add_job(month_end_count, "cron", day_of_week="sat", hour=16, minute=0, args=[bot])
     sch.add_job(month_end_count, "cron", day="last", hour=17, minute=0, args=[bot])
     sch.add_job(month_report, "cron", day=1, hour=9, minute=25, args=[bot])
+    from app.bot.money_digest import weekly_money_job
+    sch.add_job(weekly_money_job, "cron", day_of_week="mon", hour=8, minute=20, args=[bot])
     from app.bot.rating import weekly as rating_weekly, month_stars
     sch.add_job(rating_weekly, "cron", day_of_week="sun", hour=18, minute=7, args=[bot])
     sch.add_job(month_stars, "cron", day=1, hour=10, minute=3, args=[bot])
