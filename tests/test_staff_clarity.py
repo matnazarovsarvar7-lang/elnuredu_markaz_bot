@@ -23,7 +23,7 @@ async def test_missed_lists_concrete_items():
     c.teach = [(g, None)]
     m = CO.missed_for(st, c)
     assert any("9-sinf" in x and "davomat" in x for x in m) and any("uy vazifasi" in x for x in m)
-    assert "bajarilmagan" in CO.missed_block(m).lower() and "9-sinf" in CO.missed_block(m)
+    assert "bajarilmadi" in CO.report_block(([], [], m)).lower() and "9-sinf" in CO.report_block(([], [], m))
     assert "barcha ishlar bajarildi" in CO.missed_block([])
 
 
@@ -53,3 +53,17 @@ async def test_old_overdue_tasks_are_archived_and_reopenable(monkeypatch):
     assert st == {"eski": "otgan", "yaqin": "ochiq"}
     assert any(tg == 1 and "arxivga" in txt for tg, txt in sent)
     await eng.dispose()
+
+
+async def test_report_has_done_partial_missed():
+    st = Staff(id=1, full_name="Ustoz", roles="oqituvchi", current_role="oqituvchi")
+    g1 = Group(id=5, name="A", teacher_id=1, start_time=time(16), end_time=time(17))
+    g2 = Group(id=6, name="B", teacher_id=1, start_time=time(18), end_time=time(19))
+
+    class L: confirmed_at = datetime(2026, 12, 7, 17, 5); homework_at = datetime(2026, 12, 7, 17, 6); id = 1
+    c = CO.Ctx(date(2026, 12, 7), gall={5: g1, 6: g2})
+    c.teach = [(g1, L()), (g2, None)]
+    ok, part, bad = CO.report_for(st, c)
+    assert any("A — davomat" in x for x in ok) and any("B — davomat belgilanmagan" in x for x in bad)
+    txt = CO.report_block((ok, part, bad))
+    assert "Bajarildi" in txt and "Bajarilmadi" in txt

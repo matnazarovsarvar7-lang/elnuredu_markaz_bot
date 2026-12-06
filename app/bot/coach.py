@@ -174,63 +174,100 @@ def items_for(st: Staff, c: Ctx) -> list[C.Item]:
     return out
 
 
-def missed_for(st: Staff, c: Ctx) -> list[str]:
-    """Kun yakunida AYNAN nima bajarilmaganini sanaydi (items_for bilan bir xil qoidalar)."""
+def report_for(st: Staff, c: Ctx) -> tuple[list[str], list[str], list[str]]:
+    """Kun hisoboti: (bajarilgan, qisman, bajarilmagan) — har biri aniq qator (guruh/son bilan)."""
     if st.id in c.leave:
-        return []
+        return [], [], []
     roles = st.role_list()
-    out: list[str] = []
-    gn = lambda g: g.name  # noqa: E731
+    ok: list[str] = []
+    part: list[str] = []
+    bad: list[str] = []
+
+    def cnt(label: str, done: int, total: int) -> None:
+        if not total:
+            return
+        if done >= total:
+            ok.append(f"{label}: {done}/{total}")
+        elif done > 0:
+            part.append(f"{label}: {done}/{total}")
+        else:
+            bad.append(f"{label}: 0/{total}")
+
     for g, x in c.teach:
         if _resp(g, "attendance") == st.id:
             if not (x and x.confirmed_at):
-                out.append(f"📋 {gn(g)} — davomat belgilanmagan")
+                bad.append(f"📋 {g.name} — davomat belgilanmagan")
             elif g.end_time and x.confirmed_at > datetime.combine(c.d, g.end_time) + timedelta(hours=1):
-                out.append(f"📋 {gn(g)} — davomat kech belgilangan")
+                part.append(f"📋 {g.name} — davomat kech belgilangan")
+            else:
+                ok.append(f"📋 {g.name} — davomat")
         if _resp(g, "homework") == st.id:
-            if not (x and x.homework_at and x.homework_at.date() == c.d):
-                out.append(f"📚 {gn(g)} — uy vazifasi berilmagan")
-            if g.id in c.hw_prev and not (x and x.id in c.hw_checked):
-                out.append(f"✍️ {gn(g)} — oldingi vazifa tekshirilmagan")
+            if x and x.homework_at and x.homework_at.date() == c.d:
+                ok.append(f"📚 {g.name} — uy vazifasi berildi")
+            else:
+                bad.append(f"📚 {g.name} — uy vazifasi berilmagan")
+            if g.id in c.hw_prev:
+                if x and x.id in c.hw_checked:
+                    ok.append(f"✍️ {g.name} — oldingi vazifa tekshirildi")
+                else:
+                    bad.append(f"✍️ {g.name} — oldingi vazifa tekshirilmagan")
     for e in c.exams:
-        if _cond(e, c) == st.id and not (e.status == "otkazilmadi" and e.moved_note) and e.status != "otdi":
+        if _cond(e, c) == st.id and not (e.status == "otkazilmadi" and e.moved_note):
             g = c.gall.get(e.group_id)
-            out.append(f"🧪 {g.name if g else '?'} — nazorat natijasi kiritilmagan")
-    mt = [m for m in c.mj if m.category == "ustoz" and m.to_staff_id == st.id and not _ans24(m)]
-    if mt:
-        out.append(f"💬 {len(mt)} ta murojaatga 24 soatda javob berilmagan")
+            (ok if e.status == "otdi" else bad).append(
+                f"🧪 {g.name if g else '?'} — nazorat " + ("o'tkazildi" if e.status == "otdi" else "natijasi kiritilmagan"))
+    mt = [m for m in c.mj if m.category == "ustoz" and m.to_staff_id == st.id]
+    cnt("💬 Murojaatlarga 24 soatda javob", sum(1 for m in mt if _ans24(m)), len(mt))
     if "admin" in roles:
-        n = sum(1 for a in c.absents if not a.absence_reason)
-        if n:
-            out.append(f"📞 {n} ta kelmagan o'quvchining sababi yozilmagan")
-        n = sum(1 for x in c.leads if x.status == "yangi")
-        if n:
-            out.append(f"📞 {n} ta ariza bilan bog'lanilmagan")
-        n = sum(1 for m in c.mj if m.category != "ustoz" and not _ans24(m))
-        if n:
-            out.append(f"📨 {n} ta murojaatga 24 soatda javob berilmagan")
-        n = sum(1 for p in c.prints if not (p.status != "yangi" and _loc(p.done_at) and _loc(p.done_at).date() == c.d))
-        if n:
-            out.append(f"🖨 {n} ta chop etish so'rovi bajarilmagan")
+        cnt("📞 Kelmaganlar sababi yozildi", sum(1 for a in c.absents if a.absence_reason), len(c.absents))
+        cnt("📞 Arizalar bilan bog'lanildi", sum(1 for x in c.leads if x.status != "yangi"), len(c.leads))
+        ma = [m for m in c.mj if m.category != "ustoz"]
+        cnt("📨 Murojaatlarga 24 soatda javob", sum(1 for m in ma if _ans24(m)), len(ma))
+        cnt("🖨 Chop etish bajarildi", sum(1 for p in c.prints if p.status != "yangi" and _loc(p.done_at)
+                                          and _loc(p.done_at).date() == c.d), len(c.prints))
     if "moliya" in roles:
-        n = sum(1 for p in c.pays if p.status == "kutilmoqda")
-        if n:
-            out.append(f"💳 {n} ta to'lov tasdiqlanmagan")
-        if c.cash_need and not c.cash_done:
-            out.append("🔐 Kassa yopilmagan")
-    for t in c.tasks:
-        if t.staff_id == st.id and not (t.done_at and t.done_at.date() <= t.due):
-            out.append(f"📝 Vazifa bajarilmagan: {t.text[:50]}")
+        cnt("💳 To'lovlar tasdiqlandi", sum(1 for p in c.pays if p.status != "kutilmoqda"), len(c.pays))
+        if c.cash_need:
+            (ok if c.cash_done else bad).append("🔐 Kassa yopildi" if c.cash_done else "🔐 Kassa yopilmagan")
+    for tk in c.tasks:
+        if tk.staff_id == st.id:
+            if tk.done_at and tk.done_at.date() <= tk.due:
+                ok.append(f"📝 {tk.text[:45]}")
+            elif tk.done_at:
+                part.append(f"📝 {tk.text[:45]} — kech bajarildi")
+            else:
+                bad.append(f"📝 Vazifa bajarilmagan: {tk.text[:45]}")
+    return ok, part, bad
+
+
+def missed_for(st: Staff, c: Ctx) -> list[str]:
+    return report_for(st, c)[2]
+
+
+def _cap(rows: list[str], limit: int) -> str:
+    more = f"\n  …yana {len(rows) - limit} ta" if len(rows) > limit else ""
+    return "\n".join("  " + x for x in rows[:limit]) + more
+
+
+def report_block(rep: tuple[list[str], list[str], list[str]], limit: int = 7) -> str:
+    ok, part, bad = rep
+    if not (ok or part or bad):
+        return ""
+    out = ""
+    if ok:
+        out += "\n\n✅ <b>Bajarildi:</b>\n" + _cap(ok, limit)
+    if part:
+        out += "\n\n🟡 <b>Qisman bajarildi:</b>\n" + _cap(part, limit)
+    if bad:
+        out += "\n\n❌ <b>Bajarilmadi:</b>\n" + _cap(bad, limit) + \
+               "\n<i>Ertaga ertalab birinchi shularni yoping.</i>"
+    else:
+        out += "\n\n🎉 <b>Bugungi barcha ishlar bajarildi.</b>"
     return out
 
 
 def missed_block(missed: list[str], limit: int = 8) -> str:
-    if not missed:
-        return "\n\n✅ <b>Bugungi barcha ishlar bajarildi.</b>"
-    shown = missed[:limit]
-    more = f"\n  …yana {len(missed) - limit} ta" if len(missed) > limit else ""
-    return "\n\n❌ <b>Bajarilmagan ishlar:</b>\n" + "\n".join("  " + x for x in shown) + more + \
-        "\n<i>Imkon bo'lsa ertaga ertalab birinchi shularni yoping.</i>"
+    return report_block(([], [], missed), limit) if missed else "\n\n✅ <b>Bugungi barcha ishlar bajarildi.</b>"
 
 
 def _cond(e: Exam, c: Ctx) -> int | None:
@@ -371,6 +408,7 @@ async def morning_text(s, cache: Cache, st: Staff, d: date) -> tuple[str, IM | N
     ys = C.score(items_for(st, await cache.get(y)))
     if ys is not None and d.weekday() != 0:
         lines.append(f"\n🎯 Kechagi natija: <b>{ys:g}%</b>" + (" 🌟" if ys >= 90 else ""))
+    lines.append("\n🔔 <i>Kechqurun shu ro'yxat bo'yicha hisob beriladi: nima bajarildi, nima qisman, nima qoldi.</i>")
     lines.append(f"\n💡 <i>{C.pick(C.QUOTES, d.toordinal())}</i>")
     kb.append([IB(text="📈 Shu haftadagi natijam", callback_data="cch:me")])
     return "\n".join(lines), IM(inline_keyboard=kb)
@@ -492,7 +530,7 @@ async def day_result(cache: Cache, st: Staff, d: date) -> tuple[bytes, str, floa
     prev = C.score(items_for(st, await cache.get(y)))
     png = C.render("day", st.full_name, role_title(st), f"{C.WD[d.weekday()]}, {d:%d.%m.%Y}", p, its, prev=prev)
     ctx = await cache.get(d)
-    return png, C.day_text(st.full_name, p, its, _seed(st, d)) + missed_block(missed_for(st, ctx)), p
+    return png, C.day_text(st.full_name, p, its, _seed(st, d)) + report_block(report_for(st, ctx)), p
 
 
 async def week_result(cache: Cache, st: Staff, d: date, best_id: int | None
@@ -507,7 +545,32 @@ async def week_result(cache: Cache, st: Staff, d: date, best_id: int | None
     best = st.id == best_id
     png = C.render("week", st.full_name, role_title(st), f"{mon:%d.%m}–{d:%d.%m.%Y}", p, its, days=days,
                    prev=prev, best=best)
-    return png, C.week_text(st.full_name, p, its, _seed(st, d), prev, best), p, its
+    return png, C.week_text(st.full_name, p, its, _seed(st, d), prev, best) + await week_detail(cache, st, mon, d), p, its
+
+
+async def week_detail(cache: Cache, st: Staff, mon: date, upto: date) -> str:
+    """Hafta yakuni: nechta ish bajarilgani va kunma-kun aynan nimalar bajarilmagan / qisman bajarilgan."""
+    n_ok = n_part = n_bad = 0
+    lines: list[str] = []
+    for i in range(6):
+        d = mon + timedelta(days=i)
+        if d > upto:
+            break
+        ok, part, bad = report_for(st, await cache.get(d))
+        n_ok, n_part, n_bad = n_ok + len(ok), n_part + len(part), n_bad + len(bad)
+        for x in bad:
+            lines.append(f"  <b>{C.WD2[i]}</b> ❌ {x}")
+        for x in part:
+            lines.append(f"  <b>{C.WD2[i]}</b> 🟡 {x}")
+    if not (n_ok or n_part or n_bad):
+        return ""
+    out = f"\n\n📊 <b>Hafta hisobi:</b> ✅ {n_ok} · 🟡 {n_part} · ❌ {n_bad}"
+    if lines:
+        out += "\n" + "\n".join(lines[:12]) + (f"\n  …yana {len(lines) - 12} ta" if len(lines) > 12 else "")
+        out += "\n<i>Yangi haftada shu kamchiliklarni takrorlamaylik.</i>"
+    else:
+        out += "\n🎉 Hafta davomida bajarilmagan ish yo'q."
+    return out
 
 
 async def evening_job(bot: Bot) -> None:
