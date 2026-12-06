@@ -987,7 +987,7 @@ function vLate() {
 // ---- Nazoratlar (o'qish) ----
 let EXM = null;
 async function loadExm() { const r = await api('/o/api/st/exams', {}); EXM = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'exm') render(); }
-let EXMV = {id: 0, day: '', msg: ''};
+let EXMV = {id: 0, day: '', msg: ''}, EXMH = -1;
 function exPick(id, v) { EXMV = {id, day: v, msg: ''}; }
 function exMove(id) {
   if (EXMV.id !== id || !EXMV.day) { EXMV = {id, day: '', msg: 'Yangi kunni tanlang'}; render(); return; }
@@ -1003,10 +1003,12 @@ function vExm() {
   const plan = EXM.plan.map((e) => `<div class="row" style="flex-wrap:wrap"><span>${esc(e.day)} · ${esc(e.group)}${e.monthly ? ' · oylik' : ''}</span><span class="badge">${esc(e.status)}</span>
     ${e.days.length ? `<div style="display:flex;gap:8px;width:100%"><select onchange="exPick(${e.id}, this.value)" style="${sel}"><option value="">Boshqa kunga ko‘chirish…</option>${e.days.map((d) => `<option value="${d.d}" ${EXMV.id === e.id && EXMV.day === d.d ? 'selected' : ''}>${esc(d.t)}</option>`).join('')}</select><button class="chip" onclick="exMove(${e.id})">Ko‘chirish</button></div>` : ''}</div>`).join('');
   const tests = EXM.tests.map((x) => `<div class="row"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${esc(x.topic)}</span></span><span class="badge">${esc(x.status)}</span></div>`).join('');
+  const hist = (EXM.history || []).map((w, i) => `<div style="border-top:1px solid var(--soft);padding:10px 0"><div class="row" style="border:0;min-height:0;cursor:pointer" onclick="EXMH=EXMH===${i}?-1:${i};render()"><span><b>${esc(w.week)}</b><br><span class="mut" style="font-size:13px">o‘tkazildi ${w.done} · o‘tkazilmadi ${w.miss}</span></span><span class="badge ${w.miss ? 'r' : 'g'}">${EXMH === i ? '▲' : '▼'}</span></div>${EXMH === i ? w.items.map((x) => `<div class="row"><span style="font-size:14px">${esc(x.day)} · ${esc(x.group)}${x.monthly ? ' · oylik' : ''}</span><span class="badge">${esc(x.status)}</span></div>`).join('') : ''}</div>`).join('');
   const msg = EXMV.msg ? `<div class="priv" style="margin-top:14px"><span>${esc(EXMV.msg)}</span></div>` : '';
   return `<section class="hero e-hero"><div class="hk">Nazoratlar</div><div class="mut">${EXM.role === 'rahbar' ? `Kelgan test so‘rovlari: <b>${EXM.requests}</b>` : 'Shu haftadagi nazoratlar va testlaringiz'}</div></section>${msg}
-    <section class="card"><div class="k">Shu haftadagi nazoratlar</div>${plan || '<div class="sub">Hozircha reja bo‘yicha nazorat yo‘q. Reja har yakshanba kechqurun tuziladi.</div>'}
+    <section class="card"><div class="k">Hafta ish rejasi · ${esc(EXM.week)}</div>${plan || '<div class="sub">Hozircha reja bo‘yicha nazorat yo‘q. Reja har yakshanba kechqurun tuziladi.</div>'}
       <div class="sub">Yordamchisiz guruhda haftada 1 marta, yordamchi bor guruhda 2 marta; oyning oxirgi darsida oylik nazorat majburiy. Kunni shu hafta ichida o‘zgartirsa bo‘ladi, bugunga qo‘yib bo‘lmaydi.</div></section>
+    <section class="card"><div class="k">📚 Tarix — o‘tgan haftalar</div>${hist || '<div class="sub">O‘tgan haftalar shu yerda saqlanadi.</div>'}</section>
     <section class="card"><div class="k">Testlar holati</div>${tests || '<div class="sub">Hozircha test yo‘q.</div>'}</section>
     <button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('tst')">📝 Testlar: so‘rash, yuklash, natija kiritish</button>`;
 }

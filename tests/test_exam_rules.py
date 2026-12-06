@@ -124,3 +124,10 @@ async def test_old_november_exams_hidden(monkeypatch):
         rows = await EXM._my_exams(s, boss, "rahbar")
     assert [(e.date, g.name) for e, g in rows] == [(D(2026, 12, 2), "Biologiya toq")]
     await eng.dispose()
+
+
+def test_eff_week_switches_on_sunday():
+    from datetime import date
+    from app.bot import exams as EX
+    assert EX.eff_week(date(2026, 12, 5)) == date(2026, 11, 30)   # shanba: shu hafta
+    assert EX.eff_week(date(2026, 12, 6)) == date(2026, 12, 7)    # yakshanba: yangi hafta

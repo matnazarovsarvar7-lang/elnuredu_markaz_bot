@@ -28,7 +28,10 @@ async def exams(req: web.Request) -> web.Response:
         if not st or role_of(st) not in WHO:
             return OA._err("Bu bo'lim o'qituvchi va rahbar uchun", 403)
         role = role_of(st)
-        plan = await EX._my_exams(s, st, role)
+        from datetime import timedelta
+        eff = EX.eff_week(EX.now().date())
+        plan = await EX._my_exams(s, st, role, lo=eff)                                     # faqat joriy/yangi hafta va keyingilari
+        old = await EX._my_exams(s, st, role, lo=eff - timedelta(days=84), hi=eff)         # o'tgan haftalar — tarix (12 hafta)
         q = (select(Test, Group.name).join(Group, Group.id == Test.group_id).where(Group.active)
              .order_by(Test.id.desc()).limit(15))
         from datetime import datetime
@@ -46,8 +49,16 @@ async def exams(req: web.Request) -> web.Response:
                 days = [{"d": d.isoformat(), "t": EX.fmt_day(d)} for d in await EX.move_options(s, e, g)]
             plan_out.append({"id": e.id, "day": EX.fmt_day(e.date), "group": g.name, "monthly": bool(e.monthly),
                              "status": EX.STATUS[e.status], "days": days})
+        hist: dict = {}
+        for e, g in old:
+            hist.setdefault(e.week, []).append({"day": EX.fmt_day(e.date), "group": g.name, "monthly": bool(e.monthly),
+                                                "status": EX.STATUS[e.status], "st": e.status})
+        history = [{"week": f"{w:%d.%m}–{w + timedelta(days=5):%d.%m}", "items": hist[w],
+                    "done": sum(1 for i in hist[w] if i["st"] == "otdi"), "miss": sum(1 for i in hist[w] if i["st"] == "otkazilmadi")}
+                   for w in sorted(hist, reverse=True)]
+        week_label = f"{eff:%d.%m}–{eff + timedelta(days=5):%d.%m}"
     return web.json_response({
-        "ok": True, "role": role, "requests": n_req, "plan": plan_out,
+        "ok": True, "role": role, "requests": n_req, "plan": plan_out, "history": history, "week": week_label,
         "tests": [{"id": t.id, "group": gn, "topic": (t.topic or "")[:60], "status": TF.ST.get(t.status, t.status)}
                   for t, gn in tests]}, headers={"Cache-Control": "no-store"})
 

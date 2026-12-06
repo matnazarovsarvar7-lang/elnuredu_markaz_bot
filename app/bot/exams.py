@@ -198,11 +198,20 @@ async def missed_job(bot: Bot) -> None:
 LAUNCH_MONTH = (2026, 12)
 
 
-async def _my_exams(s, staff: Staff, role: str) -> list[tuple[Exam, Group]]:
+def eff_week(t: date) -> date:
+    """Joriy reja haftasi: hafta tugagach (yakshanba) — keyingi haftaning dushanbasi; o'tgan haftalar tarixga o'tadi."""
+    return monday(t) + timedelta(days=7) if t.weekday() == 6 else monday(t)
+
+
+async def _my_exams(s, staff: Staff, role: str, lo: date | None = None, hi: date | None = None
+                    ) -> list[tuple[Exam, Group]]:
+    """lo/hi — hafta (dushanba) oralig'i [lo, hi). Berilmasa — oldingi va joriy hafta (bot ishlari uchun)."""
     t = now().date()
     fl = await S.billing_floor(s) or LAUNCH_MONTH     # rasmiy start (1-dekabr)dan oldingi eski nazoratlar tozalanmagan bo'lsa ham ko'rinmaydi
     q = (select(Exam, Group).join(Group, Group.id == Exam.group_id)
-         .where(Exam.week >= monday(t) - timedelta(days=7), Group.active))      # arxivdagi/o'chirilgan guruhlar ko'rinmaydi
+         .where(Exam.week >= (lo or monday(t) - timedelta(days=7)), Group.active))      # arxivdagi/o'chirilgan guruhlar ko'rinmaydi
+    if hi:
+        q = q.where(Exam.week < hi)
     if fl:
         q = q.where(Exam.date >= date(fl[0], fl[1], 1))
     if role == "yordamchi":
@@ -285,16 +294,42 @@ async def hub_plan(c: CallbackQuery) -> None:
         if not who.staff:
             await c.answer()
             return
-        rows = await _my_exams(s, who.staff, who.staff.current_role)
+        rows = await _my_exams(s, who.staff, who.staff.current_role, lo=eff_week(now().date()))
     await c.answer()
+    hist_btn = [IB(text="📚 Tarix — o'tgan haftalar", callback_data="exh:hist")]
     if not rows:
         await c.message.edit_text("📅 Hozircha reja bo'yicha nazorat yo'q.\nReja har yakshanba kechqurun tuziladi.\n\n" + RULES_TEXT,
-                                  reply_markup=IM(inline_keyboard=[BACK_HUB]))
+                                  reply_markup=IM(inline_keyboard=[hist_btn, BACK_HUB]))
         return
     kb = [[IB(text=f"{STATUS[e.status][:1]} {fmt_day(e.date)} · {g.name}" + (" · oylik" if e.monthly else ""),
               callback_data=f"ex:{e.id}")] for e, g in rows]
-    await c.message.edit_text("📅 <b>Shu haftadagi nazoratlar</b>\nBirini bossangiz natija kiritish va kunni o'zgartirish chiqadi.\n\n" + RULES_TEXT,
-                              reply_markup=IM(inline_keyboard=kb + [BACK_HUB]))
+    await c.message.edit_text("📅 <b>Hafta ish rejasi</b>\nBirini bossangiz natija kiritish va kunni o'zgartirish chiqadi.\n\n" + RULES_TEXT,
+                              reply_markup=IM(inline_keyboard=kb + [hist_btn, BACK_HUB]))
+
+
+@router.callback_query(F.data == "exh:hist")
+async def hub_history(c: CallbackQuery) -> None:
+    """O'tgan haftalar (12 hafta): rahbar hammasini, o'qituvchi o'zinikini ko'radi."""
+    async with Session() as s:
+        who = await S.who_by_tg(s, c.from_user.id)
+        if not who.staff:
+            await c.answer()
+            return
+        eff = eff_week(now().date())
+        rows = await _my_exams(s, who.staff, who.staff.current_role, lo=eff - timedelta(days=84), hi=eff)
+    await c.answer()
+    if not rows:
+        await c.message.edit_text("📚 O'tgan haftalar tarixi hozircha bo'sh.", reply_markup=IM(inline_keyboard=[BACK_HUB]))
+        return
+    by: dict = {}
+    for e, g in rows:
+        by.setdefault(e.week, []).append((e, g))
+    out = ["📚 <b>Nazoratlar tarixi</b> (so'nggi 12 hafta)"]
+    for w in sorted(by, reverse=True):
+        out.append(f"\n<b>{w:%d.%m}–{w + timedelta(days=5):%d.%m}</b>")
+        for e, g in by[w]:
+            out.append(f"  {STATUS[e.status][:1]} {fmt_day(e.date)} · {g.name}" + (" · oylik" if e.monthly else ""))
+    await c.message.edit_text("\n".join(out)[:4000], reply_markup=IM(inline_keyboard=[BACK_HUB]))
 
 
 async def exam_card(eid: int) -> tuple[str, IM]:
