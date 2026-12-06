@@ -203,3 +203,16 @@ async def test_finance_view_itemizes_boss_cash_and_zero_after_close(cli):
     async with cli.sess() as s:
         v = await SA.finance_view(s, t)
     assert v["cash"] == 0 and v["cash_closed"]["given"] == 300_000   # yopilgach kassa nol
+
+
+async def test_boss_flow_endpoint(cli):
+    t = F._today()
+    async with cli.sess() as s:
+        eid = (await s.execute(select(Enrollment.id))).scalars().first()
+        s.add(Payment(enrollment_id=eid, month="2026-12", amount=400_000, method="karta", status="tasdiq", paid_date=t))
+        await s.commit()
+    assert not (await _p(cli, "/o/api/boss/flow", 31, m="oy"))["ok"]          # moliya ko'ra olmaydi
+    assert not (await _p(cli, "/o/api/boss/flow", 32, m="x"))["ok"]
+    for m in ("kun", "hafta", "oy", "chorak", "yil"):
+        r = await _p(cli, "/o/api/boss/flow", 32, m=m)
+        assert r["ok"] and r["cur"]["tushum"] == 400_000 and r["rows"], m

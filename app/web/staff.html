@@ -57,7 +57,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'abs') { AB = null; ABM = ''; } if (t === 'trep') { TR = null; TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false}; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'abs') { AB = null; ABM = ''; } if (t === 'trep') { TR = null; TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false}; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'flow') FL = null; if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -300,7 +300,8 @@ function vBoss() {
   const f = D.funnel, base = f.start || 1, names = [['start', 'Botga kirdi'], ['go', '«Boshlash» bosdi'], ['consent', 'Rozilik berdi'], ['name', 'Ism yozdi'], ['phone', 'Raqam yubordi'], ['done', 'Profil tayyor']];
   const fun = `<section class="card"><div class="k">Yangi foydalanuvchilar yo‘li</div>${names.map(([k, t]) => `<div><div class="row" style="border:0;min-height:30px"><span style="font-size:14px">${t}</span><b>${f[k]}</b></div><div class="bar" style="background:var(--soft)"><i style="width:${Math.round(100 * f[k] / base)}%"></i></div></div>`).join('')}</section>`;
   const today = `<section class="card"><div class="k">Markaz bugun</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center"><div><div class="h2">${D.students}</div><div class="sub">O‘quvchi</div></div><div><div class="h2">${D.lessons_today}</div><div class="sub">Dars</div></div><div><div class="h2" style="font-size:15px">${som(D.income)}</div><div class="sub">Tushum</div></div></div></section>`;
-  return hero + wait + today + fun + back;
+  const fl = `<button class="btn" style="margin-top:6px" onclick="go('flow')">📈 Pul harakati va taqqoslash</button>`;
+  return hero + wait + today + fl + fun + back;
 }
 let TD = null, TDERR = '', TDBUSY = 0, PINST = null;
 async function api(path, body) {
@@ -583,7 +584,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['trep', 'abs', 'exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['flow', 'trep', 'abs', 'exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -595,7 +596,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('abs', 'alert', 'Kelmaganlar', 'Sabab va izoh yozish')}${it('trep', 'doc', 'Testlar hisoboti', 'Tugagan onlayn va oflayn testlar · Excel')}${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('abs', 'alert', 'Kelmaganlar', 'Sabab va izoh yozish')}${it('trep', 'doc', 'Testlar hisoboti', 'Tugagan onlayn va oflayn testlar · Excel')}${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('flow', 'wallet', 'Pul harakati', 'Qayerdan keldi, qayerga ketdi · taqqoslash')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''}, MQW = {text: '', busy: false, msg: ''};
 function mqwText(v) { MQW.text = v; }
@@ -813,6 +814,26 @@ function vStu() {
   }
   const list = SQ ? (SQ.err ? `<div class="priv" style="margin-top:14px"><span>${esc(SQ.err)}</span></div>` : SQ.items.length ? `<section class="card">${SQ.items.map((x) => `<div onclick="stuOpen(${x.sid})" style="cursor:pointer">${item('users', esc(x.name), esc(x.label), '')}</div>`).join('')}</section>` : '<div class="empty">Topilmadi</div>') : '<div class="sub" style="margin-top:12px">Ism yoki familiyani yozing (kamida 2 harf).</div>';
   return `<section class="card"><div class="k">O‘quvchi kartasi</div><input id="sq" autocomplete="off" value="${SQ ? esc(SQ.q) : ''}" oninput="stuFind(this.value)" placeholder="Ism yoki familiya" style="${inp}"></section>${list}`;
+}
+
+let FL = null, FLM = 'oy';
+async function loadFlow() { const r = await api('/o/api/boss/flow', {m: FLM}); FL = r.ok ? r : {err: r.error || 'Xatolik'}; if (tab === 'flow') render(); }
+function flSet(m) { FLM = m; FL = null; render(); }
+function dl(p) { return p === null || p === undefined ? '' : `<span style="color:${p >= 0 ? '#1a7f4b' : '#c0392b'};font-size:12px;font-weight:600">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`; }
+function vFlow() {
+  const per = [['kun', 'Kun'], ['hafta', 'Hafta'], ['oy', 'Oy'], ['chorak', 'Chorak'], ['yil', 'Yil']];
+  const tabs = `<div style="display:flex;gap:6px;margin-top:6px">${per.map(([k, l]) => `<button class="btn" style="padding:8px 2px;font-size:13px;${FLM === k ? 'background:var(--e-primary);color:var(--e-primary-ink)' : 'background:transparent;color:var(--navy)'}" onclick="flSet('${k}')">${l}</button>`).join('')}</div>`;
+  if (FL === null) { loadFlow(); return tabs + '<div class="empty">Yuklanmoqda…</div>'; }
+  if (FL.err) return tabs + `<div class="priv" style="margin-top:14px"><span>${esc(FL.err)}</span></div>`;
+  const c = FL.cur, pv = FL.prev, mx = Math.max(1, ...FL.rows.map((r) => Math.max(r.tushum, r.chiqim)));
+  const hero = `<section class="hero e-hero"><div class="hk">${esc(c.label)}${c.open ? ' · davr tugamagan' : ''}</div><div style="font:600 32px/1 var(--e-serif)">${som(c.sof)}</div><div class="mut">Sof natija ${dl(c.d_sof)}</div><div class="mut">Tushum <b>${som(c.tushum)}</b> ${dl(c.d_tushum)} · Chiqim <b>${som(c.chiqim)}</b></div>${pv ? `<div class="mut">Oldingi davr (${esc(pv.label)}): tushum ${som(pv.tushum)}, sof ${som(pv.sof)}</div>` : ''}${FL.yoy ? `<div class="mut">O‘tgan yil (${esc(FL.yoy.label)}): tushum ${som(FL.yoy.tushum)} ${dl(FL.yoy.d_tushum)}</div>` : ''}</section>`;
+  const bars = `<section class="card"><div class="k">Tushum va chiqim</div><div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:8px;overflow-x:auto">${FL.rows.map((r) => `<div style="flex:1;min-width:14px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%" title="${esc(r.label)}: ${som(r.tushum)} / ${som(r.chiqim)}"><div style="display:flex;align-items:flex-end;gap:1px;height:100%"><i style="display:block;width:6px;height:${Math.round(100 * r.tushum / mx)}%;background:#1a7f4b;opacity:${r.open ? .5 : 1};border-radius:2px 2px 0 0"></i><i style="display:block;width:6px;height:${Math.round(100 * r.chiqim / mx)}%;background:#c0392b;opacity:${r.open ? .5 : 1};border-radius:2px 2px 0 0"></i></div></div>`).join('')}</div><div class="mut" style="font-size:12px;margin-top:6px">🟩 tushum · 🟥 chiqim · och rang — joriy davr</div></section>`;
+  const bw = FL.best && FL.worst ? `<section class="card"><div class="k">Eng yaxshi va eng yomon</div><div class="row"><span>🏆 Eng yaxshi sof natija</span><b>${esc(FL.best.label)} · ${som(FL.best.sof)}</b></div><div class="row"><span>⚠️ Eng past sof natija</span><b>${esc(FL.worst.label)} · ${som(FL.worst.sof)}</b></div>${FL.top_in ? `<div class="row"><span>💰 Eng ko‘p tushum</span><b>${esc(FL.top_in.label)} · ${som(FL.top_in.tushum)}</b></div>` : ''}</section>` : '';
+  const lst = (arr, tot) => arr.filter((x) => x.v).map((x) => `<div class="row" style="min-height:34px"><span style="font-size:14px">${esc(x.k)}</span><span><b>${som(x.v)}</b> <span class="mut" style="font-size:12px">${tot ? Math.round(100 * x.v / tot) + '%' : ''}</span></span></div>`).join('') || '<div class="mut">Ma‘lumot yo‘q</div>';
+  const src = `<section class="card"><div class="k">Pul qayerdan keldi (${esc(c.label)})</div>${lst(FL.in, c.tushum)}${FL.svc.length ? `<div class="mut" style="margin-top:8px">Xizmatlar bo‘yicha</div>${lst(FL.svc, c.xizmat)}` : ''}</section>`;
+  const dst = `<section class="card"><div class="k">Pul qayerga ketdi</div>${lst(FL.out, c.chiqim)}${FL.extra.length ? `<div class="mut" style="margin-top:8px">Rahbar kassasidan (taqsimot)</div>${lst(FL.extra, 0)}` : ''}</section>`;
+  const tb = `<section class="card"><div class="k">Davrlar jadvali</div>${[...FL.rows].reverse().map((r) => `<div class="row" style="min-height:38px"><span style="font-size:13px">${esc(r.label)}${r.open ? ' ·…' : ''}</span><span style="text-align:right;font-size:13px">${som(r.tushum)} → <b>${som(r.sof)}</b><br>${dl(r.d_tushum)}</span></div>`).join('')}</section>`;
+  return tabs + hero + bars + bw + src + dst + tb + back + `<div class="priv">${ic('shield')}<span>Tushum = naqd + karta + xizmat. Chiqim = xarajat + oylik/avans. Ijtimoiy to‘lov hisobga kirmaydi.</span></div>`;
 }
 
 let RP = null, RPP = 'oy';
@@ -1285,7 +1306,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, abs: vAbs, trep: vTrep, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, abs: vAbs, trep: vTrep, flow: vFlow, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
 }
