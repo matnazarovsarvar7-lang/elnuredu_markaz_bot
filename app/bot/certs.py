@@ -279,7 +279,19 @@ async def exam_certs(bot: Bot, eid: int) -> list[int]:
                                                          ExamResult.percent.is_not(None)))).scalars().all()
         if not rows:
             return []
-        pct = {r.enrollment_id: r.percent for r in rows}
+        # Adolat: nazoratdagi (onlayn) testga kirmagan yoki topshirmagan o'quvchi sertifikat olmaydi — 0 ball bilan
+        # qolsa ham, boshqa varag'i hisobiga o'rin/«100%» olib ketmasin.
+        from app.db.models import Test, TestPaper
+        tids = list((await s.execute(select(Test.id).where(Test.exam_id == eid))).scalars())
+        skipped = set()
+        if tids:
+            skipped = set((await s.execute(select(TestPaper.enrollment_id).where(
+                TestPaper.test_id.in_(tids), TestPaper.absent.is_not(True),
+                (TestPaper.via == "missed") | (TestPaper.answers.is_(None))))).scalars())
+        pct = {r.enrollment_id: r.percent for r in rows if r.enrollment_id not in skipped}
+        if not pct:
+            return []
+        rows = [r for r in rows if r.enrollment_id in pct]
         place = dense(pct)
         teacher = await s.get(Staff, g.teacher_id) if g.teacher_id else None
         signers = [(await _boss_name(s), "Rahbar")] + ([(teacher.full_name, "Ustoz")] if teacher else [])

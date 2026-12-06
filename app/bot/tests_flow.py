@@ -1579,40 +1579,52 @@ async def finish_exam(bot: Bot, tg: int, tid: int, force: bool = False, skip_uns
         rules = await S.get_rules(s)
         from app.bot.exams import _apply_coins, APPEAL_HOURS
         sizes = {len(p.key) for p in ps}
-        mixed = len(sizes) > 1                 # kichik guruhlarda savollar soni har xil — 100 ballik
+        by_enr: dict[int, list] = {}
+        for p in ps:
+            by_enr.setdefault(p.enrollment_id, []).append(p)
+        # kichik guruhlar yoki bir nazoratda bir nechta test: natija BARCHA varaqlar bo'yicha umumiy hisoblanadi
+        # (kirmagan/topshirmagan onlayn test 0 ball bilan kiradi) — oxirgi varaq oldingisini bosib ketmasin.
+        mixed = len(sizes) > 1 or any(len([x for x in v if x.answers]) > 1 for v in by_enr.values())
         ex.kind, ex.status, ex.done_at = "test", "otdi", now().replace(tzinfo=None)
         ex.max_score = 100.0 if mixed else float(sizes.pop() if sizes else t.n_questions)
         msgs = []
-        for p in ps:
+        for enr_id, plist in by_enr.items():
+            graded = [p for p in plist if p.answers]
             r = (await s.execute(select(ExamResult).where(ExamResult.exam_id == ex.id,
-                                                          ExamResult.enrollment_id == p.enrollment_id))).scalar_one_or_none()
+                                                          ExamResult.enrollment_id == enr_id))).scalar_one_or_none()
             if not r:
-                r = ExamResult(exam_id=ex.id, enrollment_id=p.enrollment_id)
+                r = ExamResult(exam_id=ex.id, enrollment_id=enr_id)
                 s.add(r)
-            n = len(p.key)
-            r.percent = round(p.correct / n * 100, 1) if p.answers else None
-            r.score = (r.percent if mixed else float(p.correct)) if p.answers else None
-            r.answers = p.answers
+            tot_n = sum(len(p.key) for p in graded)
+            tot_c = sum(p.correct or 0 for p in graded)
+            r.percent = round(tot_c / tot_n * 100, 1) if graded else None
+            r.score = (r.percent if mixed else float(tot_c)) if graded else None
+            r.answers = graded[-1].answers if graded else None
             await s.flush()
-            enr = await s.get(Enrollment, p.enrollment_id)
+            enr = await s.get(Enrollment, enr_id)
             stu = await s.get(Student, enr.student_id)
             await _apply_coins(s, r, stu, rules, st, ex)
-            if not p.answers:
-                continue
-            wrong = [f"{i}: " + (f"siz {a}" if a in "ABCD" else "ikkita javob belgilangan" if a == "*"
-                                  else "javob belgilanmagan") + f", to'g'ri {k}"
-                     for i, (a, k) in enumerate(zip(p.answers, p.key), 1) if a != k]
-            n_double = p.answers.count("*")
-            topic = next((x.topic for x in ts if x.id == p.test_id), "")
-            text = (f"📝 <b>Nazorat natijasi</b> · {g.name} · {ex.date:%d.%m}" + (" · oylik" if ex.monthly else "") +
-                    (f"\nMavzu: {topic}" if len(ts) > 1 and topic else "") +
-                    f"\n{stu.full_name}: <b>{p.correct} / {n}</b> ({r.percent:.0f}%)"
-                    + (f"\n🎉 +{r.coins_given} coin" if r.coins_given else "")
-                    + ("\n\nXato javoblar:\n" + "\n".join(wrong[:40]) if wrong else "\n\nHammasi to'g'ri! 👏")
-                    + (f"\n\n⚠️ {n_double} ta savolda ikkita javob belgilangan — qoidaga ko'ra bunday savol xato "
-                       "hisoblanadi. Har savolda faqat BITTA doirachani bo'yash kerak." if n_double else ""))
-            for tgt in await S.parent_tg_ids(s, stu.id):
-                msgs.append((tgt, text, r.id))
+            for p in graded:
+                n = len(p.key)
+                pp = round(p.correct / n * 100) if n else 0
+                wrong = [f"{i}: " + (f"siz {a}" if a in "ABCD" else "ikkita javob belgilangan" if a == "*"
+                                      else "javob belgilanmagan") + f", to'g'ri {k}"
+                         for i, (a, k) in enumerate(zip(p.answers, p.key), 1) if a != k]
+                n_double = p.answers.count("*")
+                topic = next((x.topic for x in ts if x.id == p.test_id), "")
+                skipped = p.via == "missed"
+                text = (f"📝 <b>Nazorat natijasi</b> · {g.name} · {ex.date:%d.%m}" + (" · oylik" if ex.monthly else "") +
+                        (f"\nMavzu: {topic}" if len(ts) > 1 and topic else "") +
+                        f"\n{stu.full_name}: <b>{p.correct} / {n}</b> ({pp}%)"
+                        + ("\n📵 Onlayn testga kirilmagani uchun 0 ball qo'yildi." if skipped else "")
+                        + (f"\n📊 Umumiy natija: <b>{r.percent:.0f}%</b>" if len(graded) > 1 else "")
+                        + (f"\n🎉 +{r.coins_given} coin" if r.coins_given else "")
+                        + ("\n\nXato javoblar:\n" + "\n".join(wrong[:40]) if wrong and not skipped
+                           else "" if skipped else "\n\nHammasi to'g'ri! 👏")
+                        + (f"\n\n⚠️ {n_double} ta savolda ikkita javob belgilangan — qoidaga ko'ra bunday savol xato "
+                           "hisoblanadi. Har savolda faqat BITTA doirachani bo'yash kerak." if n_double else ""))
+                for tgt in await S.parent_tg_ids(s, stu.id):
+                    msgs.append((tgt, text, r.id))
         await S.audit(s, st, "nazorat", group=g.name, date=ex.date.isoformat(), kind="test")
         await s.commit()
         done_eid = ex.id
