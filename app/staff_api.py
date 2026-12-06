@@ -8,7 +8,7 @@ Telefon bu ekranda yo'q. Tushum summasi faqat moliya va rahbarga.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -19,7 +19,7 @@ from app import family_api as F
 from app import online_api as OA
 from app import services as S
 from app.config import settings
-from app.db.models import CashHandover, Attendance, Expense, Group, Lead, Lesson, Payment, Payout, Student, Test
+from app.db.models import CashClose, Enrollment, Staff, CashHandover, Attendance, Expense, Group, Lead, Lesson, Payment, Payout, Student, Test
 
 SPAGE = Path(__file__).parent / "web" / "staff.html"
 ROLES = ("oqituvchi", "yordamchi", "admin", "moliya", "rahbar")
@@ -76,11 +76,36 @@ async def _waiting(s) -> dict:
     return {"pays": pays, "hos": hos, "avs": avs, "exs": exs, "tests": tests}
 
 
+async def _today_pays(s, t) -> dict:
+    """Bugungi tasdiqlangan to'lovlar: kim kiritgani bilan (Rahbar / Moliya / Admin) va usullar yig'indisi."""
+    rows = (await s.execute(
+        select(Payment, Student.full_name, Staff.full_name, Staff.roles)
+        .join(Enrollment, Enrollment.id == Payment.enrollment_id)
+        .join(Student, Student.id == Enrollment.student_id)
+        .outerjoin(Staff, Staff.id == Payment.entered_by)
+        .where(Payment.status == "tasdiq", Payment.paid_date == t, Payment.void_of.is_(None),
+               Payment.voided_at.is_(None)).order_by(Payment.created_at.desc()))).all()
+    items, by = [], {}
+    for p, sn, an, roles in rows:
+        who = "Rahbar" if roles and "rahbar" in str(roles) else ("Moliya" if roles and "moliya" in str(roles)
+                                                                 else ("Admin" if an else "—"))
+        by[p.method] = by.get(p.method, 0) + p.amount
+        items.append({"student": sn, "amount": p.amount, "method": p.method, "by": who,
+                      "time": (p.created_at + timedelta(hours=5)).strftime("%H:%M") if p.created_at else ""})
+    return {"items": items[:40], "n": len(items), "by_method": by}
+
+
 async def finance_view(s, t) -> dict:
     w = await _waiting(s)
     from app.bot.cash import expected_cash
+    closed = (await s.execute(select(CashClose).where(
+        CashClose.date == t, CashClose.status != "boshlang",
+        (CashClose.decision.is_(None)) | (CashClose.decision != "qayta")).order_by(CashClose.id.desc()))).scalars().first()
     return {"income": await _income(s, t), "cash": await expected_cash(s), **w, "total": w["pays"] + w["hos"] + w["exs"],
-            "debts_open": S.debt_list_state("moliya", t)[0], "debts_from": S.DEBT_FROM_DAY + 1}
+            "debts_open": S.debt_list_state("moliya", t)[0], "debts_from": S.DEBT_FROM_DAY + 1,
+            "today_pays": await _today_pays(s, t),
+            "cash_closed": ({"given": closed.given or 0, "counted": closed.counted, "diff": closed.diff,
+                             "at": (closed.created_at + timedelta(hours=5)).strftime("%H:%M")} if closed else None)}
 
 
 async def boss_view(s, t) -> dict:

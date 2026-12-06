@@ -179,3 +179,27 @@ async def test_close_zeroes_cash_by_handover(cli):
         pend = await CA._pending(s)
         assert [h.amount for h in pend] == [500_000]              # rahbar qabul qilishi kutilmoqda
     assert any(tg == 32 and "Inkassatsiya" in txt for tg, txt in cli.bot.sent)
+
+
+async def test_finance_view_itemizes_boss_cash_and_zero_after_close(cli):
+    from datetime import datetime, timedelta
+    from app import staff_api as SA
+    t = date.today()
+    async with cli.sess() as s:
+        s.add(Setting(key="cash_opening", value={"amount": 0, "at": (datetime.utcnow() - timedelta(hours=2)).isoformat(timespec="seconds"),
+                                                 "day": t.isoformat()}))
+        boss = (await s.execute(select(Staff).where(Staff.tg_id == 32))).scalar_one()
+        eid = (await s.execute(select(Enrollment.id))).scalars().first()
+        s.add(Payment(enrollment_id=eid, month="2026-12", amount=300_000, method="naqd", status="tasdiq",
+                      paid_date=t, entered_by=boss.id))
+        await s.commit()
+    async with cli.sess() as s:
+        v = await SA.finance_view(s, t)
+    assert v["cash"] == 300_000 and v["income"] == 300_000          # rahbar kiritgan naqd moliya kassasida ham ko'rinadi
+    it = v["today_pays"]["items"][0]
+    assert it["by"] == "Rahbar" and it["student"] == "Ali Valiyev" and v["today_pays"]["by_method"] == {"naqd": 300_000}
+    assert v["cash_closed"] is None
+    assert (await _p(cli, "/o/api/fin/close", 31, counted=300_000))["ok"]
+    async with cli.sess() as s:
+        v = await SA.finance_view(s, t)
+    assert v["cash"] == 0 and v["cash_closed"]["given"] == 300_000   # yopilgach kassa nol

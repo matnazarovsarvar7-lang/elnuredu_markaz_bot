@@ -545,7 +545,8 @@ async def tasks_all(m: Message) -> None:
     out.append("\n🔴 muddati o'tgan · 🟡 jarayonda · 🟢 oxirgi 7 kunda bajarilgan")
     ekb = [[IB(text=f"✏️ {x.full_name.split()[0]}: {t.text[:28]}", callback_data=f"tke:{t.id}")]
            for t, x in rows if t.status == "ochiq"][:20]
-    await m.answer("\n".join(out), reply_markup=IM(inline_keyboard=ekb) if ekb else None)
+    ekb.append([IB(text="🗄 Arxiv (muddati o'tib yopilganlar)", callback_data="tarx:0")])
+    await m.answer("\n".join(out), reply_markup=IM(inline_keyboard=ekb))
     async with Session() as s:
         rec = (await s.execute(select(RecurringTask, Staff).join(Staff, Staff.id == RecurringTask.staff_id)
                                .where(RecurringTask.active))).all()
@@ -558,6 +559,43 @@ async def tasks_all(m: Message) -> None:
             kb.append([IB(text=f"✏️ Matn: {r.text[:24]}", callback_data=f"rte:{r.id}"),
                        IB(text="⏹ To'xtatish", callback_data=f"rstop:{r.id}")])
         await m.answer("\n".join(lines), reply_markup=IM(inline_keyboard=kb))
+
+
+ARCHIVE_DAYS = 7
+
+
+@router.callback_query(F.data == "tarx:0")
+async def tasks_archive(c: CallbackQuery) -> None:
+    if not await _boss(c.from_user.id):
+        return
+    async with Session() as s:
+        rows = (await s.execute(select(Task, Staff).join(Staff, Staff.id == Task.staff_id)
+                                .where(Task.status == "otgan").order_by(Task.due.desc()).limit(15))).all()
+    await c.answer()
+    if not rows:
+        await c.message.answer("🗄 Arxiv bo'sh.")
+        return
+    kb = [[IB(text=f"♻️ {x.full_name.split()[0]}: {t.text[:26]}", callback_data=f"treopen:{t.id}")] for t, x in rows]
+    await c.message.answer("🗄 <b>Arxiv</b> — muddati o'tib, o'zi yopilgan vazifalar.\n«♻️» bossangiz vazifa 2 kun muddat bilan qayta ochiladi.",
+                           reply_markup=IM(inline_keyboard=kb))
+
+
+@router.callback_query(F.data.startswith("treopen:"))
+async def task_reopen(c: CallbackQuery, bot: Bot) -> None:
+    if not await _boss(c.from_user.id):
+        return
+    async with Session() as s:
+        t = await s.get(Task, int(c.data.split(":")[1]))
+        if not t or t.status != "otgan":
+            await c.answer("Allaqachon o'zgargan", show_alert=True)
+            return
+        t.status, t.due, t.overdue_notified = "ochiq", today() + timedelta(days=2), False
+        x = await s.get(Staff, t.staff_id)
+        await s.commit()
+    await c.answer("Qayta ochildi")
+    await c.message.answer(f"♻️ Qayta ochildi: {x.full_name} — muddat {t.due:%d.%m}.")
+    if x.tg_id:
+        await deliver_task(bot, x.tg_id, t, f"📝 <b>Vazifa qayta ochildi</b>\n{t.text}\nMuddat: {t.due:%d.%m.%Y}")
 
 
 async def tasks_job(bot: Bot) -> None:
@@ -579,9 +617,22 @@ async def tasks_job(bot: Bot) -> None:
                 if x.tg_id:
                     msgs.append((x.tg_id, f"🔴 Vazifa muddati o'tdi:\n{task.text}", _done_kb(task.id)))
                 task.overdue_notified = True
+        # 7 kundan ortiq muddati o'tgan vazifalar ro'yxatni to'ldirmasligi uchun arxivga o'tadi
+        old = [task for task in rows if task.due < t - timedelta(days=ARCHIVE_DAYS)]
+        by_boss: dict[int, list[str]] = {}
+        for task in old:
+            task.status = "otgan"
+            x = await s.get(Staff, task.staff_id)
+            boss = await s.get(Staff, task.created_by) if task.created_by else None
+            if boss and boss.tg_id:
+                by_boss.setdefault(boss.tg_id, []).append(f"• {x.full_name}: {task.text[:50]} ({task.due:%d.%m})")
         await s.commit()
     for tg, text, kb in msgs:
         await send(bot, tg, text, reply_markup=kb) if kb else await send(bot, tg, text)
+    for tg, lines in by_boss.items():
+        await send(bot, tg, f"🗄 <b>{len(lines)} ta vazifa arxivga o'tdi</b> (muddati {ARCHIVE_DAYS} kundan ortiq o'tgan, "
+                            "xodim ro'yxatidan olindi):\n" + "\n".join(lines[:15]) +
+                            "\n\nQayta ochish: «Vazifalar» → «🗄 Arxiv».")
 
 
 
