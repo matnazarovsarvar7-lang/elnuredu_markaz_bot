@@ -361,6 +361,7 @@ class MonthStatus:
     paid: int
     waived: bool = False        # «kelmadi» qoidasi: to'lov hisoblanmagan (pastga qarang)
     wn: tuple[int, int] | None = None   # waived bo'lsa: (kelgan, kelmagan) darslar soni
+    base: int = 0               # «kelmagan» qoidasisiz to'lanishi kerak summa (waived bo'lsa ham to'lov qabul qilish uchun)
 
     @property
     def debt(self) -> int:
@@ -513,6 +514,7 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             gross = min(gross, round_to(gross * min(att, keep) / keep))
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
+    base = payable
     waived, wn = False, None
     if payable and not paid and (year, month) >= NOSHOW_FROM:
         att, ab = await attendance_in_month(s, enr.id, year, month)
@@ -521,7 +523,7 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         now_in = (await last_mark_in_month(s, enr.id, year, month)) in ("k", "l")
         if noshow_waived(att, ab, (year, month) < (td.year, td.month), left, now_in):
             payable, waived, wn = 0, True, (att, ab)
-    return MonthStatus(enr, gross, payable, paid, waived, wn)
+    return MonthStatus(enr, gross, payable, paid, waived, wn, base)
 
 
 DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyabr va oldingi) qarzlar o'chirilgan, hisoblanmaydi
@@ -845,15 +847,17 @@ async def student_debt(s: AsyncSession, student_id: int, year: int, month: int) 
 
 async def record_student_payment(s: AsyncSession, student_id: int, amount: int, method: str, paid_date: date,
                                  month: str, by: Staff | None, status: str = "tasdiq",
-                                 receipt_file_id: str | None = None, receipt_hash: str | None = None
-                                 ) -> list[tuple[Enrollment, Payment]]:
-    """Bitta to'lov — o'quvchining barcha guruhlariga qarziga mutanosib taqsimlanadi."""
+                                 receipt_file_id: str | None = None, receipt_hash: str | None = None,
+                                 include_waived: bool = False) -> list[tuple[Enrollment, Payment]]:
+    """Bitta to'lov — o'quvchining barcha guruhlariga qarziga mutanosib taqsimlanadi.
+    include_waived: «kelmagan» qoidasi bilan hisoblanmay turgan guruh ham to'lansa — u ham taqsimotga kiradi
+    (to'lov tushgach qoida o'sha guruh uchun o'z-o'zidan bekor bo'ladi)."""
     import uuid
     from app.logic.money import split_payment
     y, m = map(int, month.split("-"))
     sd = await student_debt(s, student_id, y, m)
-    parts = [p for p in sd.parts if p.payable > 0] or sd.parts
-    shares = split_payment(amount, [p.debt for p in parts])
+    parts = [p for p in sd.parts if p.payable > 0 or (include_waived and p.waived)] or sd.parts
+    shares = split_payment(amount, [p.base if (include_waived and p.waived) else p.debt for p in parts])
     batch = str(uuid.uuid4())
     out = []
     for p, share in zip(parts, shares):

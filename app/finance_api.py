@@ -135,7 +135,8 @@ async def student(req: web.Request) -> web.Response:
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
             "parts": [{"e": p.enrollment.id, "g": p.enrollment.group.name, "payable": p.payable, "debt": p.debt,
-                       "paid": p.paid, "state": p.state[0], "why": p.state[1]}
+                       "paid": p.paid, "state": p.state[0], "why": p.state[1],
+                       "waived": p.waived, "base": p.base}
                       for p in sd.parts],
             "old": [{"e": x.enrollment.id, "g": x.enrollment.group.name,
                      "left": f"{x.enrollment.left_date:%d.%m.%Y}", "debt": x.debt} for x in old],
@@ -172,7 +173,8 @@ async def pay(req: web.Request) -> web.Response:
                 month = month_key(e.left_date)        # ketgan oyi hisobiga (botdagidek)
         name = stu.full_name
     data = {"mode": mode, "sid": sid, "eid": int(eid) if eid is not None else None, "amount": amount,
-            "method": method, "paid": t.isoformat(), "month": month, "name": name}
+            "method": method, "paid": t.isoformat(), "month": month, "name": name,
+            "incl": bool(d.get("incl")) and eid is None}
     r = await enter_payment(req.app["bot"], tg, data, dedupe=True)
     if r.get("err"):
         return OA._err(r["err"], 409)

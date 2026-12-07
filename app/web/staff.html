@@ -411,7 +411,7 @@ async function pyOpen(sid) {
   const lo = !r.parts.length && r.old.length ? r.old[0] : null;
   PY.sel = {...r, sid, eid: lo ? lo.e : null, amount: lo ? String(lo.debt) : r.debt ? String(r.debt) : ''}; render();
 }
-function pyPick(eid, amount) { PY.sel.eid = eid; PY.sel.amount = String(amount); render(); }
+function pyPick(eid, amount, incl) { PY.sel.eid = eid; PY.sel.incl = !!incl; PY.sel.amount = String(amount); render(); }
 function pyAmt(v) { PY.sel.amount = v.replace(/\D/g, ''); const b = document.getElementById('pyc'); if (b) b.textContent = PY.sel.amount ? som(+PY.sel.amount) + ' — qanday to‘landi?' : 'Summani yozing'; }
 function pyBack() { PY.sel = null; PY.err = ''; render(); }
 function pyPay(method) {
@@ -420,7 +420,7 @@ function pyPay(method) {
   const note = method === 'karta' && D.role !== 'rahbar' ? ' Rahbar tasdiqlagach hisobga olinadi.' : '';
   ask(`${s.name}: ${som(a)} (${m}) kiritilsinmi?${note}`, async () => {
     PY.busy = true; render();
-    const r = await api('/o/api/fin/pay', {sid: s.sid, eid: s.eid, amount: a, method});
+    const r = await api('/o/api/fin/pay', {sid: s.sid, eid: s.eid, amount: a, method, incl: !!s.incl});
     PY.busy = false;
     if (r.ok) { PY.msg = `Saqlandi ✅ ${s.name} · ${som(a)}.` + (r.pending ? ' Rahbar tasdig‘i kutilmoqda.' : '') + (r.debt ? ` Qolgan qarz: ${som(r.debt)}.` : ' Qarz yo‘q ✅'); PY.undo = r.pid ? {pid: r.pid, sid: s.sid, name: s.name} : null; PY.sel = null; PY.q = ''; PY.items = null; PY.err = ''; DB = null; }
     else PY.err = r.error || 'Xatolik';
@@ -444,13 +444,15 @@ function vPay() {
   if (PY.sel) {
     const s = PY.sel, d = PY.busy ? 'disabled' : '', gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
     const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px;text-align:right">${p.debt ? 'qoldi ' + som(p.debt) + (p.paid ? ' (to‘langan ' + som(p.paid) + ')' : '') : p.state === 'paid' ? 'to‘langan ✅ ' + som(p.paid) : 'to‘lov yo‘q'}</b></div>${!p.debt && p.state !== 'paid' && p.why ? `<div class="sub" style="margin-top:-6px">ℹ️ ${esc(p.why)}</div>` : ''}`).join('');
-    const quick = (s.parts.length > 1 ? s.parts.filter((p) => p.debt).map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.debt})">Faqat ${esc(p.g)}</button>`).join('') : '')
+    const wv = s.parts.filter((p) => p.waived && p.base > 0), wtot = s.debt + wv.reduce((a, p) => a + p.base, 0);
+    const wchips = wv.map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.base})">➕ ${esc(p.g)} ham to‘landi · ${som(p.base)}</button>`).join('') + (wv.length && s.debt ? `<button class="chip ${s.incl ? 'on' : ''}" onclick="pyPick(null, ${wtot}, true)">Hammasi (hisoblanmagani bilan) · ${som(wtot)}</button>` : '');
+    const quick = wchips + (s.parts.length > 1 ? s.parts.filter((p) => p.debt).map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.debt})">Faqat ${esc(p.g)}</button>`).join('') : '')
       + s.old.map((o) => `<button class="chip ${s.eid === o.e ? 'on' : ''}" onclick="pyPick(${o.e}, ${o.debt})">🚪 Eski qarz · ${esc(o.g)}</button>`).join('');
     return `${err}<section class="card"><div class="k">To‘lov kiritish · ${esc(s.month)}</div><div class="h2">${esc(s.name)}</div>${s.tail ? `<div class="sub">ota-ona ☎ ${esc(s.tail)}</div>` : ''}${parts}
       ${s.old.map((o) => `<div class="sub">🚪 ${esc(o.g)} (ketgan ${esc(o.left)}): eski qarz ${som(o.debt)}</div>`).join('')}
       <div style="font:600 13px var(--e-font);color:var(--muted)">Jami qarz: ${som(s.debt)}</div>
       ${(s.history || []).length ? `<div class="k" style="margin-top:10px">To‘lovlar tarixi</div>${s.history.slice(0, 12).map((x) => payRow(x, true, false)).join('')}${s.history.length > 12 ? `<div class="mut">…yana ${s.history.length - 12} ta</div>` : ''}` : '<div class="sub">Hali to‘lov qilinmagan.</div>'}
-      ${quick ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${s.debt && s.parts.length > 1 ? `<button class="chip ${s.eid === null ? 'on' : ''}" onclick="pyPick(null, ${s.debt})">Hammasi</button>` : ''}${quick}</div>` : ''}
+      ${quick ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${s.debt && s.parts.length > 1 ? `<button class="chip ${s.eid === null && !s.incl ? 'on' : ''}" onclick="pyPick(null, ${s.debt})">Hammasi</button>` : ''}${quick}</div>` : ''}
       <input id="pya" inputmode="numeric" autocomplete="off" value="${esc(s.amount)}" oninput="pyAmt(this.value)" placeholder="Summa, masalan 300000" style="width:100%;font:600 22px var(--e-font);padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)">
       <div class="sub" id="pyc">${s.amount ? som(+s.amount) + ' — qanday to‘landi?' : 'Summani yozing'}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" style="${gold}" ${d} onclick="pyPay('naqd')">Naqd · bugun</button><button class="btn" ${d} onclick="pyPay('karta')">Karta · bugun</button></div>

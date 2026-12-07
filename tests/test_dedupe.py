@@ -93,3 +93,35 @@ async def test_merge_duplicate_students(sess):
         assert len((await s.execute(select(Enrollment))).scalars().all()) == 1
         assert (await s.execute(select(Payment.amount))).scalar() == 300
         assert len((await s.execute(select(StudentParent))).scalars().all()) == 1
+
+
+async def test_pay_for_waived_group_goes_to_that_group(sess, monkeypatch):
+    """Ikkala fan uchun to'lov: «hisoblanmagan» guruh ham to'lovni oladi (ortiqcha boshqasiga ketmaydi)."""
+    from app import services as S
+    from app.db.models import Payment
+    async with sess() as s:
+        g1, g2 = Group(name="Fizika juft", days="seshanba"), Group(name="Matematika toq", days="dushanba")
+        st = Student(full_name="Matqurbon Yarashev", grade=9)
+        s.add_all([g1, g2, st])
+        await s.flush()
+        e1 = Enrollment(student_id=st.id, group_id=g1.id, join_date=date(2026, 12, 1), registered_at=date(2026, 12, 1))
+        e2 = Enrollment(student_id=st.id, group_id=g2.id, join_date=date(2026, 12, 1), registered_at=date(2026, 12, 1))
+        s.add_all([e1, e2])
+        await s.commit()
+        sid, id1, id2 = st.id, e1.id, e2.id
+
+    async def fake(s2, enr, y, m):
+        paid = await S.paid_for_month(s2, enr.id, "2026-12")
+        if enr.id == id1:          # Fizika: qoida bo'yicha hisoblanmagan, to'lov tushsa — tiklanadi
+            return S.MonthStatus(enr, 300_000, 300_000 if paid else 0, paid, waived=not paid, wn=(1, 2), base=300_000)
+        return S.MonthStatus(enr, 350_000, 350_000, paid, base=350_000)
+    monkeypatch.setattr(S, "month_status", fake)
+    async with sess() as s:
+        sd = await S.student_debt(s, sid, 2026, 12)
+        assert sd.debt == 350_000 and [p.base for p in sd.parts if p.waived] == [300_000]
+        res = await S.record_student_payment(s, sid, 650_000, "naqd", date(2026, 12, 7), "2026-12", None, include_waived=True)
+        await s.commit()
+        assert sorted((e.id, p.amount) for e, p in res) == sorted([(id1, 300_000), (id2, 350_000)])
+    async with sess() as s:
+        sd = await S.student_debt(s, sid, 2026, 12)
+        assert sd.debt == 0 and all(p.state[0] == "paid" for p in sd.parts)      # endi ikkalasi «to'langan»

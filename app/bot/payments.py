@@ -119,6 +119,13 @@ async def _open_student(msg: Message, state: FSMContext, sid: int, edit: bool) -
     if len(sd.parts) > 1:
         rows += [[IB(text=f"Faqat {p.enrollment.group.name}: {S.fmt_som(p.debt)}",
                      callback_data=f"pq:{sid}:{p.enrollment.id}:{p.debt}")] for p in sd.parts if p.debt]
+    wv = [p for p in sd.parts if p.waived and p.base > 0]
+    for p in wv:                              # hisoblanmay turgan guruh ham to'lansa — qabul qilinadi
+        rows.append([IB(text=f"➕ {p.enrollment.group.name} ham to'landi: {S.fmt_som(p.base)}",
+                        callback_data=f"pq:{sid}:{p.enrollment.id}:{p.base}")])
+    if wv and sd.debt:
+        tot = sd.debt + sum(p.base for p in wv)
+        rows.append([IB(text=f"✅ Hammasi (hisoblanmagani bilan): {S.fmt_som(tot)}", callback_data=f"pq:{sid}:w:{tot}")])
     for st in old:                            # boshqa guruhdan ketgandagi eski qarz
         e = st.enrollment
         lines.append(f"🚪 {e.group.name} (ketgan {e.left_date:%d.%m.%Y}): eski qarz {S.fmt_som(st.debt)}")
@@ -128,7 +135,7 @@ async def _open_student(msg: Message, state: FSMContext, sid: int, edit: bool) -
     d = await state.get_data()
     await state.set_state(Pay.amount)
     await state.update_data(mode="all", sid=sid, eid=None, month=month_key(t), name=sd.student.full_name,
-                            last=d.get("last"), lock_month=False)
+                            last=d.get("last"), lock_month=False, incl=False)
     text = "\n".join(lines) + ("\n\nTugmani bosing yoki summani yozing (masalan 300000):" if sd.debt else
                                "\n\nQarzi yo'q ✅ Oldindan to'lov bo'lsa, summani yozing:")
     if edit:
@@ -162,12 +169,12 @@ async def pay_quick_amount(c: CallbackQuery, state: FSMContext) -> None:
     if d.get("sid") != int(sid):
         await _open_student(c.message, state, int(sid), edit=False)
         d = await state.get_data()
-    if target == "a":
-        await state.update_data(mode="all", eid=None, month=month_key(today()), lock_month=False)
+    if target in ("a", "w"):
+        await state.update_data(mode="all", eid=None, month=month_key(today()), lock_month=False, incl=target == "w")
     else:
         async with Session() as s:
             e = await s.get(Enrollment, int(target), options=[selectinload(Enrollment.group)])
-        await state.update_data(mode="one", eid=e.id)
+        await state.update_data(mode="one", eid=e.id, incl=False)
         if not e.active and e.left_date and month_key(e.left_date) != month_key(today()):
             await state.update_data(month=month_key(e.left_date), lock_month=True)   # ketgan oyi hisobiga
     await c.answer()
@@ -409,7 +416,7 @@ async def _record(s, d: dict, who, status: str, file_id: str | None = None,
     paid = date.fromisoformat(d.get("paid") or today().isoformat())
     if d["mode"] == "all":
         return await S.record_student_payment(s, d["sid"], d["amount"], d["method"], paid, d["month"], who.staff,
-                                              status, file_id, file_hash)
+                                              status, file_id, file_hash, include_waived=bool(d.get("incl")))
     e = await s.get(Enrollment, d["eid"], options=[selectinload(Enrollment.group), selectinload(Enrollment.student)])
     pay = await S.record_payment(s, e, d["amount"], d["method"], paid, d["month"], who.staff, status,
                                  file_id, file_hash)
