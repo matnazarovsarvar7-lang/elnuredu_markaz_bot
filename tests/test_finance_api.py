@@ -255,3 +255,11 @@ async def test_student_part_state_not_falsely_paid(cli):
     assert a.state[0] == "free" and "Ijtimoiy" in a.state[1]
     assert S.MonthStatus(enrollment=type("E", (), {"discount_kind": None})(), gross=0, payable=0, paid=0).state[0] == "free"
     assert S.MonthStatus(enrollment=type("E", (), {"discount_kind": None})(), gross=3, payable=3, paid=3).state[0] == "paid"
+
+
+def test_noshow_not_applied_when_student_is_attending_now():
+    from app import services as S
+    assert S.noshow_waived(1, 2, over=False) is True                       # 1 keldi, 2 kelmadi, hozir ham yo'q
+    assert S.noshow_waived(1, 2, over=False, active_now=True) is False     # oxirgi darsga keldi — to'lov hisoblanadi
+    assert S.noshow_waived(1, 2, over=True, active_now=True) is True       # oy tugagan: 2 dan kam — qoida o'zgarmaydi
+    assert S.noshow_waived(2, 5, over=False) is False

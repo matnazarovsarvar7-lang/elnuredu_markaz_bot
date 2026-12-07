@@ -360,6 +360,7 @@ class MonthStatus:
     payable: int
     paid: int
     waived: bool = False        # «kelmadi» qoidasi: to'lov hisoblanmagan (pastga qarang)
+    wn: tuple[int, int] | None = None   # waived bo'lsa: (kelgan, kelmagan) darslar soni
 
     @property
     def debt(self) -> int:
@@ -373,7 +374,8 @@ class MonthStatus:
         if self.paid > 0:
             return "paid", ""
         if self.waived:
-            return "free", "Oyda deyarli kelmagan — to'lov hisoblanmagan"
+            a, b = self.wn or (0, 0)
+            return "free", f"Shu oyda {a} ta darsga keldi, {b} ta darsga kelmadi — to'lov hisoblanmagan. Agar u qatnashayotgan bo'lsa, davomatni tekshiring"
         kind = getattr(self.enrollment, "discount_kind", None)
         if kind == "ijtimoiy":
             return "free", "Ijtimoiy chegirma — to'lov yo'q"
@@ -452,7 +454,16 @@ async def attendance_in_month(s: AsyncSession, enr_id: int, year: int, month: in
     return d.get("k", 0) + d.get("l", 0), d.get("y", 0)
 
 
-def noshow_waived(attended: int, absent: int, over: bool, left: bool = False) -> bool:
+async def last_mark_in_month(s: AsyncSession, enr_id: int, year: int, month: int) -> str | None:
+    """Oyning eng oxirgi belgilangan darsidagi holat (k/l/y). Hozir ham qatnashayotganini bilish uchun."""
+    start = date(year, month, 1)
+    end = date(year + (month == 12), month % 12 + 1, 1)
+    return (await s.execute(select(Attendance.mark).join(Lesson, Lesson.id == Attendance.lesson_id).where(
+        Attendance.enrollment_id == enr_id, Attendance.mark.is_not(None), Lesson.date >= start, Lesson.date < end)
+        .order_by(Lesson.date.desc(), Lesson.id.desc()).limit(1))).scalar()
+
+
+def noshow_waived(attended: int, absent: int, over: bool, left: bool = False, active_now: bool = False) -> bool:
     """Oyda 2 darsdan kam kelgan (umuman kelmagan yoki 1 ta darsga kelib ketgan) o'quvchiga to'lov hisoblanmaydi.
     Oy tugagan bo'lsa — kelganlar soni 2 dan kam; joriy oyda — kamida 2 ta dars kelmagan (hali o'qiyotgan yangi o'quvchi
     to'lovi buzilmasin). Davomat umuman belgilanmagan bo'lsa (o'qituvchi unutgan) — hisoblanadi."""
@@ -461,6 +472,8 @@ def noshow_waived(attended: int, absent: int, over: bool, left: bool = False) ->
     if left:                                   # shu oyda guruhdan chiqqan: 2 darsga yetmagan — hisoblanmaydi
         return True
     if attended + absent == 0:
+        return False
+    if not over and active_now:                # joriy oyda oxirgi darsga kelgan — qatnashyapti, to'lov hisoblanadi
         return False
     return over or absent >= NOSHOW_ABSENT
 
@@ -500,14 +513,15 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             gross = min(gross, round_to(gross * min(att, keep) / keep))
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
-    waived = False
+    waived, wn = False, None
     if payable and not paid and (year, month) >= NOSHOW_FROM:
         att, ab = await attendance_in_month(s, enr.id, year, month)
         td = today()
         left = bool(enr.left_date and (enr.left_date.year, enr.left_date.month) == (year, month))
-        if noshow_waived(att, ab, (year, month) < (td.year, td.month), left):
-            payable, waived = 0, True
-    return MonthStatus(enr, gross, payable, paid, waived)
+        now_in = (await last_mark_in_month(s, enr.id, year, month)) in ("k", "l")
+        if noshow_waived(att, ab, (year, month) < (td.year, td.month), left, now_in):
+            payable, waived, wn = 0, True, (att, ab)
+    return MonthStatus(enr, gross, payable, paid, waived, wn)
 
 
 DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyabr va oldingi) qarzlar o'chirilgan, hisoblanmaydi

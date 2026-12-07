@@ -172,6 +172,8 @@ async def main() -> None:
     dp.include_router(money_digest_router)
     from app.bot.dup_students import router as dup_router
     dp.include_router(dup_router)
+    from app.bot.waived import router as waived_router
+    dp.include_router(waived_router)
     dp.include_router(nav.router)
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)
