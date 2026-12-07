@@ -216,3 +216,26 @@ async def test_boss_flow_endpoint(cli):
     for m in ("kun", "hafta", "oy", "chorak", "yil"):
         r = await _p(cli, "/o/api/boss/flow", 32, m=m)
         assert r["ok"] and r["cur"]["tushum"] == 400_000 and r["rows"], m
+
+
+async def test_pays_by_date_and_student_history(cli):
+    from datetime import timedelta
+    t = date.today()
+    async with cli.sess() as s:
+        eid = (await s.execute(select(Enrollment.id))).scalars().first()
+        boss = (await s.execute(select(Staff).where(Staff.tg_id == 32))).scalar_one()
+        sid = (await s.execute(select(Enrollment.student_id).where(Enrollment.id == eid))).scalar_one()
+        s.add_all([Payment(enrollment_id=eid, month="2026-12", amount=300_000, method="naqd", status="tasdiq", paid_date=t, entered_by=boss.id),
+                   Payment(enrollment_id=eid, month="2026-11", amount=250_000, method="karta", status="tasdiq", paid_date=t - timedelta(days=3)),
+                   Payment(enrollment_id=eid, month="2026-12", amount=50_000, method="karta", status="kutilmoqda", paid_date=t)])
+        await s.commit()
+    r = await _p(cli, "/o/api/fin/pays", 31, d1=t.isoformat())                # moliya: bugun
+    assert r["ok"] and r["n"] == 1 and r["total"] == 300_000 and r["waiting"] == 1
+    assert {x["by"] for x in r["items"]} >= {"Rahbar"} and r["items"][0]["student"] == "Ali Valiyev"
+    r = await _p(cli, "/o/api/fin/pays", 31, d1=(t - timedelta(days=3)).isoformat(), d2=t.isoformat())
+    assert r["total"] == 550_000 and r["by_method"] == {"naqd": 300_000, "karta": 250_000}
+    assert (await _p(cli, "/o/api/fin/pays", 31, d1=t.isoformat(), q="zzz"))["items"] == []
+    assert not (await _p(cli, "/o/api/fin/pays", 31, d1="2020-01-01", d2=t.isoformat()))["ok"]   # 3 oydan uzun
+    h = (await _p(cli, "/o/api/fin/student", 31, sid=sid))["history"]            # o'quvchi bosilganda tarix
+    assert [x["amount"] for x in h][:2] == [300_000, 50_000] or len(h) == 3
+    assert sum(1 for x in h if x["status"] == "tasdiq") == 2

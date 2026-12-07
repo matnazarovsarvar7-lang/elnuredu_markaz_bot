@@ -18,7 +18,7 @@ from sqlalchemy import select
 from app import family_api as F
 from app import online_api as OA
 from app import services as S
-from app.db.models import Enrollment, Student
+from app.db.models import Enrollment, Group, Payment, Staff, Student
 from app.staff_api import role_of
 
 
@@ -35,6 +35,72 @@ async def _staff(req: web.Request, roles: tuple[str, ...]):
 
 def _tail(label: str) -> str:
     return label.split("☎")[-1].strip() if "☎" in label else ""
+
+
+STATUS_UZ = {"tasdiq": "Qabul qilingan", "kutilmoqda": "Tasdiq kutmoqda", "rad": "Rad etilgan"}
+
+
+def entered_label(roles, name) -> str:
+    r = str(roles or "")
+    return "Rahbar" if "rahbar" in r else "Moliya" if "moliya" in r else "Admin" if name else "—"
+
+
+async def pay_rows(s, *conds, limit: int = 400) -> list[dict]:
+    """To'lovlar ro'yxati (yangisi tepada). Bir to'lov bir necha guruhga bo'lingan bo'lsa (batch) — bitta qator."""
+    from datetime import timedelta
+    rows = (await s.execute(
+        select(Payment, Student.id, Student.full_name, Group.name, Staff.full_name, Staff.roles)
+        .join(Enrollment, Enrollment.id == Payment.enrollment_id).join(Student, Student.id == Enrollment.student_id)
+        .join(Group, Group.id == Enrollment.group_id).outerjoin(Staff, Staff.id == Payment.entered_by)
+        .where(Payment.void_of.is_(None), *conds)
+        .order_by(Payment.paid_date.desc(), Payment.created_at.desc(), Payment.id.desc()).limit(limit))).all()
+    out: dict = {}
+    for p, sid, sn, gn, an, roles in rows:
+        key = (sid, p.batch) if p.batch else ("p", p.id)
+        x = out.get(key)
+        if x:
+            x["amount"] += p.amount
+            if gn not in x["groups"]:
+                x["groups"].append(gn)
+            continue
+        out[key] = {"pid": p.id, "sid": sid, "student": sn, "groups": [gn], "amount": p.amount, "method": p.method,
+                    "month": p.month, "date": f"{p.paid_date:%d.%m.%Y}",
+                    "time": (p.created_at + timedelta(hours=5)).strftime("%H:%M") if p.created_at else "",
+                    "status": "bekor" if p.voided_at else p.status,
+                    "status_uz": "Bekor qilingan" if p.voided_at else STATUS_UZ.get(p.status, p.status),
+                    "by": entered_label(roles, an)}
+    return list(out.values())
+
+
+async def pays(req: web.Request) -> web.Response:
+    """Sana (yoki sanalar oralig'i) bo'yicha to'lovlar: kim, qancha, qaysi usulda, kim kiritgan."""
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    t = F._today()
+    try:
+        d1 = date.fromisoformat(str(d.get("d1") or t.isoformat()))
+        d2 = date.fromisoformat(str(d.get("d2") or d1.isoformat()))
+    except ValueError:
+        return OA._err("Sana noto'g'ri", 400)
+    if d2 < d1:
+        d1, d2 = d2, d1
+    if (d2 - d1).days > 92:
+        return OA._err("Oralig'i 3 oydan oshmasin", 400)
+    q = str(d.get("q") or "").strip()
+    conds = [Payment.paid_date >= d1, Payment.paid_date <= d2]
+    if q:
+        conds.append(Student.full_name.ilike(f"%{q}%"))
+    async with OA.Session() as s:
+        items = await pay_rows(s, *conds)
+    ok = [x for x in items if x["status"] == "tasdiq"]
+    by: dict[str, int] = {}
+    for x in ok:
+        by[x["method"]] = by.get(x["method"], 0) + x["amount"]
+    return web.json_response({"ok": True, "d1": d1.isoformat(), "d2": d2.isoformat(), "items": items,
+                              "n": len(ok), "total": sum(x["amount"] for x in ok), "by_method": by,
+                              "waiting": sum(1 for x in items if x["status"] == "kutilmoqda")},
+                             headers={"Cache-Control": "no-store"})
 
 
 async def find(req: web.Request) -> web.Response:
@@ -64,13 +130,15 @@ async def student(req: web.Request) -> web.Response:
         sd = await S.student_debt(s, sid, t.year, t.month)
         old = await S.left_debts(s, sid, before=date(t.year, t.month, 1))
         label = (await S.student_labels(s, [stu])).get(sid, "")
+        hist = await pay_rows(s, Enrollment.student_id == sid, limit=60)
         await s.commit()
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
             "parts": [{"e": p.enrollment.id, "g": p.enrollment.group.name, "payable": p.payable, "debt": p.debt}
                       for p in sd.parts],
             "old": [{"e": x.enrollment.id, "g": x.enrollment.group.name,
-                     "left": f"{x.enrollment.left_date:%d.%m.%Y}", "debt": x.debt} for x in old]},
+                     "left": f"{x.enrollment.left_date:%d.%m.%Y}", "debt": x.debt} for x in old],
+            "history": hist},
             headers={"Cache-Control": "no-store"})
 
 
@@ -274,6 +342,7 @@ async def ho_cancel(req: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
+    app.router.add_post("/o/api/fin/pays", pays)
     app.router.add_post("/o/api/fin/pay", pay)
     app.router.add_post("/o/api/fin/pay/undo", pay_undo)
     app.router.add_post("/o/api/fin/debts", debts)

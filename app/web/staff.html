@@ -57,7 +57,7 @@ function fail(t, m, retry) { document.getElementById('app').innerHTML = `<div cl
 window.addEventListener('error', (e) => fail('Xatolik', String(e.message || e).slice(0, 120), true));
 window.addEventListener('unhandledrejection', (e) => fail('Xatolik', String((e.reason && e.reason.message) || e.reason).slice(0, 120), true));
 let ATT = null, ATTMSG = '', LES = null;
-function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'abs') { AB = null; ABM = ''; } if (t === 'trep') { TR = null; TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false}; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'flow') FL = null; if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
+function go(t) { tab = t; ATT = null; LES = null; if (t === 'debt') DB = null; if (t === 'talk') EX = null; if (t === 'mj') { MQ = null; MQF = {id: 0, text: '', busy: false, msg: ''}; } if (t === 'ld') { LD = null; LDMSG = ''; } if (t === 'abs') { AB = null; ABM = ''; } if (t === 'trep') { TR = null; TRF = {mode: '', month: '', open: 0, rows: null, msg: '', busy: false}; } if (t === 'org') ORG = null; if (t === 'bpay') { BPY = null; BG = {busy: false, msg: '', err: '', pin: null, av: null}; } if (t === 'my') { MY = null; MYS = {busy: false, msg: '', err: '', av: false, amount: '', why: ''}; } if (t === 'exm') EXM = null; if (t === 'late') { LT = {data: null, open: null, ask: null, reason: '', busy: false, msg: '', err: ''}; } if (t === 'tst') { TS = {data: null, view: 'list', msg: '', err: '', busy: false}; } if (t === 'ath') { ATH = null; } if (t === 'rep') { RP = null; RPP = 'oy'; } if (t === 'flow') FL = null; if (t === 'pays') PSQ.data = null; if (t === 'stu') { SQ = null; SC = null; } if (t === 'ho') { HO = null; CLS = {counted: '', busy: false, res: null, err: ''}; HOS = {to: 'rahbar', amount: '', blob: null, fname: '', busy: false, msg: '', err: ''}; } if (t === 'pl') { PL = null; FIXV = null; PLF = {msg: '', busy: false}; } render(); }
 async function openAtt(g) {
   ATTMSG = ''; ATT = {g, loading: true}; render();
   const r = await api('/o/api/st/att/open', {g});
@@ -292,7 +292,8 @@ function vFin() {
   const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
   const ho = `<button class="btn" style="margin-top:6px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('ho')">💼 Kassani topshirish</button>`;
   const dbt = D.debts_open ? `<button class="btn" style="margin-top:10px;background:transparent;color:var(--e-ink);border-color:var(--e-line)" onclick="go('debt')">🧾 Qarzdorlar ro‘yxati</button>` : '';
-  return hero + pays + list + ho + dbt + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.${D.debts_open ? '' : ` Qarzdorlar ro‘yxati oyning ${D.debts_from}-sanasidan ochiladi.`}</span></div>`;
+  const all = `<button class="btn" style="margin-top:10px" onclick="go('pays')">📅 To‘lovlar ro‘yxati — sana bo‘yicha</button>`;
+  return hero + pays + all + list + ho + dbt + back + `<div class="priv">${ic('shield')}<span>Summalar faqat moliya va rahbarga ko‘rinadi.${D.debts_open ? '' : ` Qarzdorlar ro‘yxati oyning ${D.debts_from}-sanasidan ochiladi.`}</span></div>`;
 }
 function vBoss() {
   const hero = `<section class="hero e-hero"><div class="hk">Sizni kutmoqda</div><div style="display:flex;align-items:baseline;gap:8px"><span style="font:600 40px/1 var(--e-serif)">${D.total}</span><span class="mut">ta tasdiq</span></div><div class="mut">To‘lov, topshirilgan pul, avans va xarajatlarni «Tasdiqlar»da hal qiling</div><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="go('td')">Tasdiqlarni ochish</button></section>`;
@@ -361,6 +362,41 @@ function vTd() {
     ${btns(x)}</section>`).join('');
 }
 
+let PSQ = {d1: '', d2: '', q: '', data: null, busy: false};
+function isoToday() { return new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); }
+function isoAdd(n) { return new Date(Date.now() + 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10); }
+async function loadPs() {
+  if (!PSQ.d1) PSQ.d1 = isoToday();
+  PSQ.busy = true; const r = await api('/o/api/fin/pays', {d1: PSQ.d1, d2: PSQ.d2 || PSQ.d1, q: PSQ.q});
+  PSQ.busy = false; PSQ.data = r.ok ? r : {err: r.error || 'Xatolik', items: []}; if (tab === 'pays') renderKeep2();
+}
+function renderKeep2() { const el = document.getElementById('psq'), pos = el ? el.selectionStart : 0, had = el && document.activeElement === el; render(); const n = document.getElementById('psq'); if (had && n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
+function psDay(a, b) { PSQ.d1 = a; PSQ.d2 = b || ''; PSQ.data = null; render(); }
+function psDate(v, k) { if (v) { PSQ[k] = v; if (k === 'd1' && PSQ.d2 && PSQ.d2 < v) PSQ.d2 = ''; PSQ.data = null; render(); } }
+let psT = 0;
+function psType(v) { PSQ.q = v; clearTimeout(psT); psT = setTimeout(() => { PSQ.data = null; renderKeep2(); }, 400); }
+async function psOpen(sid) { tab = 'pay'; PY.q = ''; PY.items = null; await pyOpen(sid); }
+const MTH = {naqd: 'Naqd', karta: 'Karta', ijtimoiy: 'Ijtimoiy'};
+function payRow(x, showDate, clickable) {
+  const col = x.status === 'tasdiq' ? '' : x.status === 'kutilmoqda' ? 'color:#b7791f' : 'color:#c0392b;text-decoration:line-through';
+  return `<div class="row" ${clickable ? `onclick="psOpen(${x.sid})" style="cursor:pointer;min-height:44px"` : 'style="min-height:40px"'}><span style="font-size:13px;${col}">${showDate ? esc(x.date) + ' ' : ''}${esc(x.time)}${clickable ? ' · <b>' + esc(x.student) + '</b>' : ''}<br><span class="mut">${esc(x.groups.join(', '))} · ${esc(x.month)} · ${MTH[x.method] || esc(x.method)} · ${esc(x.by)}${x.status !== 'tasdiq' ? ' · <b>' + esc(x.status_uz) + '</b>' : ''}</span></span><b style="${col};white-space:nowrap;margin-left:8px">${som(x.amount)}</b></div>`;
+}
+function vPays() {
+  if (PSQ.data === null) { loadPs(); }
+  const d1 = PSQ.d1 || isoToday(), d2 = PSQ.d2, one = !d2 || d2 === d1;
+  const chip = (l, a, b) => `<button class="chip ${PSQ.d1 === a && (PSQ.d2 || a) === (b || a) ? 'on' : ''}" onclick="psDay('${a}', '${b || ''}')">${l}</button>`;
+  const mon = isoAdd(-((new Date(Date.now() + 5 * 3600e3).getUTCDay() + 6) % 7)), m1 = isoToday().slice(0, 8) + '01';
+  const inp = 'font:15px var(--e-font);padding:10px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink);width:100%';
+  const head = `<section class="card"><div class="k">To‘lovlar ro‘yxati</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${chip('Bugun', isoToday())}${chip('Kecha', isoAdd(-1))}${chip('Shu hafta', mon, isoToday())}${chip('Shu oy', m1, isoToday())}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="mut" style="font-size:12px">Dan<input type="date" value="${esc(d1)}" max="${isoToday()}" onchange="psDate(this.value, 'd1')" style="${inp}"></label><label class="mut" style="font-size:12px">Gacha<input type="date" value="${esc(d2 || d1)}" max="${isoToday()}" onchange="psDate(this.value, 'd2')" style="${inp}"></label></div><input id="psq" value="${esc(PSQ.q)}" oninput="psType(this.value)" autocomplete="off" placeholder="O‘quvchi ismi bo‘yicha qidirish" style="${inp};margin-top:8px"></section>`;
+  const r = PSQ.data;
+  if (!r) return head + '<div class="empty">Yuklanmoqda…</div>';
+  if (r.err) return head + `<div class="priv" style="margin-top:14px"><span>${esc(r.err)}</span></div>`;
+  const by = Object.entries(r.by_method).map(([k, v]) => `${MTH[k] || k}: <b>${som(v)}</b>`).join(' · ');
+  const hero = `<section class="hero e-hero"><div class="hk">${one ? esc(d1.split('-').reverse().join('.')) : esc(d1.split('-').reverse().join('.') + ' – ' + d2.split('-').reverse().join('.'))}</div><div style="font:600 30px/1 var(--e-serif)">${som(r.total)}</div><div class="mut">${r.n} ta qabul qilingan to‘lov${by ? ' · ' + by : ''}</div>${r.waiting ? `<div class="mut">⏳ Tasdiq kutmoqda: <b>${r.waiting}</b> ta</div>` : ''}</section>`;
+  const list = r.items.length ? `<section class="card">${r.items.map((x) => payRow(x, !one, true)).join('')}${r.items.length >= 400 ? '<div class="mut">Ro‘yxat uzun — sanani toraytiring.</div>' : ''}</section>` : '<div class="empty">Bu sanada to‘lov yo‘q.</div>';
+  return head + hero + list + back;
+}
+
 let PY = {q: '', items: null, sel: null, amount: '', busy: false, msg: '', err: ''}, DB = null;
 let pyTimer = 0;
 function pyType(v) { PY.q = v; clearTimeout(pyTimer); pyTimer = setTimeout(pyFind, 350); }
@@ -413,6 +449,7 @@ function vPay() {
     return `${err}<section class="card"><div class="k">To‘lov kiritish · ${esc(s.month)}</div><div class="h2">${esc(s.name)}</div>${s.tail ? `<div class="sub">ota-ona ☎ ${esc(s.tail)}</div>` : ''}${parts}
       ${s.old.map((o) => `<div class="sub">🚪 ${esc(o.g)} (ketgan ${esc(o.left)}): eski qarz ${som(o.debt)}</div>`).join('')}
       <div style="font:600 13px var(--e-font);color:var(--muted)">Jami qarz: ${som(s.debt)}</div>
+      ${(s.history || []).length ? `<div class="k" style="margin-top:10px">To‘lovlar tarixi</div>${s.history.slice(0, 12).map((x) => payRow(x, true, false)).join('')}${s.history.length > 12 ? `<div class="mut">…yana ${s.history.length - 12} ta</div>` : ''}` : '<div class="sub">Hali to‘lov qilinmagan.</div>'}
       ${quick ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${s.debt && s.parts.length > 1 ? `<button class="chip ${s.eid === null ? 'on' : ''}" onclick="pyPick(null, ${s.debt})">Hammasi</button>` : ''}${quick}</div>` : ''}
       <input id="pya" inputmode="numeric" autocomplete="off" value="${esc(s.amount)}" oninput="pyAmt(this.value)" placeholder="Summa, masalan 300000" style="width:100%;font:600 22px var(--e-font);padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)">
       <div class="sub" id="pyc">${s.amount ? som(+s.amount) + ' — qanday to‘landi?' : 'Summani yozing'}</div>
@@ -421,7 +458,7 @@ function vPay() {
       <button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="pyBack()">Orqaga</button>`;
   }
   const list = PY.items === null ? '' : PY.items.length ? `<section class="card">${PY.items.map((x) => `<div class="row" onclick="pyOpen(${x.sid})" style="cursor:pointer"><span style="font-size:14px">${esc(x.label)}</span><span class="badge n">Ochish</span></div>`).join('')}</section>` : '<div class="empty">Topilmadi. Boshqacha yozib ko‘ring.</div>';
-  return `${msg}${undo}${err}<section class="card"><div class="k">To‘lov kiritish</div><div class="h2">O‘quvchini toping</div><input id="pq" value="${esc(PY.q)}" oninput="pyType(this.value)" autocomplete="off" placeholder="Ism yoki familiya (kamida 2 harf)" style="width:100%;font:16px var(--e-font);padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)"></section>${list}`;
+  return `${msg}${undo}${err}<section class="card"><div class="k">To‘lov kiritish</div><div class="h2">O‘quvchini toping</div><input id="pq" value="${esc(PY.q)}" oninput="pyType(this.value)" autocomplete="off" placeholder="Ism yoki familiya (kamida 2 harf)" style="width:100%;font:16px var(--e-font);padding:12px;border-radius:12px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)"><button class="btn" style="margin-top:10px;background:transparent;color:var(--navy)" onclick="go('pays')">📅 Sana bo‘yicha to‘lovlar ro‘yxati</button></section>${list}`;
 }
 async function loadDb() { const r = await api('/o/api/fin/debts', {}); DB = r.ok ? r : {items: [], old: [], total: null, err: r.error || 'Xatolik'}; if (tab === 'debt') render(); }
 function vDebt() {
@@ -584,7 +621,7 @@ function vExp() {
     <button class="btn" id="exb" style="${gold}" ${exReady() && !blocked ? '' : 'disabled'} onclick="exSend()">${EXS.busy ? 'Saqlanmoqda…' : 'Xarajatni saqlash'}</button></section>`;
 }
 
-const MORE = ['flow', 'trep', 'abs', 'exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
+const MORE = ['pays', 'flow', 'trep', 'abs', 'exm', 'late', 'tst', 'bpay', 'ath', 'org', 'rep', 'stu', 'pl', 'ld', 'debt', 'talk'];
 function navItems() {
   const r = D.role, fin = ['moliya', 'rahbar'].includes(r);
   const home = ['home', 'home', 'Asosiy'], mj = ['mj', 'chat', 'Murojaat'];
@@ -596,7 +633,7 @@ function navItems() {
 }
 function vMore() {
   const it = (t, i, l, s) => `<div onclick="go('${t}')" style="cursor:pointer">${item(i, l, s, '')}</div>`;
-  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('abs', 'alert', 'Kelmaganlar', 'Sabab va izoh yozish')}${it('trep', 'doc', 'Testlar hisoboti', 'Tugagan onlayn va oflayn testlar · Excel')}${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('flow', 'wallet', 'Pul harakati', 'Qayerdan keldi, qayerga ketdi · taqqoslash')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
+  return `<section class="card"><div class="k">Boshqa bo‘limlar</div>${it('abs', 'alert', 'Kelmaganlar', 'Sabab va izoh yozish')}${it('trep', 'doc', 'Testlar hisoboti', 'Tugagan onlayn va oflayn testlar · Excel')}${it('exm', 'doc', 'Nazoratlar', 'Shu haftadagi nazoratlar va testlar holati')}${it('late', 'cal', 'O‘tgan kun davomati', 'Davomat olinmay qolgan darslar')}${it('bpay', 'wallet', 'Oylik hisob-kitob', 'Har xodim qancha olishi kerak, berilgan/qolgan')}${it('org', 'users', 'Xodimlar va guruhlar', 'Ro‘yxat, o‘qituvchilar, o‘quvchi soni')}${it('pays', 'wallet', 'To‘lovlar ro‘yxati', 'Sana bo‘yicha: kim, qachon, qancha to‘lagan')}${it('flow', 'wallet', 'Pul harakati', 'Qayerdan keldi, qayerga ketdi · taqqoslash')}${it('rep', 'doc', 'Hisobot', 'Tushum, chiqim, davomat, qarz')}${it('stu', 'search', 'O‘quvchi kartasi', 'Qidirish: davomat, baho, guruhlar')}${it('pl', 'cal', 'Darslar', 'Bekor qilish, qo‘shimcha dars, davomat tuzatish')}${it('ld', 'inbox', 'Arizalar', 'Yangi qiziquvchilar')}${it('debt', 'alert', 'Qarzdorlar', 'Shu oy')}${it('talk', 'wallet', 'Xarajat kiritish', 'Chek bilan')}</section>`;
 }
 let MQ = null, MQF = {id: 0, text: '', busy: false, msg: ''}, MQW = {text: '', busy: false, msg: ''};
 function mqwText(v) { MQW.text = v; }
@@ -1306,7 +1343,7 @@ function syncBack() {
 function render() {
   syncBack();
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, abs: vAbs, trep: vTrep, flow: vFlow, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
+  a.innerHTML = hdr() + (LES || ATT ? '' : vOnBig() + vLaunch() + vGrace()) + (LES ? vLes() : ATT ? vAtt() : ({home: {admin: vAdmin, moliya: vFin, rahbar: vBoss}[D.role] || vTeacher, td: vTd, pay: vPay, debt: vDebt, ld: vLd, abs: vAbs, trep: vTrep, flow: vFlow, pays: vPays, mj: vMq, pl: vPl, ho: vHo, stu: vStu, rep: vRep, org: vOrg, bpay: vBpay, exm: vExm, late: vLate, tst: vTst, my: vMy, ath: vAth, more: vMore, talk: vTalk}[tab])());
   n.classList.remove('hidden');
   n.innerHTML = navItems().map(([t, i, l]) => `<button class="${(tab === t || (t === 'more' && MORE.includes(tab))) ? 'on' : ''}" onclick="go('${t}')">${ic(i)}<span>${l}</span></button>`).join('');
 }
