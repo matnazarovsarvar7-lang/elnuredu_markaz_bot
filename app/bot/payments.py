@@ -23,6 +23,14 @@ from app.db.session import Session
 from app import services as S
 
 router = Router()
+
+
+def _part_tail(p) -> str:
+    """«To'langan ✅» faqat haqiqatan pul tushgan bo'lsa; aks holda sababi (chegirma, hisoblanmagan...) aytiladi."""
+    st, why = p.state
+    if st == "qarz":
+        return f"qoldi {S.fmt_som(p.debt)}"
+    return "to'langan ✅" if st == "paid" else f"to'lov yo'q — {why}"
 TZ = ZoneInfo(settings.timezone)
 METHOD = {"naqd": "Naqd", "karta": "Kartaga o'tkazma", "ijtimoiy": "Ijtimoiy", "kochirish": "Guruhdan ko'chirilgan"}
 
@@ -104,7 +112,7 @@ async def _open_student(msg: Message, state: FSMContext, sid: int, edit: bool) -
     lines = [f"<b>{sd.student.full_name}</b> · {t:%m.%Y}" + (f" · ota-ona ☎{tail}" if tail else "")]
     for p in sd.parts:
         lines.append(f"• {p.enrollment.group.name}: {S.fmt_som(p.payable)}, "
-                     + ("to'langan ✅" if p.debt == 0 else f"qoldi {S.fmt_som(p.debt)}"))
+                     + _part_tail(p))
     rows = []
     if sd.debt:
         rows.append([IB(text=f"✅ Qarzini to'liq: {S.fmt_som(sd.debt)}", callback_data=f"pq:{sid}:a:{sd.debt}")])
@@ -170,7 +178,7 @@ async def _student_kb(s, sid: int, t: date) -> tuple[str, IM]:
     sd = await S.student_debt(s, sid, t.year, t.month)
     lines = [f"<b>{sd.student.full_name}</b> · {t:%m.%Y}"]
     for p in sd.parts:
-        tail = "to'langan ✅" if p.debt == 0 else f"qoldi {S.fmt_som(p.debt)}"
+        tail = _part_tail(p)
         lines.append(f"• {p.enrollment.group.name}: {S.fmt_som(p.payable)}, {tail}")
     lines.append(f"<b>Umumiy qarz: {S.fmt_som(sd.debt)}</b>")
     rows = [[IB(text=f"💰 Umumiy to'lov (qarz {S.fmt_som(sd.debt)})", callback_data=f"pall:{sid}")]]

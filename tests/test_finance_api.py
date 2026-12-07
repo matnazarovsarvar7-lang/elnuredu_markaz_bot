@@ -239,3 +239,19 @@ async def test_pays_by_date_and_student_history(cli):
     h = (await _p(cli, "/o/api/fin/student", 31, sid=sid))["history"]            # o'quvchi bosilganda tarix
     assert [x["amount"] for x in h][:2] == [300_000, 50_000] or len(h) == 3
     assert sum(1 for x in h if x["status"] == "tasdiq") == 2
+
+
+async def test_student_part_state_not_falsely_paid(cli):
+    """Hisoblanmagan (to'lov yo'q) guruh «to'langan» deb ko'rsatilmaydi."""
+    from app import services as S
+    async with cli.sess() as s:
+        sid = (await s.execute(select(Enrollment.student_id))).scalars().first()
+    r = await _p(cli, "/o/api/fin/student", 31, sid=sid)
+    for p in r["parts"]:
+        assert p["state"] in ("qarz", "paid", "free")
+        if p["state"] == "free":
+            assert p["why"] and p["paid"] == 0 and p["debt"] == 0
+    a = S.MonthStatus(enrollment=type("E", (), {"discount_kind": "ijtimoiy"})(), gross=300000, payable=0, paid=0)
+    assert a.state[0] == "free" and "Ijtimoiy" in a.state[1]
+    assert S.MonthStatus(enrollment=type("E", (), {"discount_kind": None})(), gross=0, payable=0, paid=0).state[0] == "free"
+    assert S.MonthStatus(enrollment=type("E", (), {"discount_kind": None})(), gross=3, payable=3, paid=3).state[0] == "paid"

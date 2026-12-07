@@ -443,7 +443,7 @@ function vPay() {
   const err = PY.err ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.err)}</span></div>` : '';
   if (PY.sel) {
     const s = PY.sel, d = PY.busy ? 'disabled' : '', gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
-    const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px">${p.debt ? 'qoldi ' + som(p.debt) : 'to‘langan ✅'}</b></div>`).join('');
+    const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px;text-align:right">${p.debt ? 'qoldi ' + som(p.debt) + (p.paid ? ' (to‘langan ' + som(p.paid) + ')' : '') : p.state === 'paid' ? 'to‘langan ✅ ' + som(p.paid) : 'to‘lov yo‘q'}</b></div>${!p.debt && p.state !== 'paid' && p.why ? `<div class="sub" style="margin-top:-6px">ℹ️ ${esc(p.why)}</div>` : ''}`).join('');
     const quick = (s.parts.length > 1 ? s.parts.filter((p) => p.debt).map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.debt})">Faqat ${esc(p.g)}</button>`).join('') : '')
       + s.old.map((o) => `<button class="chip ${s.eid === o.e ? 'on' : ''}" onclick="pyPick(${o.e}, ${o.debt})">🚪 Eski qarz · ${esc(o.g)}</button>`).join('');
     return `${err}<section class="card"><div class="k">To‘lov kiritish · ${esc(s.month)}</div><div class="h2">${esc(s.name)}</div>${s.tail ? `<div class="sub">ota-ona ☎ ${esc(s.tail)}</div>` : ''}${parts}

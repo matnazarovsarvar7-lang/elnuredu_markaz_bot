@@ -134,7 +134,8 @@ async def student(req: web.Request) -> web.Response:
         await s.commit()
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
-            "parts": [{"e": p.enrollment.id, "g": p.enrollment.group.name, "payable": p.payable, "debt": p.debt}
+            "parts": [{"e": p.enrollment.id, "g": p.enrollment.group.name, "payable": p.payable, "debt": p.debt,
+                       "paid": p.paid, "state": p.state[0], "why": p.state[1]}
                       for p in sd.parts],
             "old": [{"e": x.enrollment.id, "g": x.enrollment.group.name,
                      "left": f"{x.enrollment.left_date:%d.%m.%Y}", "debt": x.debt} for x in old],

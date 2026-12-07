@@ -365,6 +365,24 @@ class MonthStatus:
     def debt(self) -> int:
         return max(0, self.payable - self.paid)
 
+    @property
+    def state(self) -> tuple[str, str]:
+        """(holat, izoh): qarz | paid | free. «To'langan» faqat haqiqatan pul tushgan bo'lsa; aks holda sababi aytiladi."""
+        if self.debt > 0:
+            return "qarz", ""
+        if self.paid > 0:
+            return "paid", ""
+        if self.waived:
+            return "free", "Oyda deyarli kelmagan — to'lov hisoblanmagan"
+        kind = getattr(self.enrollment, "discount_kind", None)
+        if kind == "ijtimoiy":
+            return "free", "Ijtimoiy chegirma — to'lov yo'q"
+        if kind == "qarindosh":
+            return "free", "Yaqin qarindosh — to'lov yo'q"
+        if not self.gross:
+            return "free", "Bu oy hisoblanmagan (dars bo'lmagan yoki muzlatilgan)"
+        return "free", "To'lov hisoblanmagan"
+
 
 async def freezes_for(s: AsyncSession, enr: Enrollment, only_fee: bool = False) -> list:
     """Shu o'quvchi-guruhga ta'sir qiladigan muzlatishlar (o'zi yoki butun guruh)."""
