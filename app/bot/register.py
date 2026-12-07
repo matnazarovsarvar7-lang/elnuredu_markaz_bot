@@ -17,6 +17,7 @@ from app.bot.notify import send
 from app.config import settings
 from app.db.models import Enrollment, Group, Lead, Parent, Student
 from app.db.session import Session
+from app.dedupe import active_enrollment
 from app.logic.calendar import nth_lesson_on_or_after
 from app.logic.money import first_month_due, new_student_deadline, tier_of_grade
 from app import services as S
@@ -548,6 +549,15 @@ async def reg_cancel(c: CallbackQuery, state: FSMContext) -> None:
     await c.message.edit_text("Bekor qilindi.")
 
 
+async def _find_twin(s, name: str, phone: str):
+    """Shu ism (imlo farqlarisiz) + shu ota-ona raqami bilan ochilgan o'quvchi bo'lsa — o'sha."""
+    from app.db.models import StudentParent
+    key = S.name_key(name)
+    rows = (await s.execute(select(Student).join(StudentParent, StudentParent.student_id == Student.id)
+                            .join(Parent, Parent.id == StudentParent.parent_id).where(Parent.phone == phone))).scalars().all()
+    return next((x for x in rows if S.name_key(x.full_name) == key), None)
+
+
 @router.callback_query(F.data == "rgok")
 async def reg_save(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     d = await state.get_data()
@@ -555,6 +565,21 @@ async def reg_save(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         await c.answer("Ma'lumot eskirgan, qaytadan boshlang.", show_alert=True)
         return
     join, t = date.fromisoformat(d["join"]), today()
+    key = c.from_user.id
+    if key in _SAVING:                       # «Saqlash» ikki marta bosilsa — ikkinchisi e'tiborga olinmaydi
+        await c.answer("Saqlanmoqda…")
+        return
+    _SAVING.add(key)
+    try:
+        await _reg_save(c, state, bot, d, join, t)
+    finally:
+        _SAVING.discard(key)
+
+
+_SAVING: set[int] = set()
+
+
+async def _reg_save(c: CallbackQuery, state: FSMContext, bot: Bot, d: dict, join: date, t: date) -> None:
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
         g = await s.get(Group, d["gid"], options=[selectinload(Group.teacher)])
@@ -564,22 +589,36 @@ async def reg_save(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
             new = False
         else:
             par = (await s.execute(select(Parent).where(Parent.phone == d["phone"]))).scalar_one_or_none()
+            twin = await _find_twin(s, d["name"], d["phone"]) if par else None
             par = par or Parent(phone=d["phone"])
+            if twin:                         # xuddi shu ism + shu ota-ona raqami — yangi o'quvchi ochilmaydi
+                twin.status = "faol"
             if d.get("pname"):
                 par.full_name = d["pname"]
             if d.get("rel"):
                 par.relation = d["rel"]
             if d.get("pwork"):
                 par.workplace = d["pwork"]
-            stu = Student(full_name=d["name"], grade=d["grade"] if d["grade"] <= 11 else None,
-                          tier=tier_of_grade(d["grade"]), school=d.get("school"), region=d.get("region"),
-                          source=d.get("source") or ("Ariza (bot)" if d.get("lead") else None), parents=[par])
-            s.add(stu)
-            new = True
+            if twin:
+                stu, new = twin, False
+            else:
+                stu = Student(full_name=d["name"], grade=d["grade"] if d["grade"] <= 11 else None,
+                              tier=tier_of_grade(d["grade"]), school=d.get("school"), region=d.get("region"),
+                              source=d.get("source") or ("Ariza (bot)" if d.get("lead") else None), parents=[par])
+                s.add(stu)
+                new = True
             if d.get("lead"):
                 lead = await s.get(Lead, d["lead"])
                 lead.status, lead.handled_by = "oquvchi", who.staff.id
         await s.flush()
+        have = await active_enrollment(s, stu.id, g.id)
+        if have:                             # allaqachon shu guruhda — ikkinchi marta qo'shilmaydi
+            await s.rollback()
+            await state.clear()
+            await c.message.edit_text(f"ℹ️ <b>{stu.full_name}</b> «{g.name}» guruhida allaqachon bor "
+                                      f"({have.join_date:%d.%m.%Y} dan). Qayta qo'shilmadi.",
+                                      reply_markup=IM(inline_keyboard=[[IB(text="👤 Kartasini ochish", callback_data=f"st:{stu.id}")]]))
+            return
         enr = Enrollment(student_id=stu.id, group_id=g.id, join_date=join, registered_at=t, tier=stu.tier)
         s.add(enr)
         await S.audit(s, who.staff, "royxat" if new else "guruhga_qoshdi", student=stu.full_name, group=g.name,

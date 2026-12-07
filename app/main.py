@@ -170,6 +170,8 @@ async def main() -> None:
     nav.setup(dp, bot)
     from app.bot.money_digest import router as money_digest_router
     dp.include_router(money_digest_router)
+    from app.bot.dup_students import router as dup_router
+    dp.include_router(dup_router)
     dp.include_router(nav.router)
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)

@@ -109,6 +109,25 @@ async def init_db() -> None:
             except Exception:
                 pass
     await _one_time_fixes()
+    await _enrollment_unique()
+
+
+async def _enrollment_unique() -> None:
+    """Bir o'quvchi bir guruhda ikki marta FAOL bo'lolmaydi: avval takrorlarni birlashtirib, keyin bazada qulf qo'yiladi."""
+    from sqlalchemy import text
+    from app import dedupe
+    try:
+        async with Session() as s:
+            n = await dedupe.merge_enrollments(s)
+            await s.commit()
+            if n:
+                import logging
+                logging.getLogger(__name__).warning("Takror guruh yozuvlari birlashtirildi: %s", n)
+        async with engine.begin() as conn:
+            await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_enr_active ON enrollments (student_id, group_id) WHERE active"))
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Takror yozuvlar qulfi o'rnatilmadi")
 
 
 async def _fix_kassa_2026_11_10(s) -> None:
