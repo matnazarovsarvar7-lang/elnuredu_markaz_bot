@@ -311,6 +311,42 @@ async def ho_send(req: web.Request) -> web.Response:
     return web.json_response({"ok": True, "left": r["left"]})
 
 
+async def boss_take(req: web.Request) -> web.Response:
+    """Rahbar moliya kassasidagi naqdni olganini qayd etadi: kassa shuncha kamayadi (hammasi olinsa — 0).
+    Moliya topshirmasdan rahbar pulni o'zi olgan holatlar uchun; moliyaga xabar boradi, audit yoziladi."""
+    from app.bot.cash import expected_cash, utcnow
+    from app.bot.notify import send
+    from app.db.models import CashHandover
+    d, tg = await OA._cab_user(req)
+    if not tg:
+        return OA._err("Telegram orqali oching", 403)
+    async with OA.Session() as s:
+        who = await S.who_by_tg(s, tg)
+        if not who.staff or "rahbar" not in who.staff.role_list():
+            return OA._err("Faqat rahbar", 403)
+        exp = await expected_cash(s) or 0
+        try:
+            amount = int(d.get("amount") or exp)
+        except (TypeError, ValueError):
+            return OA._err("Summa noto'g'ri", 400)
+        if amount <= 0 or amount > exp:
+            return OA._err(f"Kassada {S.fmt_som(exp)} bor. Summa 0 dan katta va shundan oshmasligi kerak", 409)
+        dup = (await s.execute(select(CashHandover.id).where(
+            CashHandover.by_id == who.staff.id, CashHandover.amount == amount,
+            CashHandover.created_at >= utcnow() - __import__("datetime").timedelta(seconds=60)))).first()
+        if dup:
+            return OA._err("Hozirgina shunday yozuv kiritilgan", 409)
+        s.add(CashHandover(amount=amount, to_kind="rahbar", status="tasdiq", by_id=who.staff.id, confirmed_by=who.staff.id))
+        await S.audit(s, who.staff, "rahbar_kassa_oldi", amount=amount)
+        await s.flush()
+        left = (await expected_cash(s)) or 0
+        fin = [x.tg_id for x in await S.staff_with_role(s, "moliya") if x.tg_id and x.tg_id != tg]
+        await s.commit()
+    for f in fin:
+        await send(req.app["bot"], f, f"💼 Rahbar kassadan {S.fmt_som(amount)} oldi. Kassada qoldi: {S.fmt_som(left)}.")
+    return web.json_response({"ok": True, "left": left, "taken": amount}, headers={"Cache-Control": "no-store"})
+
+
 async def close_day(req: web.Request) -> web.Response:
     """Kunlik kassani yopish: sanalgan naqd pulni kiritadi, bot solishtiradi (`cash.close_cash`)."""
     from app.bot.cash import close_cash
@@ -345,6 +381,7 @@ async def ho_cancel(req: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
+    app.router.add_post("/o/api/fin/take", boss_take)
     app.router.add_post("/o/api/fin/pays", pays)
     app.router.add_post("/o/api/fin/pay", pay)
     app.router.add_post("/o/api/fin/pay/undo", pay_undo)

@@ -263,3 +263,23 @@ def test_noshow_not_applied_when_student_is_attending_now():
     assert S.noshow_waived(1, 2, over=False, active_now=True) is False     # oxirgi darsga keldi — to'lov hisoblanadi
     assert S.noshow_waived(1, 2, over=True, active_now=True) is True       # oy tugagan: 2 dan kam — qoida o'zgarmaydi
     assert S.noshow_waived(2, 5, over=False) is False
+
+
+async def test_boss_takes_cash_and_finance_cash_drops(cli):
+    from datetime import datetime, timedelta
+    from app import staff_api as SA
+    t = date.today()
+    async with cli.sess() as s:
+        s.add(Setting(key="cash_opening", value={"amount": 0, "at": (datetime.utcnow() - timedelta(hours=2)).isoformat(timespec="seconds"),
+                                                 "day": t.isoformat()}))
+        eid = (await s.execute(select(Enrollment.id))).scalars().first()
+        s.add(Payment(enrollment_id=eid, month="2026-12", amount=500_000, method="naqd", status="tasdiq", paid_date=t))
+        await s.commit()
+    assert not (await _p(cli, "/o/api/fin/take", 31, amount=100_000))["ok"]          # moliya olgan deb yoza olmaydi
+    assert not (await _p(cli, "/o/api/fin/take", 32, amount=900_000))["ok"]          # kassadan ko'p
+    r = await _p(cli, "/o/api/fin/take", 32, amount=200_000)
+    assert r["ok"] and r["left"] == 300_000
+    r = await _p(cli, "/o/api/fin/take", 32, amount=300_000)
+    assert r["ok"] and r["left"] == 0
+    async with cli.sess() as s:
+        assert (await SA.finance_view(s, t))["cash"] == 0

@@ -286,7 +286,9 @@ const cnt = (n) => `<span class="badge ${n ? '' : 'g'}">${n}</span>`;
 function vFin() {
   const cc = D.cash_closed, tp = D.today_pays || {items: [], n: 0, by_method: {}};
   const MN = {naqd: 'Naqd', karta: 'Karta', ijtimoiy: 'Ijtimoiy'};
-  const kassa = D.cash !== undefined && D.cash !== null ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--e-line)"><div class="hk">Kassada hozir (naqd)</div><div style="font:600 26px/1.1 var(--e-serif)">${som(D.cash)}</div><div class="mut">${cc ? `✅ Kassa ${esc(cc.at)} da yopilgan · rahbarga topshirildi: <b>${som(cc.given)}</b>` : (D.cash > 0 ? 'Kun oxirida «Kassani topshirish» orqali yoping — kassa 0 bo‘ladi' : 'Kassa bo‘sh')}</div></div>` : '';
+  const canTake = (D.roles || []).includes('rahbar') && D.cash > 0;
+  const take = (TK.msg ? `<div class="mut" style="margin-top:8px">${esc(TK.msg)}</div>` : '') + (TK.err ? `<div class="mut" style="margin-top:8px;color:#ffb4a8">${esc(TK.err)}</div>` : '') + (canTake ? `<div style="margin-top:10px;display:flex;gap:8px"><input inputmode="numeric" value="${esc(TK.amount)}" oninput="tkAmt(this.value)" placeholder="${som(D.cash)}" style="flex:1;font:600 15px var(--e-font);padding:10px;border-radius:12px;border:1px solid var(--e-line);background:transparent;color:inherit"><button class="btn" ${TK.busy ? 'disabled' : ''} onclick="tkTake()" style="flex:1.3;margin:0;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)">💼 Rahbar oldi</button></div><div class="mut" style="font-size:12px">Bo‘sh qoldirsangiz — hammasi (${som(D.cash)}).</div>` : '');
+  const kassa = D.cash !== undefined && D.cash !== null ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--e-line)"><div class="hk">Kassada hozir (naqd)</div><div style="font:600 26px/1.1 var(--e-serif)">${som(D.cash)}</div><div class="mut">${cc ? `✅ Kassa ${esc(cc.at)} da yopilgan · rahbarga topshirildi: <b>${som(cc.given)}</b>` : (D.cash > 0 ? 'Kun oxirida «Kassani topshirish» orqali yoping — kassa 0 bo‘ladi' : 'Kassa bo‘sh')}</div>${take}</div>` : '';
   const hero = `<section class="hero e-hero"><div class="hk">Bugungi tushum</div><div style="font:600 32px/1 var(--e-serif)">${som(D.income)}</div><div class="mut">Tasdiqlangan to‘lovlar · ${esc(D.today)} · ${tp.n} ta</div>${Object.keys(tp.by_method).length ? `<div class="mut">${Object.entries(tp.by_method).map(([k, v]) => `${MN[k] || k}: <b>${som(v)}</b>`).join(' · ')}</div>` : ''}${kassa}</section>`;
   const pays = tp.items.length ? `<section class="card"><div class="k">Bugungi to‘lovlar</div>${tp.items.map((x) => `<div class="row" style="min-height:34px"><span style="font-size:13px">${esc(x.time)} · ${esc(x.student)}<br><span class="mut">${MN[x.method] || x.method} · kiritdi: <b>${esc(x.by)}</b></span></span><b>${som(x.amount)}</b></div>`).join('')}${tp.n > tp.items.length ? `<div class="mut">…yana ${tp.n - tp.items.length} ta</div>` : ''}</section>` : '';
   const list = `<section class="card"><div class="row" style="border:0;min-height:0"><div class="k">Tasdiq kutmoqda</div>${cnt(D.total)}</div>${item('wallet', 'To‘lov cheklari', 'Tekshirish', cnt(D.pays))}${item('doc', 'Topshirilgan pul', 'Qabul qilish', cnt(D.hos))}${item('doc', 'Xarajat', 'Ko‘rib chiqish', cnt(D.exs))}</section>`;
@@ -362,6 +364,18 @@ function vTd() {
     ${btns(x)}</section>`).join('');
 }
 
+let TK = {amount: '', busy: false, msg: '', err: ''};
+function tkAmt(v) { TK.amount = v.replace(/\D/g, ''); }
+function tkTake() {
+  const a = +TK.amount || D.cash; if (!a || TK.busy) return;
+  ask(`Rahbar kassadan ${som(a)} oldimi? Moliya kassasi shuncha kamayadi.`, async () => {
+    TK.busy = true; TK.err = ''; render();
+    const r = await api('/o/api/fin/take', {amount: a});
+    TK.busy = false;
+    if (r.ok) { TK.msg = `Qayd etildi ✅ Olingan: ${som(r.taken)}. Kassada qoldi: ${som(r.left)}.`; TK.amount = ''; D.cash = r.left; } else TK.err = r.error || 'Xatolik';
+    render();
+  });
+}
 let PSQ = {d1: '', d2: '', q: '', data: null, busy: false};
 function isoToday() { return new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); }
 function isoAdd(n) { return new Date(Date.now() + 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10); }
