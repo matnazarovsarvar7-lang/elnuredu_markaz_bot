@@ -104,6 +104,7 @@ def staff_menu(role: str, multi: bool) -> ReplyKeyboardMarkup:
                     tail])
     rows: list[list[str]] = []
     if role in ("oqituvchi", "yordamchi"):           # testlar — «Nazoratlar» ichida, kutubxona — «Chop etish» ichida
+        rows.append([B_PENDING])
         rows.append([B_TODAY, B_EXAMS])
         rows.append([B_SCAN, B_MOC])
         rows.append([B_RATING, B_APPEALS])

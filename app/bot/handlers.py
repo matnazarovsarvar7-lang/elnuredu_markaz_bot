@@ -215,17 +215,14 @@ async def set_role(c: CallbackQuery) -> None:
 
 
 async def _teacher_waiting(msg: Message, sid: int) -> None:
-    """O'qituvchi roliga o'tganda: ko'rib chiqishi kerak bo'lgan testlar."""
-    from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
-    from app.db.models import Test
+    """O'qituvchi roliga o'tganda: kutilayotganlar (bo'sh bo'lsa jim)."""
+    from aiogram.types import InlineKeyboardMarkup as IM
+    from app.bot.my_pending import build
+    from app.db.models import Staff
     async with Session() as s:
-        rows = (await s.execute(select(Test, Group.name).join(Group, Group.id == Test.group_id).where(
-            Test.status == "korib",
-            (Test.requested_by == sid) | (Group.teacher_id == sid) | (Group.assistant_id == sid)))).all()
-    if rows:
-        await msg.answer("👀 <b>Ko'rib chiqishingiz kerak bo'lgan testlar:</b>",
-                         reply_markup=IM(inline_keyboard=[[IB(text=f"#{t.id} · {g} · {t.topic[:30]}",
-                                                              callback_data=f"trv:{t.id}")] for t, g in rows]))
+        text, rows = await build(s, await s.get(Staff, sid))
+    if rows or "joyida" not in text:
+        await msg.answer(text, reply_markup=IM(inline_keyboard=rows) if rows else None)
 
 
 async def _boss_waiting(msg: Message) -> None:
@@ -547,6 +544,7 @@ HELP = {
                "• 🏢 Boshqaruv bo'limi — xodimlar, guruhlar, vazifalar, arizalar, ruxsatlar, sozlamalar\n\n"
                "💡 Hech narsa bosmasdan o'quvchi ismini yozsangiz — bot o'zi topib, to'lov ekranini ochadi."),
     "oqituvchi": ("ℹ️ <b>O'qituvchi menyusi</b>\n"
+                  "• ⏳ Kutilayotganlar — sizdan kutilayotgan ishlar (testni ko'rib chiqish, murojaatlar) va rahbar javobini kutayotgan so'rovlaringiz\n"
                   "• 📋 Bugungi darslar — davomat → uy vazifasi → «🔔 Dars tugadi» (bitta dars bo'lsa, darhol ochiladi)\n"
                   "• 📝 Nazoratlar — reja, natijalar va testlar (so'rash, yuklash)\n"
                   "• 🎓 Imtihonlar — MOC, online MOC, olimpiada, PDF nazorat, tashqi test\n"

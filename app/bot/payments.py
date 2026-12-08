@@ -747,6 +747,10 @@ async def _batch_view(s, pay: Payment) -> tuple[str, list[Payment], list[tuple[s
 @router.message(F.text == K.B_PENDING)
 async def pending(m: Message, bot: Bot) -> None:
     who = await _who(m.from_user.id)
+    if _is(who, "oqituvchi", "yordamchi"):
+        from app.bot.my_pending import show
+        await show(m, who)
+        return
     if not _is(who, "rahbar"):
         return
     async with Session() as s:
