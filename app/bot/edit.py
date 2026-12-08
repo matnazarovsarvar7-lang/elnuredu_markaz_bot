@@ -1284,7 +1284,7 @@ async def group_assistant_list(c: CallbackQuery) -> None:
             await c.answer("Faqat rahbar yoki guruh o'qituvchisi", show_alert=True)
             return
         xs = [x for x in (await s.execute(select(Staff).where(Staff.active).order_by(Staff.full_name))).scalars()
-              if "yordamchi" in x.role_list()]
+              if ({"yordamchi", "oqituvchi"} & set(x.role_list())) and x.id != g.teacher_id]
     kb = [[IB(text=("✅ " if x.id == g.assistant_id else "") + x.full_name, callback_data=f"gass:{gid}:{x.id}")] for x in xs]
     kb.append([IB(text="Yordamchisiz", callback_data=f"gass:{gid}:0")])
     await c.answer()
@@ -1302,6 +1302,8 @@ async def group_assistant_set(c: CallbackQuery, bot: Bot) -> None:
             return
         old = await s.get(Staff, g.assistant_id) if g.assistant_id else None
         new = await s.get(Staff, int(aid)) if int(aid) else None
+        if new and "yordamchi" not in new.role_list():
+            new.roles = ",".join(new.role_list() + ["yordamchi"])
         g.assistant_id = new.id if new else None
         if not new:
             g.delegated = {}
