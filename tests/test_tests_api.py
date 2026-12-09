@@ -193,3 +193,42 @@ async def test_boss_report_only_finished(cli):
     assert (await _p(cli, "rep", 32, mode="qogoz"))["items"] == []
     x = await _p(cli, "repx", 32)
     assert x["ok"] and x["n"] == 1 and any(tg == 32 and w == "doc" for tg, w in cli.bot.sent)
+
+
+async def test_paper_card_and_question_stats(cli):
+    """Oflayn test: o'quvchining har savoldagi javobi (to'g'ri/xato) va savollar tahlili."""
+    r = await _p(cli, "request", 34, gid=cli.gid, topic="Kasrlar", n=10)
+    tid = r["tid"]
+    assert (await _p(cli, "upload", 32, tid=tid, text=build()))["ok"]
+    assert (await _p(cli, "approve", 34, tid=tid))["ok"]
+    p1, p2 = (await _p(cli, "papers", 34, tid=tid))["items"]
+    async with cli.sess() as s:
+        key = (await s.get(TestPaper, p1["pid"])).key
+    wrong = ("A" if key[0] != "A" else "B") + key[1:]                   # 1-savol xato, qolgani to'g'ri
+    assert (await _p(cli, "ans", 34, pid=p1["pid"], text=wrong))["ok"]
+    async with cli.sess() as s:
+        key2 = (await s.get(TestPaper, p2["pid"])).key
+    assert (await _p(cli, "ans", 34, pid=p2["pid"], text=key2))["ok"]
+    c = await _p(cli, "pcard", 34, pid=p1["pid"])
+    n = len(key)
+    assert c["ok"] and c["entered"] and c["n"] == n and c["correct"] == n - 1 and c["wrong"] == 1 and c["blank"] == 0
+    assert c["pct"] == float(round(100 * (n - 1) / n, 1))
+    states = [x["state"] for x in c["items"]]
+    assert states[0] == "wrong" and set(states[1:]) == {"ok"} and len(c["items"]) == n
+    first = c["items"][0]
+    assert first["mine"] == wrong[0] and first["key"] == key[0] and first["q"] and first["key_text"] and first["mine_text"]
+    assert first["mine_text"] != first["key_text"] and "[[" not in first["q"]
+    assert sum(x["n"] for x in c["topics"]) == n
+    assert not (await _p(cli, "pcard", 35, pid=p1["pid"]))["ok"]          # boshqa ustoz ko'ra olmaydi
+    assert (await _p(cli, "pcard", 32, pid=p2["pid"]))["ok"]              # rahbar ko'ra oladi
+    q = await _p(cli, "qstat", 34, tid=tid)
+    assert q["ok"] and q["students"] == 2
+    assert sum(x["n"] for x in q["items"]) == 2 * n                       # har ikki o'quvchining hamma javobi hisobda
+    hardest = q["items"][0]
+    assert hardest["pct"] == 0.0 and hardest["ok"] == 0 and hardest["top_wrong"] and hardest["top_wrong_n"] == 1
+    assert [x["pct"] for x in q["items"]] == sorted(x["pct"] for x in q["items"])      # qiyinidan boshlab
+    assert q["avg"] == float(round(100 * (2 * n - 1) / (2 * n), 1))
+    assert not (await _p(cli, "qstat", 35, tid=tid))["ok"]
+    await _p(cli, "absent", 34, pid=p2["pid"])
+    ab = await _p(cli, "pcard", 34, pid=p2["pid"])
+    assert ab["ok"] and ab["absent"] and not ab["entered"]

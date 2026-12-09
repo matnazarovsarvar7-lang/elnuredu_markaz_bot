@@ -28,6 +28,7 @@ from app import test_online as TO
 from app import upload_api as UP
 from app.bot import tests_flow as TF
 from app.db.models import Enrollment, Exam, Group, Student, Test, TestPaper, TestQuestion
+from app.logic import mathtext as M
 from app.staff_api import role_of
 
 WHO = ("oqituvchi", "yordamchi", "rahbar")
@@ -480,10 +481,117 @@ async def rep_xlsx(req: web.Request) -> web.Response:
     return _ok(sent=True, n=len(data["items"]))
 
 
+# ---------------- o'quvchi javoblari: har savol bo'yicha to'g'ri/xato; savollar tahlili ----------------
+def _opt_text(q, perm, letter: str) -> str:
+    """Varaqdagi harfga (A–D) mos variant matni: varaqda javoblar aralashtirilgan, perm[j] — asl variant indeksi."""
+    try:
+        return M.plain(str(q.options[perm["ABCD".index(letter)]]))[:120]
+    except Exception:
+        return ""
+
+
+def _qmap(qs, variant: str | None) -> dict:
+    out: dict = {}
+    for q in qs:
+        if q.qid not in out or q.variant == variant:
+            out[q.qid] = q
+    return out
+
+
+async def pcard(req: web.Request) -> web.Response:
+    """{pid}: bitta o'quvchining varag'i — har savolda uning javobi, to'g'ri javob, to'g'ri/xato, mavzu; mavzu bo'yicha xulosa."""
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    pid = _int(d.get("pid"))
+    async with OA.Session() as s:
+        p = await s.get(TestPaper, pid) if pid else None
+        t = await s.get(Test, p.test_id) if p else None
+        st = await TF._staff(s, tg)
+        if not t or not await TF._can_review(s, st, t):
+            return OA._err("Varaq topilmadi", 404)
+        e = await s.get(Enrollment, p.enrollment_id)
+        stu = await s.get(Student, e.student_id)
+        g = await s.get(Group, t.group_id)
+        qs = _qmap((await s.execute(select(TestQuestion).where(TestQuestion.test_id == t.id))).scalars().all(), p.variant)
+        sec = TO.spent_seconds(t, p) if (t.meta or {}).get("mode") == "online" and TO.cfg(t) else None
+    n = len(p.key or "")
+    if p.absent or not p.answers:
+        return _ok(name=stu.full_name, group=g.name, topic=t.topic, n=n, absent=bool(p.absent), entered=False, items=[])
+    items, topics = [], {}
+    ok = wrong = blank = dbl = 0
+    for i, (a, k) in enumerate(zip(p.answers, p.key)):
+        q = qs.get(p.qids[i]) if i < len(p.qids or []) else None
+        perm = (p.perms or [None] * n)[i] if i < len(p.perms or []) else None
+        good = a == k
+        state = "ok" if good else "dbl" if a == "*" else "wrong" if a in "ABCD" else "blank"
+        ok += good
+        wrong += state == "wrong"
+        blank += state == "blank"
+        dbl += state == "dbl"
+        tp = (q.topic if q and q.topic else "—")
+        c = topics.setdefault(tp, [0, 0])
+        c[1] += 1
+        c[0] += good
+        items.append({"i": i + 1, "q": M.plain(q.text)[:260] if q else "", "topic": q.topic if q else None, "level": q.level if q else None,
+                      "fig": bool(q and q.figure), "state": state, "mine": a if a in "ABCD" else "", "key": k,
+                      "mine_text": _opt_text(q, perm, a) if (q and perm and a in "ABCD") else "",
+                      "key_text": _opt_text(q, perm, k) if (q and perm) else ""})
+    rows = sorted(({"name": k, "ok": v[0], "n": v[1], "pct": float(round(Fraction(100 * v[0], v[1]), 1))} for k, v in topics.items()),
+                  key=lambda r: (r["pct"], r["name"]))
+    return _ok(name=stu.full_name, group=g.name, topic=t.topic, n=n, entered=True, absent=False, correct=ok, wrong=wrong, blank=blank,
+               double=dbl, pct=float(round(Fraction(100 * ok, n), 1)) if n else None, variant=p.variant, code=p.code,
+               secs=sec, dur=TO.fmt_dur(sec) if sec is not None else None, topics=rows, items=items)
+
+
+async def qstat(req: web.Request) -> web.Response:
+    """{tid}: savollar tahlili — har savolni necha foiz to'g'ri yechgan (qiyinidan boshlab), eng ko'p tanlangan xato javob."""
+    d, tg, role, err = await _me(req)
+    if err is not None:
+        return err
+    tid = _int(d.get("tid"))
+    async with OA.Session() as s:
+        t = await s.get(Test, tid) if tid else None
+        st = await TF._staff(s, tg)
+        if not t or not await TF._can_review(s, st, t):
+            return OA._err("Test topilmadi", 404)
+        ts = await TF.scope_tests(s, tid)
+        ps = [p for p in await TF.scope_papers(s, tid) if p.answers and not p.absent]
+        qs = {(q.test_id, q.qid): q for q in (await s.execute(
+            select(TestQuestion).where(TestQuestion.test_id.in_([x.id for x in ts] or [0])))).scalars()}
+    stat: dict = {}
+    for p in ps:
+        for i, (a, k) in enumerate(zip(p.answers, p.key)):
+            if i >= len(p.qids or []):
+                break
+            q = qs.get((p.test_id, p.qids[i]))
+            c = stat.setdefault((p.test_id, p.qids[i]), {"n": 0, "ok": 0, "wrong": {}, "blank": 0})
+            c["n"] += 1
+            if a == k:
+                c["ok"] += 1
+            elif a in "ABCD" and q is not None and i < len(p.perms or []):
+                w = p.perms[i]["ABCD".index(a)]
+                c["wrong"][w] = c["wrong"].get(w, 0) + 1
+            else:
+                c["blank"] += 1
+    out = []
+    for key, c in stat.items():
+        q = qs.get(key)
+        top = max(c["wrong"].items(), key=lambda kv: kv[1]) if c["wrong"] else None
+        out.append({"qid": key[1], "q": M.plain(q.text)[:200] if q else "", "topic": q.topic if q else None, "level": q.level if q else None,
+                    "n": c["n"], "ok": c["ok"], "pct": float(round(Fraction(100 * c["ok"], c["n"]), 1)), "blank": c["blank"],
+                    "top_wrong": (M.plain(str(q.options[top[0]]))[:80] if q else "") if top else None,
+                    "top_wrong_n": top[1] if top else 0})
+    out.sort(key=lambda r: (r["pct"], r["qid"]))
+    allc = sum(x["ok"] for x in out)
+    alln = sum(x["n"] for x in out)
+    return _ok(topic=t.topic, students=len(ps), items=out, avg=float(round(Fraction(100 * allc, alln), 1)) if alln else None)
+
+
 def add_routes(app: web.Application) -> None:
     for path, fn in (("list", tlist), ("roster", roster), ("request", request), ("upload", upload), ("review", review), ("qfix", qfix),
                      ("approve", approve), ("return", tret), ("cancel", cancel), ("papers", papers), ("ans", ans),
                      ("absent", absent), ("finish", finish), ("online", online_open), ("onstat", online_stat),
                      ("onclose", online_close), ("onreset", online_reset), ("onadd", online_add),
-                     ("rep", rep_list), ("repone", rep_one), ("repx", rep_xlsx)):
+                     ("rep", rep_list), ("repone", rep_one), ("repx", rep_xlsx), ("pcard", pcard), ("qstat", qstat)):
         app.router.add_post(f"/o/api/st/t/{path}", fn)
