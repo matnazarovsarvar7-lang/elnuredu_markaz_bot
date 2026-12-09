@@ -19,6 +19,35 @@ from app.staff_api import role_of
 WHO = ("oqituvchi", "yordamchi", "rahbar")
 
 
+async def test_counts(s, t: Test) -> dict:
+    """Test bo'yicha: nechta o'quvchi ishlagan (topshirgan), nechtasi kelmagan/kirmagan/yechayotgan, o'rtacha foiz (aniq kasr)
+    va onlayn testda o'rtacha sarflangan vaqt. Varaqlar hali yo'q (tasdiqlanmagan) bo'lsa total=0."""
+    from fractions import Fraction
+    from app import test_online as TO
+    from app.db.models import TestPaper
+    ps = list((await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars())
+    online = (t.meta or {}).get("mode") == "online" and bool(TO.cfg(t))
+    took, absent, missed, going, pcts = 0, 0, 0, 0, []
+    for p in ps:
+        if p.absent:
+            absent += 1
+        elif p.via == "missed":
+            missed += 1
+        elif p.answers:
+            took += 1
+            if p.key:
+                pcts.append(Fraction(100 * (p.correct or 0), len(p.key)))
+        elif online and TO.state_of(t, p) == "going":
+            going += 1
+    out = {"mode": "online" if (t.meta or {}).get("mode") == "online" else "qogoz", "total": len(ps), "took": took,
+           "absent": absent, "missed": missed, "going": going,
+           "avg": float(round(sum(pcts) / len(pcts), 1)) if pcts else None, "avg_dur": None, "open": bool(online and TO.is_open(t))}
+    if online and took:
+        sm = (await TO.results(s, t))["sum"]
+        out["avg_dur"] = TO.fmt_dur(sm["avg_secs"]) if sm["avg_secs"] is not None else None
+    return out
+
+
 async def exams(req: web.Request) -> web.Response:
     d, tg = await OA._cab_user(req)
     if not tg:
@@ -57,10 +86,13 @@ async def exams(req: web.Request) -> web.Response:
                     "done": sum(1 for i in hist[w] if i["st"] == "otdi"), "miss": sum(1 for i in hist[w] if i["st"] == "otkazilmadi")}
                    for w in sorted(hist, reverse=True)]
         week_label = f"{eff:%d.%m}–{eff + timedelta(days=5):%d.%m}"
+        tests_out = []
+        for t, gn in tests:
+            tests_out.append({"id": t.id, "group": gn, "topic": (t.topic or "")[:60], "status": TF.ST.get(t.status, t.status),
+                              "st": t.status, **await test_counts(s, t)})
     return web.json_response({
         "ok": True, "role": role, "requests": n_req, "plan": plan_out, "history": history, "week": week_label,
-        "tests": [{"id": t.id, "group": gn, "topic": (t.topic or "")[:60], "status": TF.ST.get(t.status, t.status)}
-                  for t, gn in tests]}, headers={"Cache-Control": "no-store"})
+        "tests": tests_out}, headers={"Cache-Control": "no-store"})
 
 
 async def move(req: web.Request) -> web.Response:

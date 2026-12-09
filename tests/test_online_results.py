@@ -101,3 +101,26 @@ async def test_bot_results_permission_text_and_excel(env, monkeypatch):
     hdr = [x.value for x in ws[2]]
     assert "Vaqt (daqiqa)" in hdr and ws.cell(3, 2).value == "Aliyev Vali"
     assert abs(ws.cell(3, hdr.index("Vaqt (daqiqa)") + 1).value - 12) < 0.1
+
+
+async def test_exams_list_counts_who_took_the_test(env):
+    """Mini App «Testlar holati»: nechta o'quvchi ishlagan, o'rtacha foiz va vaqt."""
+    from app import exams_api as XA
+    c, sess, ids, bot = env
+    await TO.open_online(bot, 3, ids["t"], 30, _close())
+    pa = await _pid(sess, ids["ea"])
+    async with sess() as s:
+        t = await s.get(TO.Test, ids["t"])
+        r = await XA.test_counts(s, t)
+    assert r["total"] == 2 and r["took"] == 0 and r["avg"] is None and r["open"] and r["mode"] == "online"
+    await _start(sess, pa, 8)
+    await TO.submit(3001, pa, "BBBA")                            # 3/4 = 75%
+    async with sess() as s:
+        t = await s.get(TO.Test, ids["t"])
+        r = await XA.test_counts(s, t)
+    assert (r["took"], r["total"], r["avg"]) == (1, 2, 75.0) and r["avg_dur"].startswith("8 daq")
+    await TO.close_now(bot, 3, ids["t"])                         # Boshqa Bola kirmadi → 0
+    async with sess() as s:
+        t = await s.get(TO.Test, ids["t"])
+        r = await XA.test_counts(s, t)
+    assert (r["took"], r["missed"], r["total"], r["open"]) == (1, 1, 2, False)
