@@ -67,6 +67,64 @@ def state_of(t: Test, p: TestPaper, at: datetime | None = None) -> str:
     return "new"
 
 
+def spent_seconds(t: Test, p: TestPaper) -> int | None:
+    """O'quvchi testga sarflagan vaqt (soniya): boshlagandan topshirguncha. Vaqt tugab avtomatik yakunlangan bo'lsa —
+    avtomatik yakunlash kechikishi hisobga olinmaydi (muddatgacha). Kirmagan/hali yechayotgan bo'lsa None."""
+    if p.via != "online" or not p.started_at or not p.submitted_at or not p.answers:
+        return None
+    end = p.submitted_at
+    dl = deadline(t, p)
+    if dl and end > dl:
+        end = dl
+    return max(0, int((end - p.started_at).total_seconds()))
+
+
+def timed_out(t: Test, p: TestPaper) -> bool:
+    """Vaqt tugagani uchun avtomatik topshirilganmi (o'quvchi o'zi «Topshirish» bosmagan)."""
+    dl = deadline(t, p)
+    return bool(p.via == "online" and p.submitted_at and dl and p.submitted_at >= dl - timedelta(seconds=GRACE_SEC))
+
+
+def fmt_dur(sec: int | None) -> str:
+    """73 -> «1 daq 13 s», 45 -> «45 s», 1500 -> «25 daq»."""
+    if sec is None:
+        return "—"
+    m, r = divmod(int(sec), 60)
+    if m == 0:
+        return f"{r} s"
+    return f"{m} daq" + (f" {r} s" if r else "")
+
+
+async def results(s, t: Test) -> dict:
+    """Yopilgan (yoki ochiq) onlayn testning natijalari: har o'quvchi uchun ball, foiz va sarflangan vaqt.
+    Foizlar aniq kasr bilan hisoblanadi (1 xona), saralash: foiz kamayish, teng bo'lsa tezroq topshirgan yuqorida."""
+    from fractions import Fraction
+    rows = []
+    for p, e in (await s.execute(select(TestPaper, Enrollment).join(Enrollment, Enrollment.id == TestPaper.enrollment_id)
+                                 .where(TestPaper.test_id == t.id))).all():
+        stu = await s.get(Student, e.student_id)
+        n = len(p.key)
+        st = state_of(t, p) if cfg(t) else "new"
+        got = bool(p.answers) and not p.absent
+        c = p.correct if got and p.correct is not None else (0 if p.via == "missed" else None)
+        pct = float(round(Fraction(100 * c, n), 1)) if (c is not None and n) else None
+        sec = spent_seconds(t, p) if st == "done" else None
+        rows.append({"pid": p.id, "name": stu.full_name, "state": st, "correct": c, "n": n, "pct": pct, "secs": sec,
+                     "dur": fmt_dur(sec), "auto": bool(sec is not None and timed_out(t, p)),
+                     "leaves": p.leaves or 0, "start": f"{p.started_at:%H:%M}" if p.started_at else None,
+                     "end": f"{p.submitted_at:%H:%M}" if p.submitted_at and st == "done" else None})
+    rows.sort(key=lambda r: (-(r["pct"] if r["pct"] is not None else -1), r["secs"] if r["secs"] is not None else 10**9, r["name"]))
+    done = [r for r in rows if r["state"] == "done"]
+    secs = [r["secs"] for r in done if r["secs"] is not None]
+    summ = {"total": len(rows), "done": len(done), "avg": (float(round(Fraction(sum(Fraction(100 * r["correct"], r["n"]) for r in done if r["n"]), len(done)), 1)) if done else None),
+            "avg_secs": int(round(sum(secs) / len(secs))) if secs else None,
+            "fast": min(done, key=lambda r: r["secs"] if r["secs"] is not None else 10**9)["name"] if secs else None,
+            "slow": max(done, key=lambda r: r["secs"] if r["secs"] is not None else -1)["name"] if secs else None,
+            "min_secs": min(secs) if secs else None, "max_secs": max(secs) if secs else None,
+            "auto": sum(1 for r in done if r["auto"]), "minutes": (cfg(t) or {}).get("minutes")}
+    return {"rows": rows, "sum": summ}
+
+
 # ---------------- xodim tomoni ----------------
 async def open_online(bot, tg: int, tid: int, minutes: int, close_at: datetime) -> dict:
     """Testni onlayn ochish (rahbar / o'qituvchi). Qaytaradi {"err"} yoki {"ok", "n"} (xabar yuborilganlar)."""
@@ -504,8 +562,10 @@ async def finalize_job(bot) -> None:
                 + (f"\n❌ Topshirmagan (natija 0): {', '.join(miss[:15])}" + (f" va yana {len(miss) - 15}" if len(miss) > 15 else "") if miss else "")
                 + "\n\nTopshirmaganlarga 0 ball qo'yildi. Sababli bo'lsa «🌐 Qayta ochish» qiling (0 bekor bo'ladi); natijalar tayyor bo'lgach "
                   "nazoratni yakunlang (📷 Skaner/Test menyusi → ✅ Yakunlash).")
+        from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
+        kb = IM(inline_keyboard=[[IB(text="📊 Natijalar va sarflangan vaqt", callback_data=f"tor:{t.id}")]])
         for tgt in to:
-            await send(bot, tgt, text)
+            await send(bot, tgt, text, reply_markup=kb)
         await _notify_results(bot, t.id)
 
 

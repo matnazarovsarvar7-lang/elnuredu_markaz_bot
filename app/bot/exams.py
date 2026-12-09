@@ -388,7 +388,14 @@ async def exam_view(c: CallbackQuery) -> None:
     kb = None
     if ex.kind == "test":
         from app.bot.analysis import exam_button
-        kb = IM(inline_keyboard=[exam_button(eid)])
+        from app import test_online as TO
+        from app.bot.tests_flow import exam_tests
+        rows_kb = [exam_button(eid)]
+        async with Session() as s:
+            for t in await exam_tests(s, eid):
+                if (t.meta or {}).get("mode") == "online" and TO.cfg(t):
+                    rows_kb.append([IB(text=f"⏱ Onlayn #{t.id}: natija va vaqt", callback_data=f"tor:{t.id}")])
+        kb = IM(inline_keyboard=rows_kb)
     await c.message.answer("📊 <b>Natijalar</b>\n" + "\n".join(lines), reply_markup=kb)
 
 

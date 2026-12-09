@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from fractions import Fraction
+
 from aiohttp import web
 from sqlalchemy import select
 
@@ -292,6 +294,14 @@ async def online_open(req: web.Request) -> web.Response:
     return _ok(n=r["n"], sent=r["sent"], unreached=r.get("unreached", [])) if r.get("ok") else OA._err(r["err"], 409)
 
 
+async def _on_summary(t: Test) -> dict | None:
+    if not TO.cfg(t):
+        return None
+    async with OA.Session() as s:
+        R = (await TO.results(s, t))["sum"]
+    return {**R, "avg_dur": TO.fmt_dur(R["avg_secs"]), "min_dur": TO.fmt_dur(R["min_secs"]), "max_dur": TO.fmt_dur(R["max_secs"])}
+
+
 async def online_stat(req: web.Request) -> web.Response:
     d, tg, role, err = await _me(req)
     if err is not None:
@@ -306,16 +316,26 @@ async def online_stat(req: web.Request) -> web.Response:
         for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars():
             e = await s.get(Enrollment, p.enrollment_id)
             stu = await s.get(Student, e.student_id)
-            row = {"pid": p.id, "sid": stu.id, "reach": await TO.reachable(s, stu.id), "name": stu.full_name, "state": TO.state_of(t, p, at) if TO.cfg(t) else "new",
-                   "correct": p.correct, "n": len(p.key), "leaves": p.leaves or 0}
+            stt = TO.state_of(t, p, at) if TO.cfg(t) else "new"
+            sec = TO.spent_seconds(t, p) if stt == "done" else None
+            row = {"pid": p.id, "sid": stu.id, "reach": await TO.reachable(s, stu.id), "name": stu.full_name, "state": stt,
+                   "correct": p.correct, "n": len(p.key), "leaves": p.leaves or 0,
+                   "pct": float(round(Fraction(100 * (p.correct or 0), len(p.key)), 1)) if stt == "done" and p.key else None,
+                   "secs": sec, "dur": TO.fmt_dur(sec), "auto": bool(sec is not None and TO.timed_out(t, p)),
+                   "start": f"{p.started_at:%H:%M}" if p.started_at else None,
+                   "end": f"{p.submitted_at:%H:%M}" if p.submitted_at and stt == "done" else None}
             if p.answers and not p.absent:
                 tp = await TO.paper_topics(s, p)
                 row["strong"], row["weak"] = tp["strong"][:3], tp["weak"][:3]
             rows.append(row)
         gt = await TO.group_topics(s, t)
         cands = await TO.candidates(s, t)
-    rows.sort(key=lambda r: r["name"])
-    return _ok(**pr, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows, cands=cands, topic=t.topic, topics=gt["rows"], gweak=gt["weak"], gstrong=gt["strong"])
+    if TO.cfg(t) and not pr["open"]:             # yopilgan test: natija bo'yicha (foiz kamayish, teng bo'lsa tezroq)
+        rows.sort(key=lambda r: (r["state"] != "done", -(r["pct"] or 0), r["secs"] if r["secs"] is not None else 10**9, r["name"]))
+    else:
+        rows.sort(key=lambda r: r["name"])
+    R = await _on_summary(t)
+    return _ok(**pr, summary=R, mode=(t.meta or {}).get("mode") or "qogoz", rows=rows, cands=cands, topic=t.topic, topics=gt["rows"], gweak=gt["weak"], gstrong=gt["strong"])
 
 
 async def online_close(req: web.Request) -> web.Response:
@@ -366,8 +386,10 @@ async def _paper_rows(s, t: Test) -> list[dict]:
             stt = "Topshirmadi"
         done = bool(p.answers) and not p.absent
         c = p.correct if p.correct is not None else (0 if p.via == "missed" else None)
+        sec = TO.spent_seconds(t, p) if done else None
         rows.append({"name": stu.full_name, "state": stt, "correct": c, "n": n,
-                     "pct": round(100 * c / n) if (c is not None and n and (done or p.via == "missed")) else None})
+                     "pct": round(100 * c / n) if (c is not None and n and (done or p.via == "missed")) else None,
+                     "secs": sec, "dur": TO.fmt_dur(sec) if sec is not None else ""})
     rows.sort(key=lambda r: (-(r["pct"] if r["pct"] is not None else -1), r["name"]))
     return rows
 
@@ -437,13 +459,14 @@ async def rep_xlsx(req: web.Request) -> web.Response:
         ws.append([x["id"], x["date"], x["group"], x["topic"], "Onlayn" if x["mode"] == "online" else "Oflayn", x["n"],
                    x["total"], x["done"], x["missed"], x["absent"], x["avg"]])
     ws2 = wb.create_sheet("Natijalar")
-    ws2.append(["Test №", "Guruh", "Mavzu", "Turi", "O'quvchi", "Holat", "To'g'ri", "Savol", "%"])
+    ws2.append(["Test №", "Guruh", "Mavzu", "Turi", "O'quvchi", "Holat", "To'g'ri", "Savol", "%", "Vaqt (daqiqa)"])
     async with OA.Session() as s:
         for x in data["items"]:
             t = await s.get(Test, x["id"])
             for row in await _paper_rows(s, t):
                 ws2.append([x["id"], x["group"], x["topic"], "Onlayn" if x["mode"] == "online" else "Oflayn", row["name"],
-                            row["state"], row["correct"], row["n"], row["pct"]])
+                            row["state"], row["correct"], row["n"], row["pct"],
+                            round(row["secs"] / 60, 2) if row.get("secs") is not None else None])
     for w in (ws, ws2):
         for c in w[1]:
             c.font = Font(bold=True)

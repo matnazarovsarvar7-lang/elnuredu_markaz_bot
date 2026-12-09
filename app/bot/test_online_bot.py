@@ -100,7 +100,10 @@ async def status_text(tid: int) -> tuple[str, IM] | None:
     for k, lab in (("new", "Boshlamagan"), ("missed", "O'tkazib yuborgan"), ("going", "Yechyapti")):
         if names[k]:
             head += f"\n\n{lab}: " + ", ".join(names[k][:20]) + (f" va yana {len(names[k]) - 20}" if len(names[k]) > 20 else "")
-    kb = [[IB(text="🔁 Qayta ochish / muddatni uzaytirish", callback_data=f"tol:{tid}")]]
+    kb = []
+    if pr["done"]:
+        kb.append([IB(text="📊 Natijalar va sarflangan vaqt", callback_data=f"tor:{tid}")])
+    kb.append([IB(text="🔁 Qayta ochish / muddatni uzaytirish", callback_data=f"tol:{tid}")])
     if pr["open"]:
         kb.append([IB(text="🔒 Hozir yopish", callback_data=f"toc:{tid}")])
     kb.append([IB(text="🔄 Yangilash", callback_data=f"tov:{tid}")])
@@ -116,6 +119,123 @@ async def status(c: CallbackQuery) -> None:
             await c.message.edit_text(r[0], reply_markup=r[1])
         except Exception:
             await c.message.answer(r[0], reply_markup=r[1])
+
+
+# ---------------- natijalar va sarflangan vaqt ----------------
+def _pct(x: float | None) -> str:
+    return "—" if x is None else (f"{x:.1f}".rstrip("0").rstrip(".") + "%")
+
+
+async def _can_view(s, tg: int, t: Test) -> bool:
+    return bool(t and await TF._can_review(s, await TF._staff(s, tg), t))
+
+
+async def results_pages(tid: int, tg: int) -> tuple[list[str], IM] | str:
+    """Onlayn test natijalari: o'rin, ism, to'g'ri/jami, %, sarflangan vaqt. Matn Telegram chegarasidan oshsa, bo'laklarga bo'linadi."""
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        if not await _can_view(s, tg, t):
+            return "Huquq yo'q."
+        if not TO.cfg(t):
+            return "Test onlayn ochilmagan."
+        g = await s.get(Group, t.group_id)
+        R = await TO.results(s, t)
+    sm, rows = R["sum"], R["rows"]
+    head = [f"📊 <b>Onlayn test #{tid} natijalari</b> · {g.name}", f"{t.topic[:50]}",
+            f"Ajratilgan vaqt: {sm['minutes']} daq · topshirdi {sm['done']}/{sm['total']}"]
+    if sm["done"]:
+        head.append(f"O'rtacha natija: <b>{_pct(sm['avg'])}</b> · o'rtacha vaqt: <b>{TO.fmt_dur(sm['avg_secs'])}</b>")
+        if sm["fast"]:
+            head.append(f"⚡ Eng tez: {sm['fast']} ({TO.fmt_dur(sm['min_secs'])}) · 🐢 Eng sekin: {sm['slow']} ({TO.fmt_dur(sm['max_secs'])})")
+        if sm["auto"]:
+            head.append(f"⏰ Vaqti tugab avtomatik topshirilgan: {sm['auto']} ta")
+    lines, k = [], 0
+    for r in rows:
+        if r["state"] == "done":
+            k += 1
+            lines.append(f"{k}. {r['name']} — <b>{r['correct']}/{r['n']}</b> · {_pct(r['pct'])} · ⏱ {r['dur']}"
+                         + (" ⏰" if r["auto"] else "") + (f" · ↗{r['leaves']}" if r["leaves"] else ""))
+    rest = [f"• {r['name']} — " + {"missed": "kirmadi (0)", "going": "yechyapti", "new": "boshlamagan"}.get(r["state"], r["state"])
+            for r in rows if r["state"] != "done"]
+    if rest:
+        lines.append("\n<b>Topshirmaganlar:</b>")
+        lines += rest
+    lines.append("\n⏱ vaqt — boshlagandan topshirguncha · ⏰ vaqt tugab avtomatik topshirilgan · ↗ ilovadan chiqishlar soni")
+    pages, cur = [], "\n".join(head) + "\n"
+    for ln in lines:
+        if len(cur) + len(ln) + 1 > 3800:
+            pages.append(cur)
+            cur = ""
+        cur += "\n" + ln
+    pages.append(cur)
+    kb = IM(inline_keyboard=[[IB(text="📥 Excel", callback_data=f"tox:{tid}"), IB(text="🔄 Yangilash", callback_data=f"tor:{tid}")],
+                             [IB(text="⬅️ Holatga qaytish", callback_data=f"tov:{tid}")]])
+    return pages, kb
+
+
+@router.callback_query(F.data.startswith("tor:"))
+async def results_view(c: CallbackQuery) -> None:
+    tid = int(c.data.split(":")[1])
+    r = await results_pages(tid, c.from_user.id)
+    if isinstance(r, str):
+        return await c.answer(r, show_alert=True)
+    pages, kb = r
+    await c.answer()
+    try:
+        await c.message.edit_text(pages[0], reply_markup=kb if len(pages) == 1 else None)
+    except Exception:
+        await c.message.answer(pages[0], reply_markup=kb if len(pages) == 1 else None)
+    for i, pg in enumerate(pages[1:], 2):
+        await c.message.answer(pg, reply_markup=kb if i == len(pages) else None)
+
+
+def results_xlsx(t_topic: str, group: str, rows: list[dict], minutes) -> bytes:
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Natijalar"
+    ws.append(["O'rin", "O'quvchi", "Holat", "To'g'ri", "Savollar", "Foiz (%)", "Vaqt (daqiqa)", "Vaqt", "Boshladi", "Topshirdi",
+               "Avtomatik (vaqt tugadi)", "Ilovadan chiqish"])
+    names = {"done": "Topshirdi", "missed": "Kirmadi (0)", "going": "Yechyapti", "new": "Boshlamagan"}
+    k = 0
+    for r in rows:
+        place = ""
+        if r["state"] == "done":
+            k += 1
+            place = k
+        ws.append([place, r["name"], names.get(r["state"], r["state"]), r["correct"], r["n"], r["pct"],
+                   round(r["secs"] / 60, 2) if r["secs"] is not None else None, r["dur"] if r["secs"] is not None else "",
+                   r["start"] or "", r["end"] or "", "ha" if r["auto"] else "", r["leaves"] or ""])
+    ws.insert_rows(1)
+    ws["A1"] = f"{group} · {t_topic} · ajratilgan vaqt: {minutes} daq"
+    ws["A1"].font = Font(bold=True)
+    for c in ws[2]:
+        c.font = Font(bold=True)
+    for col in ws.columns:
+        ws.column_dimensions[col[0].column_letter].width = min(42, max(10, max(len(str(c.value or "")) for c in col[1:]) + 2))
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@router.callback_query(F.data.startswith("tox:"))
+async def results_excel(c: CallbackQuery, bot: Bot) -> None:
+    from aiogram.types import BufferedInputFile
+    tid = int(c.data.split(":")[1])
+    async with Session() as s:
+        t = await s.get(Test, tid)
+        if not await _can_view(s, c.from_user.id, t):
+            return await c.answer("Huquq yo'q.", show_alert=True)
+        if not TO.cfg(t):
+            return await c.answer("Test onlayn ochilmagan.", show_alert=True)
+        g = await s.get(Group, t.group_id)
+        R = await TO.results(s, t)
+    await c.answer("Tayyorlanmoqda…")
+    data = results_xlsx(t.topic, g.name, R["rows"], R["sum"]["minutes"])
+    await bot.send_document(c.from_user.id, BufferedInputFile(data, filename=f"onlayn-test-{tid}-natijalar.xlsx"),
+                            caption=f"📊 Onlayn test #{tid} · {g.name} — natijalar va sarflangan vaqt")
 
 
 @router.callback_query(F.data.startswith("toc:"))
