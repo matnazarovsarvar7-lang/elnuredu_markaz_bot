@@ -70,6 +70,63 @@ async def _sync_student_status(s, stu: Student) -> None:
     stu.status = "muzlatilgan" if len(frozen) == len(enrs) else "faol"
 
 
+ADMIN_ROLES = ("rahbar", "admin", "moliya")
+
+
+def can_unfreeze(staff: Staff | None, g: Group) -> bool:
+    """Muzlatishdan ochish: rahbar/admin/moliya — hamma guruhda; o'qituvchi va yordamchi — faqat o'z guruhida.
+    (To'lov qarorini baribir faqat moliya va rahbar chiqaradi — fz_decide.)"""
+    if not staff:
+        return False
+    role = staff.current_role
+    if role in ADMIN_ROLES:
+        return True
+    return role in ("oqituvchi", "yordamchi") and staff.id in (g.teacher_id, g.assistant_id)
+
+
+async def return_from_freeze(s, e: Enrollment, on: date, by: Staff | None, fid: int | None = None) -> dict | None:
+    """O'quvchi-guruh muzlatishini `on` dan OLDINGI kunda tugatadi (shu kundan qatnashadi). Qaytarilgan muzlatish yo'q bo'lsa — None.
+    Oy ichida qaytsa, to'lov qayta hisobi «kutilmoqda» — FAQAT moliya/rahbar hal qiladi (qaror chiqquncha to'lov o'zgarmaydi).
+    Chaqiruvchi commit qiladi; xabarlarni notify_return yuboradi."""
+    q = select(Freeze).where(Freeze.enrollment_id == e.id, Freeze.end >= on)
+    q = q.where(Freeze.id == fid) if fid else q.where(Freeze.start <= on)
+    fs = list((await s.execute(q)).scalars())
+    if not fs:
+        return None
+    new_end, ask, deleted = on - timedelta(days=1), [], 0
+    for f in fs:
+        if new_end < f.start:
+            await s.delete(f)                               # hali boshlanmagan yoki shu kuni boshlangan — bekor
+            deleted += 1
+        else:
+            f.end = new_end
+            if new_end != month_end(new_end):
+                f.recalc = "kutilmoqda"
+                ask.append(f.id)
+    await s.flush()
+    stu = e.student if "student" in e.__dict__ else await s.get(Student, e.student_id)
+    grp = e.group if "group" in e.__dict__ else await s.get(Group, e.group_id)
+    await _sync_student_status(s, stu)
+    await S.audit(s, by, "muzlatish_tugadi", student=stu.full_name, group=grp.name, date=f"{on:%d.%m}")
+    return {"eid": e.id, "sid": stu.id, "name": stu.full_name, "group": grp.name, "gid": grp.id, "on": on, "ask": ask}
+
+
+async def notify_return(bot: Bot, infos: list[dict], by_name: str = "") -> None:
+    """Qaytarilganlar haqida: oila, rahbar/moliya/admin; to'lov qarori so'rovi — moliya va rahbarga."""
+    for i in infos:
+        async with Session() as s:
+            fam = await _family(s, i["sid"])
+            staff = [x.tg_id for r in ADMIN_ROLES for x in await S.staff_with_role(s, r) if x.tg_id]
+        for x in fam:
+            await send(bot, x, f"▶️ {i['name']} «{i['group']}» guruhida darslar davom etadi ({i['on']:%d.%m} dan).")
+        note = (f"▶️ <b>Muzlatishdan qaytdi</b>\n{i['name']} · {i['group']} — {i['on']:%d.%m.%Y} dan darsga qatnashmoqda"
+                + (f" ({by_name} belgiladi)" if by_name else "") + ".")
+        for x in dict.fromkeys(staff):
+            await send(bot, x, note)
+        for fid in i["ask"]:
+            await _ask_finance(bot, fid, extra="▶️ O'quvchi muzlatishdan qaytdi — muddat qisqardi.", to_boss=True)
+
+
 # ================= o'quvchi-guruh menyusi (o'quvchi kartasidan) =================
 @router.callback_query(F.data.startswith("en:"))
 async def enr_menu(c: CallbackQuery) -> None:
@@ -83,7 +140,7 @@ async def enr_menu(c: CallbackQuery) -> None:
     if fr:
         f = fr[-1]
         lines.append(f"❄️ Muzlatilgan: {f.start:%d.%m} – {f.end:%d.%m} ({f.reason or ''})")
-        if role in FREEZE_ROLES:
+        if role in FREEZE_ROLES or role == "yordamchi":
             rows.append([IB(text="▶️ Muzlatishdan qaytdi", callback_data=f"fzr:{f.id}")])
     elif role in FREEZE_ROLES:
         rows.append([IB(text="❄️ Muzlatish", callback_data=f"fz:{eid}")])
@@ -221,7 +278,8 @@ async def _ask_finance(bot: Bot, fid: int, extra: str = "", to_boss: bool = Fals
     name, gname, fs, fe, why = info
     text = (extra + "\n\n" if extra else "") + (f"🧾 <b>Qayta hisob</b>\n{name} · {gname}\nMuzlatish: {fs:%d.%m} – {fe:%d.%m} "
             f"({why})\n{mth:02d}-oy to'lovi: {S.fmt_som(full.payable)} → <b>{S.fmt_som(reduced.payable)}</b>\n"
-            "Rad etilsa — to'liq summa qoladi.")
+            "Tasdiqlansa — muzlatilgan davr uchun to'lov olinmaydi (summa kamayadi). Rad etilsa — to'liq summa qoladi.\n"
+            "Buni faqat moliya va rahbar hal qiladi.")
     kb = IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"fzok:{fid}"),
                               IB(text="❌ Rad etish", callback_data=f"fzno:{fid}")]])
     for t in fin:
@@ -252,30 +310,22 @@ async def fz_return(c: CallbackQuery, bot: Bot) -> None:
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
         f = await s.get(Freeze, int(c.data.split(":")[1]))
-        if not who.staff or not f:
+        if not who.staff or not f or not f.enrollment_id:
             await c.answer("Ruxsat yo'q yoki allaqachon hal qilingan.", show_alert=True)
             return
         e = await s.get(Enrollment, f.enrollment_id, options=[selectinload(Enrollment.group), selectinload(Enrollment.student)])
-        new_end = t - timedelta(days=1)
-        if new_end < f.start:
-            await s.delete(f)                               # hali boshlanmagan — bekor
-            changed = False
-        else:
-            f.end = new_end
-            changed = new_end != month_end(new_end)
-            if changed:
-                f.recalc = "kutilmoqda"
-        await _sync_student_status(s, e.student)
-        await S.audit(s, who.staff, "muzlatish_tugadi", student=e.student.full_name, group=e.group.name)
+        if not can_unfreeze(who.staff, e.group):
+            await c.answer("Bu guruh o'quvchisini faqat o'z o'qituvchisi, rahbar yoki moliya muzlatishdan ochadi.", show_alert=True)
+            return
+        info = await return_from_freeze(s, e, t, who.staff, fid=f.id)
+        if info is None:
+            await c.answer("Allaqachon hal qilingan.", show_alert=True)
+            return
         await s.commit()
-        fam = await _family(s, e.student_id)
-        name, gname, fid = e.student.full_name, e.group.name, f.id
-    await c.message.edit_text(f"▶️ {name} «{gname}» guruhiga bugundan qaytdi." +
-                              ("\nOy ichida qaytgani uchun qayta hisob moliyaga tasdiqqa yuborildi." if changed else ""))
-    for x in fam:
-        await send(bot, x, f"▶️ {name} «{gname}» guruhida darslar davom etadi ({t:%d.%m} dan).")
-    if changed:
-        await _ask_finance(bot, fid)
+        by = who.staff.full_name
+    await c.message.edit_text(f"▶️ {info['name']} «{info['group']}» guruhiga bugundan qaytdi." +
+                              ("\nOy ichida qaytgani uchun to'lov qarori moliya va rahbarga yuborildi." if info["ask"] else ""))
+    await notify_return(bot, [info], by)
 
 
 # ================= 🚪 guruhdan chiqarish =================

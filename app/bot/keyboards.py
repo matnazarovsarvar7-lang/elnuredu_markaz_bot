@@ -181,7 +181,7 @@ def roles_kb(roles: list[str]) -> InlineKeyboardMarkup:
                                                  for r in roles])
 
 
-MARK_ICON = {"k": "✅", "l": "🕒", "y": "❌"}
+MARK_ICON = {"k": "✅", "l": "🕒", "y": "❌", "z": "❄️"}
 HW_ICON = {"done": "✅", "part": "➗", "none": "❌"}
 
 

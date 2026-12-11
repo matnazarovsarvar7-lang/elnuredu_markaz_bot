@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 
 from app.bot import keyboards as K
 from app.config import settings
-from app.db.models import Group, Lesson, Student
+from app.db.models import Enrollment, Group, Lesson, Student
 from app.db.session import Session
 from app import services as S
 
@@ -24,6 +24,7 @@ TZ = ZoneInfo(settings.timezone)
 DRAFT_ATT: dict[int, dict[int, str]] = {}
 DRAFT_HW: dict[int, dict[int, str]] = {}
 NEXT_MARK = {"k": "y", "y": "l", "l": "k"}
+NEXT_FROZEN = {"z": "k", "k": "l", "l": "z"}      # muzlatilgan: ❄️ → keldi → kechikdi → ❄️ (kelmadi bo'lmaydi)
 NEXT_HW = {"done": "part", "part": "none", "none": "done"}
 
 
@@ -279,11 +280,21 @@ async def today_lessons(m: Message) -> None:
                    reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
-async def _roster_rows(s, lesson: Lesson, draft: dict[int, str], default: str):
-    roster = await S.group_roster(s, lesson.group_id, lesson.date)
+async def _roster_rows(s, lesson: Lesson, draft: dict[int, str], default: str, with_frozen: bool = False):
+    """with_frozen — davomat uchun: muzlatilganlar ham ko'rinadi (belgi «z», ismiga «muzlatilgan»); qaytgan bo'lsa o'qituvchi
+    «keldi» deb belgilaydi va muzlatish avtomatik tugaydi."""
+    if with_frozen:
+        roster, frozen = await S.attendance_roster(s, lesson.group_id, lesson.date)
+    else:
+        roster, frozen = await S.group_roster(s, lesson.group_id, lesson.date), set()
     for e in roster:
-        draft.setdefault(e.id, default)
-    return [(e.id, e.student.full_name, draft[e.id]) for e in roster]
+        if e.id in frozen:
+            draft.setdefault(e.id, "z")
+        else:
+            if draft.get(e.id) == "z":                      # endi muzlatilmagan (masalan, rahbar ochgan)
+                draft[e.id] = default
+            draft.setdefault(e.id, default)
+    return [(e.id, e.student.full_name + (" · muzlatilgan" if e.id in frozen else ""), draft[e.id]) for e in roster]
 
 
 @router.callback_query(F.data.startswith("grp:"))
@@ -313,14 +324,16 @@ async def _open_group(msg: Message, gid: int, edit: bool) -> None:
             await exam_note(msg, les.id)
             return
         draft = DRAFT_ATT.setdefault(les.id, {})
-        rows = await _roster_rows(s, les, draft, "k")
+        rows = await _roster_rows(s, les, draft, "k", with_frozen=True)
     if not rows:
         await out(f"{g.name}: guruhda faol o'quvchi yo'q.")
         return
+    fz_note = ("\n❄️ Muzlatilgan o'quvchi qaytgan bo'lsa — uni bosib «keldi» deb belgilang: muzlatish avtomatik tugaydi "
+               "(to'lov qarorini moliya va rahbar chiqaradi). Kelmagan bo'lsa tegmang." if any(r[2] == "z" for r in rows) else "")
     await out(
         f"<b>{g.name}</b> · {les.date:%d.%m.%Y}\nHammasi «keldi» deb belgilangan. Kelmaganni bir marta, "
         "kechikkanni ikki marta bosing, keyin «💾 Tasdiqlash va davom etish» ni bosing — shundan keyin "
-        "uy vazifasi va «🔔 Dars tugadi» tugmalari chiqadi.", K.attendance_kb(les.id, rows))
+        "uy vazifasi va «🔔 Dars tugadi» tugmalari chiqadi." + fz_note, K.attendance_kb(les.id, rows))
 
 
 @router.callback_query(F.data.startswith("att:"))
@@ -328,10 +341,12 @@ async def toggle_att(c: CallbackQuery) -> None:
     _, lid, eid = c.data.split(":")
     lid, eid = int(lid), int(eid)
     draft = DRAFT_ATT.setdefault(lid, {})
-    draft[eid] = NEXT_MARK[draft.get(eid, "k")]
     async with Session() as s:
         les = await s.get(Lesson, lid)
-        rows = await _roster_rows(s, les, draft, "k")
+        _, frozen = await S.attendance_roster(s, les.group_id, les.date)
+        cur = draft.get(eid, "z" if eid in frozen else "k")
+        draft[eid] = NEXT_FROZEN[cur] if (eid in frozen or cur == "z") else NEXT_MARK[cur]
+        rows = await _roster_rows(s, les, draft, "k", with_frozen=True)
     await c.message.edit_reply_markup(reply_markup=K.attendance_kb(lid, rows))
     await c.answer()
 
@@ -407,7 +422,12 @@ async def absent_note_save(m: Message, state: FSMContext) -> None:
 
 async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) -> dict:
     """Davomatni saqlaydi (coin, audit) va kelmaganlar haqida adminga xabar beradi.
-    Bot tugmasi ham, Mini App ham shuni chaqiradi."""
+    Bot tugmasi ham, Mini App ham shuni chaqiradi.
+    Muzlatilgan o'quvchi «keldi/kechikdi» belgilansa — muzlatish AVTOMATIK tugaydi (shu darsdan qatnashadi); to'lov qarorini
+    moliya va rahbar chiqaradi. Muzlatilganga «kelmadi» yozilmaydi (belgisi «z» yoki «y» bo'lsa e'tiborga olinmaydi)."""
+    from app.bot import status as ST
+    marks = {e: m for e, m in marks.items() if m in ("k", "l", "y")}
+    returned: list[dict] = []
     async with Session() as s:
         who = await S.who_by_tg(s, tg)
         if not who.staff:
@@ -415,13 +435,25 @@ async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) 
         les = await s.get(Lesson, lid)
         if not les:
             return {"err": "Dars topilmadi."}
+        _, frozen = await S.attendance_roster(s, les.group_id, les.date)
+        for eid in [e for e in marks if e in frozen]:
+            if marks[eid] in ("k", "l"):
+                enr = await s.get(Enrollment, eid, options=[selectinload(Enrollment.student), selectinload(Enrollment.group)])
+                info = await ST.return_from_freeze(s, enr, les.date, who.staff)
+                if info:
+                    returned.append(info)
+            else:
+                marks.pop(eid)
         counts = await S.save_attendance(s, les, marks, who.staff)
         await s.commit()
+        by = who.staff.full_name
+    if returned:
+        await ST.notify_return(bot, returned, by)
     if counts["y"]:
         await notify_absent(bot, lid)
         from app.bot.streak import check
         await check(bot, [e for e, m in marks.items() if m == "y"])
-    return {"ok": True, "counts": counts}
+    return {"ok": True, "counts": counts, "returned": [i["name"] for i in returned]}
 
 
 @router.callback_query(F.data.startswith("attok:"))
@@ -430,8 +462,8 @@ async def confirm_att(c: CallbackQuery, bot: Bot) -> None:
     async with Session() as s:
         les = await s.get(Lesson, lid)
         draft = DRAFT_ATT.get(lid, {})
-        await _roster_rows(s, les, draft, "k")
-    r = await submit_attendance(bot, c.from_user.id, lid, dict(draft))
+        await _roster_rows(s, les, draft, "k", with_frozen=True)
+    r = await submit_attendance(bot, c.from_user.id, lid, {e: m for e, m in draft.items() if m != "z"})
     if r.get("err"):
         await c.answer(r["err"], show_alert=True)
         return
@@ -439,7 +471,7 @@ async def confirm_att(c: CallbackQuery, bot: Bot) -> None:
     async with Session() as s:
         les = await s.get(Lesson, lid)
         hw_draft = DRAFT_HW.setdefault(lid, {})
-        present = {e: m for e, m in draft.items() if m != "y"}
+        present = {e: m for e, m in draft.items() if m not in ("y", "z")}
         # oldingi darsda vazifa berilgan bo'lsagina tekshiramiz
         prev = (await s.execute(select(Lesson).where(Lesson.group_id == les.group_id, Lesson.date < les.date,
                                                     Lesson.homework_at.is_not(None))
@@ -449,7 +481,9 @@ async def confirm_att(c: CallbackQuery, bot: Bot) -> None:
         if not has_prev:
             DRAFT_HW.pop(lid, None)
     await c.message.edit_text(f"Davomat saqlandi: keldi {counts['k']}, kechikdi {counts['l']}, "
-                              f"kelmadi {counts['y']}.")
+                              f"kelmadi {counts['y']}." +
+                              (f"\n▶️ Muzlatishdan qaytdi: {', '.join(r['returned'])}. To'lov qarori moliya va rahbarga yuborildi."
+                               if r.get("returned") else ""))
     if rows:
         await c.message.answer("Oldingi uy vazifasi tekshiruvi: hammasi «bajardi». Qisman — bir marta, "
                                "bajarmagan — ikki marta bosing. Keyin «💾 Tasdiqlash va davom etish» — shundan keyin yangi vazifa "
@@ -465,7 +499,7 @@ async def toggle_hw(c: CallbackQuery) -> None:
     lid, eid = int(lid), int(eid)
     draft = DRAFT_HW.setdefault(lid, {})
     draft[eid] = NEXT_HW[draft.get(eid, "done")]
-    present = set(DRAFT_ATT.get(lid, {}) and {e for e, m in DRAFT_ATT[lid].items() if m != "y"})
+    present = set(DRAFT_ATT.get(lid, {}) and {e for e, m in DRAFT_ATT[lid].items() if m not in ("y", "z")})
     async with Session() as s:
         les = await s.get(Lesson, lid)
         rows = [r for r in await _roster_rows(s, les, draft, "done") if not present or r[0] in present]

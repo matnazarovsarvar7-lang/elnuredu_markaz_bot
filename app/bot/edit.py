@@ -194,8 +194,18 @@ async def _student_card(sid: int, role: str) -> tuple[str, IM]:
         par = "\n".join("• " + (f"{p.full_name} " if p.full_name else "") + (f"({rel.get(p.relation, p.relation)}) " if p.relation else "")
                         + p.phone + (" · botda" if p.tg_id else "") + (f"\n   ish joyi: {p.workplace}" if p.workplace else "")
                         for p in stu.parents) or "—"
+    from app.db.models import Freeze
+    from sqlalchemy import select as _sel
+    t0 = S.today()
+    fzs = {}
+    for e in enrs:
+        f = (await s.execute(_sel(Freeze).where(Freeze.enrollment_id == e.id, Freeze.end >= t0)
+                             .order_by(Freeze.start))).scalars().first()
+        if f:
+            fzs[e.id] = f
     grp = "\n".join(f"• {e.group.name} — {S.fmt_som(fees[e.id])}" + (" (istisno narx)" if e.price_override else "")
                     + (f", chegirma: {S.discount_label(e)}" if e.discount_kind != "none" else "")
+                    + (f"\n   ❄️ muzlatilgan: {fzs[e.id].start:%d.%m} – {fzs[e.id].end:%d.%m}" if e.id in fzs else "")
                     for e in enrs) or "—"
     grade = "—" if not stu.grade else ("bitirgan / katta" if stu.grade > 11 else f"{stu.grade}-sinf")
     text = (f"<b>{stu.full_name}</b>\nSinf: {grade} · Maktab: {stu.school or '—'}\nYashash joyi: {stu.region or '—'}\n"
@@ -211,6 +221,9 @@ async def _student_card(sid: int, role: str) -> tuple[str, IM]:
         rows.append([IB(text="💵 To'lovlar (bekor qilish)", callback_data=f"pl:{sid}")])
     if role == "rahbar":
         rows.append([IB(text="📅 Davomat tarixi (tahrirlash)", callback_data=f"ahs:{sid}")])
+    if role in ("rahbar", "admin", "moliya", "oqituvchi", "yordamchi"):
+        # muzlatilgan bo'lsa — shu joyning o'zida «muzlatishdan ochish» (o'qituvchi ham; to'lov qarorini moliya/rahbar chiqaradi)
+        rows += [[IB(text=f"▶️ {e.group.name}: muzlatishdan ochish", callback_data=f"fzr:{fzs[e.id].id}")] for e in enrs if e.id in fzs]
     if role in ("rahbar", "admin", "moliya", "oqituvchi"):
         rows += [[IB(text=f"⚙️ {e.group.name}: muzlatish / chiqarish", callback_data=f"en:{e.id}")] for e in enrs]
     if role in ("admin", "moliya", "rahbar"):

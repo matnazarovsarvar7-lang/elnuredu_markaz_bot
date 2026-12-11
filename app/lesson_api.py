@@ -50,7 +50,7 @@ async def att_open(req: web.Request) -> web.Response:
     t = F._today()
     async with OA.Session() as s:
         les = (await s.execute(select(Lesson).where(Lesson.group_id == g.id, Lesson.date == t))).scalar_one_or_none()
-        roster = await S.group_roster(s, g.id, t)
+        roster, frozen = await S.attendance_roster(s, g.id, t)        # muzlatilganlar ham: qaytsa belgilash uchun
         marks = {}
         if les:
             marks = {a.enrollment_id: a.mark for a in (await s.execute(
@@ -64,7 +64,9 @@ async def att_open(req: web.Request) -> web.Response:
             "ok": True, "group": g.name, "date": f"{t:%d.%m.%Y}", "done": done,
             "prev": f"{prev.date:%d.%m}" if prev else "", "prev_text": (prev.homework_text or "")[:120] if prev else "",
             "cancelled": bool(les and les.cancelled), "ended": bool(les and les.ended_at),
-            "rows": [{"e": e.id, "name": e.student.full_name, "m": marks.get(e.id, "k")} for e in roster]},
+            "frozen": len(frozen),
+            "rows": [{"e": e.id, "name": e.student.full_name, "f": e.id in frozen,
+                      "m": marks.get(e.id, "z" if e.id in frozen else "k")} for e in roster]},
             headers={"Cache-Control": "no-store"})
 
 
@@ -84,7 +86,8 @@ async def att_save(req: web.Request) -> web.Response:
             return OA._err("Bu dars bekor qilingan", 409)
         if les.confirmed_at:
             return OA._err("Davomat allaqachon olingan. Tuzatish botda.", 409)
-        roster = {e.id for e in await S.group_roster(s, g.id, t)}
+        rows, frozen = await S.attendance_roster(s, g.id, t)
+        roster = {e.id for e in rows}
         lid = les.id
     marks = {}
     try:
@@ -93,14 +96,17 @@ async def att_save(req: web.Request) -> web.Response:
                 marks[int(k)] = v
     except (TypeError, ValueError):
         return OA._err("Belgilar noto'g'ri", 400)
-    for e in roster:                      # belgilanmaganlar — «keldi» (botdagi standart)
+    for e in roster - frozen:             # belgilanmaganlar — «keldi» (botdagi standart); muzlatilganlar — faqat qaytsa belgilanadi
         marks.setdefault(e, "k")
-    if not marks:
+    for e in frozen:                      # muzlatilganga «kelmadi» yozilmaydi (faqat k/l — muzlatishni tugatadi)
+        if marks.get(e) == "y":
+            marks.pop(e)
+    if not marks and not frozen:
         return OA._err("Guruhda faol o'quvchi yo'q", 409)
     r = await submit_attendance(req.app["bot"], tg, lid, marks)
     if r.get("err"):
         return OA._err(r["err"], 409)
-    return web.json_response({"ok": True, "counts": r["counts"]})
+    return web.json_response({"ok": True, "counts": r["counts"], "returned": r.get("returned", [])})
 
 
 async def _lesson(req: web.Request, need_att: bool = True):

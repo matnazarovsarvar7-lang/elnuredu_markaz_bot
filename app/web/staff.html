@@ -66,24 +66,25 @@ async function openAtt(g) {
   ATT = {g, ...r, busy: false}; render();
 }
 const NEXTM = {k: 'y', y: 'l', l: 'k'};
-function tgl(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.m = NEXTM[r.m]; render(); }
-function allK() { if (!ATT || ATT.done || ATT.busy) return; ATT.rows.forEach((x) => { x.m = 'k'; }); render(); }
+const NEXTZ = {z: 'k', k: 'l', l: 'z'};
+function tgl(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.m = r.f ? NEXTZ[r.m] : NEXTM[r.m]; render(); }
+function allK() { if (!ATT || ATT.done || ATT.busy) return; ATT.rows.forEach((x) => { if (!x.f) x.m = 'k'; }); render(); }
 function allH() { if (!ATT || ATT.done || ATT.busy) return; ATT.rows.forEach((x) => { x.h = 'done'; }); render(); }
 function tglAH(e) { if (!ATT || ATT.done || ATT.busy) return; const r = ATT.rows.find((x) => x.e === e); r.h = NEXTH[r.h || 'done']; render(); }
 function attBack() { ATT = null; render(); }
 function saveAtt() {
   if (!ATT || ATT.busy || ATT.done) return;
-  const c = {k: 0, l: 0, y: 0}, h = {done: 0, part: 0, none: 0}; ATT.rows.forEach((x) => { c[x.m]++; if (x.m !== 'y') h[x.h || 'done']++; });
-  ask(`Keldi ${c.k}, kechikdi ${c.l}, kelmadi ${c.y}.` + (ATT.prev ? ` Vazifa: bajardi ${h.done}, qisman ${h.part}, bajarmadi ${h.none}.` : '') + ' Saqlansinmi?', async () => {
+  const c = {k: 0, l: 0, y: 0, z: 0}, h = {done: 0, part: 0, none: 0}; ATT.rows.forEach((x) => { c[x.m]++; if (x.m !== 'y' && x.m !== 'z') h[x.h || 'done']++; });
+  ask(`Keldi ${c.k}, kechikdi ${c.l}, kelmadi ${c.y}.` + (ATT.rows.some((x) => x.f && x.m !== 'z') ? ' ▶️ Muzlatilgan o‘quvchi qaytdi — muzlatish tugaydi.' : '') + (ATT.prev ? ` Vazifa: bajardi ${h.done}, qisman ${h.part}, bajarmadi ${h.none}.` : '') + ' Saqlansinmi?', async () => {
     ATT.busy = true; render();
     const marks = {}; ATT.rows.forEach((x) => { marks[x.e] = x.m; });
     const r = await api('/o/api/st/att/save', {g: ATT.g, marks});
     if (!r.ok) { ATT.busy = false; ATTMSG = r.error || 'Xatolik'; render(); return; }
     const l = D.lessons.find((x) => x.g === ATT.g); if (l) l.marked = true;
     const g = ATT.g, rows = ATT.rows, hasPrev = !!ATT.prev; ATT = null;
-    let m = `Davomat saqlandi ✅ Keldi ${r.counts.k}, kechikdi ${r.counts.l}, kelmadi ${r.counts.y}.`;
+    let m = `Davomat saqlandi ✅ Keldi ${r.counts.k}, kechikdi ${r.counts.l}, kelmadi ${r.counts.y}.` + ((r.returned || []).length ? ` ▶️ Muzlatishdan qaytdi: ${r.returned.join(', ')} — to‘lov qarori moliya va rahbarga yuborildi.` : '');
     if (hasPrev) {                                   // oldingi vazifa belgilari — xuddi shu qadamda
-      const hm = {}; rows.forEach((x) => { if (x.m !== 'y') hm[x.e] = x.h || 'done'; });
+      const hm = {}; rows.forEach((x) => { if (x.m !== 'y' && x.m !== 'z') hm[x.e] = x.h || 'done'; });
       const hr = await api('/o/api/st/hw/check', {g, marks: hm});
       m += hr.ok ? ' Oldingi vazifa tekshiruvi ham saqlandi ✅' : ' ⚠️ Vazifa belgilari saqlanmadi: ' + (hr.error || 'xatolik') + ' — pastda qayta belgilang.';
     }
@@ -209,7 +210,7 @@ function vLes() {
   const step = LES.ended ? 4 : (h.given || h.none) ? 3 : 2;
   return stepper(step) + `<div class="sub" style="margin-top:14px">${esc(LES.group)}</div>${msg}${chk}${hwc}${end}<button class="btn" style="margin-top:14px;background:transparent;color:var(--navy)" onclick="lesBack()">Darslarga qaytish</button>`;
 }
-const MK = {k: ['Keldi', 'g'], l: ['Kechikdi', ''], y: ['Kelmadi', 'r']};
+const MK = {k: ['Keldi', 'g'], l: ['Kechikdi', ''], y: ['Kelmadi', 'r'], z: ['❄️ Muzlatilgan', 'n']};
 function stepper(n) {
   const S = ['Davomat', 'Uy vazifasi', 'Dars tugadi'];
   return `<div style="display:flex;gap:6px;margin-top:14px">${S.map((s, i) => `<div style="flex:1;text-align:center;padding:9px 4px;border-radius:12px;font:600 12px var(--e-font);${i + 1 < n ? 'background:#DDEFE4;color:var(--green)' : i + 1 === n ? 'background:var(--e-primary);color:var(--e-primary-ink)' : 'background:var(--soft);color:var(--muted)'}">${i + 1 < n ? '✓' : i + 1} · ${s}</div>`).join('')}</div>`;
@@ -222,8 +223,9 @@ function vAtt() {
   const err = ATTMSG ? `<div class="priv" style="margin-top:14px"><span>${esc(ATTMSG)}</span></div>` : '';
   const edit = !ATT.done && !ATT.cancelled;
   const list = ATT.rows.length ? ATT.rows.map((x) => `<div class="row" style="flex-wrap:wrap"><span style="font-size:15px;flex:1;min-width:150px">${esc(x.name)}</span>
-    <span style="display:flex;gap:6px"><span class="badge ${MK[x.m][1]}" ${edit ? `onclick="tgl(${x.e})" style="cursor:pointer;padding:10px 12px"` : ''}>${MK[x.m][0]}</span>${hw && edit ? (x.m === 'y' ? '<span class="badge n" style="padding:10px 12px;opacity:.5">—</span>' : `<span class="badge ${HK[x.h || 'done'][1]}" onclick="tglAH(${x.e})" style="cursor:pointer;padding:10px 12px">${HK[x.h || 'done'][0]}</span>`) : ''}</span></div>`).join('') : '<div class="sub">Guruhda faol o‘quvchi yo‘q.</div>';
-  const legend = edit && hw ? `<div class="sub">Chapdagi belgi — <b>davomat</b>, o‘ngdagisi — <b>oldingi uy vazifasi</b> (${esc(ATT.prev)}${ATT.prev_text ? ': ' + esc(ATT.prev_text) : ''}).</div>` : '';
+    <span style="display:flex;gap:6px"><span class="badge ${MK[x.m][1]}" ${edit ? `onclick="tgl(${x.e})" style="cursor:pointer;padding:10px 12px"` : ''}>${MK[x.m][0]}</span>${hw && edit ? (x.m === 'y' || x.m === 'z' ? '<span class="badge n" style="padding:10px 12px;opacity:.5">—</span>' : `<span class="badge ${HK[x.h || 'done'][1]}" onclick="tglAH(${x.e})" style="cursor:pointer;padding:10px 12px">${HK[x.h || 'done'][0]}</span>`) : ''}</span></div>`).join('') : '<div class="sub">Guruhda faol o‘quvchi yo‘q.</div>';
+  const fzn = edit && ATT.frozen ? `<div class="sub">❄️ Muzlatilgan o‘quvchi qaytgan bo‘lsa — uni bosib «Keldi» deb belgilang: muzlatish avtomatik tugaydi. To‘lov qarorini moliya va rahbar chiqaradi. Kelmagan bo‘lsa tegmang.</div>` : '';
+  const legend = fzn + (edit && hw ? `<div class="sub">Chapdagi belgi — <b>davomat</b>, o‘ngdagisi — <b>oldingi uy vazifasi</b> (${esc(ATT.prev)}${ATT.prev_text ? ': ' + esc(ATT.prev_text) : ''}).</div>` : '');
   const can = edit && ATT.rows.length;
   const quick = can ? `<div style="display:flex;gap:8px"><button class="chip" style="flex:1" onclick="allK()">✓ Hammasi keldi</button>${hw ? '<button class="chip" style="flex:1" onclick="allH()">✓ Hammasi bajardi</button>' : ''}</div>` : '';
   return stepper(1) + `<section class="card"><div class="k">${esc(ATT.date)}</div><div class="h2">${esc(ATT.group)}</div><div class="sub">${note}</div>${legend}${quick}${list}</section>${err}

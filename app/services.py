@@ -239,11 +239,12 @@ def todays_groups(groups: list[Group], today: date) -> list[Group]:
     return [g for g in groups if is_lesson_day(today, g.days)]
 
 
-async def group_roster(s: AsyncSession, group_id: int, on: date) -> list[Enrollment]:
-    """Shu kuni darsga kelishi kerak bo'lganlar: faol, qo'shilgan, muzlatilmagan (guruh to'xtatilmagan)."""
+async def attendance_roster(s: AsyncSession, group_id: int, on: date) -> tuple[list[Enrollment], set[int]]:
+    """Davomat uchun: faol, qo'shilgan o'quvchilar — MUZLATILGANLAR HAM (qaytib kelsa o'qituvchi belgilay olsin).
+    -> (ro'yxat, shu kuni alohida muzlatilganlar id si). Butun guruh to'xtatilgan bo'lsa — bo'sh."""
     from app.db.models import Freeze
     if await group_paused(s, group_id, on):
-        return []
+        return [], set()
     q = (select(Enrollment).join(Student)
          .where(Enrollment.group_id == group_id, Enrollment.active, Enrollment.join_date <= on,
                 Student.status != "ketgan")
@@ -251,6 +252,12 @@ async def group_roster(s: AsyncSession, group_id: int, on: date) -> list[Enrollm
     rows = list((await s.execute(q)).scalars())
     frozen = set((await s.execute(select(Freeze.enrollment_id).where(
         Freeze.enrollment_id.in_([e.id for e in rows] or [0]), Freeze.start <= on, Freeze.end >= on))).scalars())
+    return rows, frozen
+
+
+async def group_roster(s: AsyncSession, group_id: int, on: date) -> list[Enrollment]:
+    """Shu kuni darsga kelishi kerak bo'lganlar: faol, qo'shilgan, muzlatilmagan (guruh to'xtatilmagan)."""
+    rows, frozen = await attendance_roster(s, group_id, on)
     return [e for e in rows if e.id not in frozen]
 
 
