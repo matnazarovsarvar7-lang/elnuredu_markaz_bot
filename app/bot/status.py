@@ -550,11 +550,15 @@ async def leave_confirm(c: CallbackQuery) -> None:
         name, gname = e.student.full_name, e.group.name
         e.left_date = t
         st = await S.month_status(s, e, t.year, t.month)
+        pre = await S.prepaid_after(s, e.id, f"{t:%Y-%m}")
         await s.rollback()
     diff = st.paid - st.payable
-    money = (f"Bu oy: hisob {S.fmt_som(st.payable)} (oxirgi dars {t:%d.%m} gacha), to'langan {S.fmt_som(st.paid)}.\n"
-             + (f"↩️ Qaytariladigan pul: <b>{S.fmt_som(diff)}</b> — rahbar tasdig'iga boradi." if diff > 0 else
-                f"⚠️ Qarz: <b>{S.fmt_som(-diff)}</b>\n\n<b>Qarzni to'laydimi?</b>" if diff < 0 else "Hisob teng."))
+    pre_sum = sum(pre.values())
+    pre_txt = (f"\n📆 Oldindan to'langan keyingi oylar: {S.fmt_som(pre_sum)} ("
+               + ", ".join(f"{m}: {S.fmt_som(a)}" for m, a in sorted(pre.items())) + ") — to'liq qaytariladi.") if pre_sum else ""
+    money = (f"Bu oy: hisob {S.fmt_som(st.payable)} (oxirgi dars {t:%d.%m} gacha), to'langan {S.fmt_som(st.paid)}.{pre_txt}\n"
+             + (f"↩️ Qaytariladigan pul: <b>{S.fmt_som(max(0, diff) + pre_sum)}</b> — rahbar tasdig'iga boradi.\n" if (diff > 0 or pre_sum) else "")
+             + (f"⚠️ Qarz: <b>{S.fmt_som(-diff)}</b>\n\n<b>Qarzni to'laydimi?</b>" if diff < 0 else ("" if (diff > 0 or pre_sum) else "Hisob teng.")))
     if diff < 0:                               # qarz bor — qanday hal bo'lishini so'raymiz
         kb = [[IB(text="💵 Hozir to'laydi", callback_data=f"lvy:{eid}:{code}:p")],
               [IB(text="📅 Keyinroq to'laydi (qarzdor bo'lib qoladi)", callback_data=f"lvy:{eid}:{code}:l")],
@@ -598,7 +602,8 @@ async def leave_save(c: CallbackQuery, bot: Bot, state: FSMContext) -> None:
         fam = await _family(s, e.student_id)
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         teacher = await s.get(Staff, e.group.teacher_id) if e.group.teacher_id else None
-        name, gname, refund = e.student.full_name, e.group.name, st.paid - st.payable
+        pre_sum = sum((await S.prepaid_after(s, e.id, f"{t:%Y-%m}")).values())
+        name, gname, refund = e.student.full_name, e.group.name, max(0, st.paid - st.payable) + pre_sum
         sid = e.student_id
         fins = [x.tg_id for x in await S.staff_with_role(s, "moliya") if x.tg_id]
         actor = who.staff.full_name
@@ -712,9 +717,19 @@ async def refund(c: CallbackQuery, state: FSMContext) -> None:
     t = today()
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
-        s.add(Payment(enrollment_id=eid, month=f"{t:%Y-%m}", amount=-amount, method="karta" if src == "k" else "naqd",
-                      status="tasdiq", paid_date=t, entered_by=who.staff.id, confirmed_by=who.staff.id,
-                      void_reason=BOSS_REFUND if src == "r" else "qaytarish"))
+        left = amount                                   # avval oldindan to'langan keyingi oylardan, qolgani joriy oydan
+        for m, a in sorted((await S.prepaid_after(s, eid, f"{t:%Y-%m}")).items()):
+            if left <= 0:
+                break
+            part = min(a, left)
+            s.add(Payment(enrollment_id=eid, month=m, amount=-part, method="karta" if src == "k" else "naqd",
+                          status="tasdiq", paid_date=t, entered_by=who.staff.id, confirmed_by=who.staff.id,
+                          void_reason=BOSS_REFUND if src == "r" else "qaytarish"))
+            left -= part
+        if left > 0:
+            s.add(Payment(enrollment_id=eid, month=f"{t:%Y-%m}", amount=-left, method="karta" if src == "k" else "naqd",
+                          status="tasdiq", paid_date=t, entered_by=who.staff.id, confirmed_by=who.staff.id,
+                          void_reason=BOSS_REFUND if src == "r" else "qaytarish"))
         await S.audit(s, who.staff, "qaytarish", enrollment=eid, amount=amount, source=src)
         await s.commit()
         ml = await money_line(s)

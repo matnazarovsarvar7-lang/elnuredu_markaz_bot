@@ -360,6 +360,16 @@ async def paid_for_month(s: AsyncSession, enr_id: int, month: str) -> int:
     return sum(rows)
 
 
+async def prepaid_after(s: AsyncSession, enr_id: int, ym: str) -> dict[str, int]:
+    """Oldindan to'langan keyingi oylar (ym dan KEYIN): {"2027-01": summa}. Faqat tasdiqlangan, qaytarilganini ayirib."""
+    rows = (await s.execute(select(Payment.month, Payment.amount).where(
+        Payment.enrollment_id == enr_id, Payment.month > ym, Payment.status == "tasdiq"))).all()
+    out: dict[str, int] = {}
+    for m, a in rows:
+        out[m] = out.get(m, 0) + a
+    return {m: a for m, a in out.items() if a > 0}
+
+
 @dataclass
 class MonthStatus:
     enrollment: Enrollment

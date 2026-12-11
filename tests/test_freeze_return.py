@@ -148,3 +148,21 @@ async def test_card_button_and_group_permission(env):
     again = CB(f"fzr:{ids['fz']}", 3)                                            # ikki marta bosish — xavfsiz
     await ST.fz_return(again, bot)
     assert again.alerts and "Allaqachon" in again.alerts[0]
+
+
+async def test_leave_refunds_prepaid_future_month(env):
+    from app.db.models import Payment
+    sess, bot, ids = env
+    async with sess() as s:
+        s.add_all([Payment(enrollment_id=ids["a"], month="2026-12", amount=200_000, method="naqd", paid_date=DAY),
+                   Payment(enrollment_id=ids["a"], month="2027-01", amount=200_000, method="naqd", paid_date=DAY)])
+        await s.commit()
+    async with sess() as s:
+        assert await S.prepaid_after(s, ids["a"], "2026-12") == {"2027-01": 200_000}
+    c = CB(f"lvr:{ids['a']}:x", 1)
+    from app.bot.status import LEAVE_REASONS
+    code = next(iter(LEAVE_REASONS))
+    c.data = f"lvr:{ids['a']}:{code}"
+    await ST.leave_confirm(c)
+    txt = c.message.out[-1]
+    assert "Oldindan to'langan" in txt and "2027-01" in txt and "Qaytariladigan pul" in txt
