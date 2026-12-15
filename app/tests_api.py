@@ -8,6 +8,7 @@ POST /o/api/st/t/request  — {init, gid, eid?, students?, topic, n, tokens[], p
 POST /o/api/st/t/upload   — {init, tid | gid+eid+students, text}: test faylini (.txt matni) yuklash (`ingest_test_file`)
 POST /o/api/st/t/review   — {init, tid}: ko'rib chiqish uchun savollar (to'g'ri javob bilan)
 POST /o/api/st/t/approve  — {init, tid} · /t/return — {init, tid, note} · /t/cancel — {init, tid}
+                            (so'rovni yoki tasdiqlangan nazoratni bekor qilish — `cancel_exam_tests`)
 POST /o/api/st/t/papers   — {init, tid}: o'quvchilar varaqlari holati (natija kiritish uchun)
 POST /o/api/st/t/ans      — {init, pid, text}: bitta o'quvchi javoblari (`enter_manual_answers` + `store_paper_answers`)
 POST /o/api/st/t/absent   — {init, pid}: qatnashmadi · /t/finish — {init, tid, force?, skip?}: natijalarni yakunlash
@@ -87,6 +88,8 @@ async def tlist(req: web.Request) -> web.Response:
                         "files": len(t.photos or []),
                         "can_upload": boss and t.status in ("sorov", "qaytarildi"),
                         "can_cancel": t.status in ("sorov", "qaytarildi") and (boss or t.requested_by == st.id),
+                        "can_drop": (t.status == "tasdiq" and not fin
+                                     and (boss or t.requested_by == st.id or await _is_teacher(s, st, t))),
                         "can_review": can_review,
                         "can_edit": bool(t.status == "korib" or (t.status == "tasdiq" and (t.meta or {}).get("mode") == "online"
                                                                   and not t.printed_at)) and await TF._can_review(s, st, t),
@@ -219,8 +222,20 @@ async def cancel(req: web.Request) -> web.Response:
     d, tg, role, err = await _me(req)
     if err is not None:
         return err
-    r = await TF.cancel_test_request(req.app["bot"], tg, _int(d.get("tid")) or 0)
+    tid = _int(d.get("tid")) or 0
+    async with OA.Session() as s:
+        t = await s.get(Test, tid) if tid else None
+        approved = bool(t and t.status == "tasdiq")
+    if approved:                                   # tasdiqlangan nazorat (varaqlar tayyor) — butunlay bekor qilinadi
+        r = await TF.cancel_exam_tests(req.app["bot"], tg, tid)
+    else:
+        r = await TF.cancel_test_request(req.app["bot"], tg, tid)
     return _ok() if not r.get("err") else OA._err(r["err"], 409)
+
+
+async def _is_teacher(s, st, t) -> bool:
+    g = await s.get(Group, t.group_id)
+    return bool(g and g.teacher_id == st.id)
 
 
 async def papers(req: web.Request) -> web.Response:

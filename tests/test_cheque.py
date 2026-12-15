@@ -94,9 +94,17 @@ async def test_upload_size_and_rate(cli, monkeypatch):
     monkeypatch.setattr(UP, "MAX_BYTES", 100)
     assert (await _up(cli, 71, JPG))[0] == 413
     monkeypatch.setattr(UP, "MAX_BYTES", 8 * 1024 * 1024)
-    for _ in range(10):
+    for _ in range(UP.RATE[0]):
         assert (await _up(cli, 71))[0] == 200
-    assert (await _up(cli, 71))[0] == 429                                         # 10 tadan keyin to'xtaydi
+    assert (await _up(cli, 71))[0] == 429                                         # chegaradan keyin to'xtaydi
+
+
+async def test_upload_pdf_limit_bigger_than_image(cli, monkeypatch):
+    monkeypatch.setattr(UP, "MAX_BYTES", 100)
+    monkeypatch.setattr(UP, "MAX_PDF", 1000)
+    assert (await _up(cli, 71, b"%PDF-1.4" + b"x" * 500))[0] == 200              # PDF rasm chegarasidan katta — o'tadi
+    assert (await _up(cli, 71, b"%PDF-1.4" + b"x" * 2000))[0] == 413             # PDF chegarasidan katta — yo'q
+    assert (await _up(cli, 71, JPG + b"x" * 500))[0] == 413
 
 
 async def test_cheque_flow_and_guards(cli):

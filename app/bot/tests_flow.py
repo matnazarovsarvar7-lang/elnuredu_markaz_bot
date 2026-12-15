@@ -462,6 +462,36 @@ async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: l
         label = _exam_label(ex) if ex else None
     when = (label or (f"{date.fromisoformat(planned):%d.%m.%Y}" if planned else "sana hali aniq emas"))
     d = {"students": students, "names": names}
+    left = 0
+    if students is not None and eid:
+        left = max(0, len(order) - len(taken | set(students)))
+    # Rahbarga materiallar (rasm albomlari + PDF) yuborish sekin bo'lishi mumkin (bir necha rahbar × bir necha fayl).
+    # So'rov allaqachon saqlandi — javobni kutib turmaymiz, aks holda Mini App 20 s da «Server javob bermadi» deydi,
+    # o'qituvchi qayta bosadi va «allaqachon so'ralgan» xatosiga tushadi.
+    _bg(_notify_request(bot, bosses, files, who, tid, gname, when, d, topic, fmt, students, order, n))
+    return {"tid": tid, "left": left}
+
+
+_BG: set = set()
+
+
+def _bg(coro) -> None:
+    import asyncio
+    task = asyncio.create_task(coro)
+    _BG.add(task)
+    task.add_done_callback(_BG.discard)
+
+
+async def _notify_request(bot: Bot, bosses: list[int], files: list[str], who: str, tid: int, gname: str, when: str,
+                          d: dict, topic: str, fmt: str | None, students, order, n) -> None:
+    try:
+        await _notify_request_now(bot, bosses, files, who, tid, gname, when, d, topic, fmt, students, order, n)
+    except Exception:
+        log.exception("test so'rovi #%s rahbarga yuborilmadi", tid)
+
+
+async def _notify_request_now(bot: Bot, bosses: list[int], files: list[str], who: str, tid: int, gname: str, when: str,
+                              d: dict, topic: str, fmt: str | None, students, order, n) -> None:
     text = (f"📨 <b>Test so'rovi #{tid}</b>\n{who} · {gname}\nNazorat: {when}\nKimlar uchun: {_scope_text(d)}\n"
             f"Mavzu: {topic}\n"
             f"Format: {'🌐 onlayn (ilovada yechiladi)' if fmt == 'online' else '📄 qog' + chr(39) + 'ozda'}\n"
@@ -483,10 +513,6 @@ async def request_test(bot: Bot, tg: int, gid: int, eid: int | None, students: l
                 except Exception:
                     pass
         await send(bot, b, text, reply_markup=_req_kb(tid))
-    left = 0
-    if students is not None and eid:
-        left = max(0, len(order) - len(taken | set(students)))
-    return {"tid": tid, "left": left}
 
 
 # ================= 2. Yuklash =================
@@ -1065,6 +1091,9 @@ async def printed(c: CallbackQuery, bot: Bot) -> None:
     tid = int(c.data.split(":")[1])
     async with Session() as s:
         t = await s.get(Test, tid)
+        if t.status == "bekor":
+            await c.answer("Bu nazorat bekor qilingan — varaqlarni chop etmang.", show_alert=True)
+            return
         if t.printed_at:
             await c.answer("Allaqachon belgilangan.")
             return
@@ -1126,7 +1155,8 @@ async def entry_menu(tid: int) -> tuple[str, IM]:
         kb.append([IB(text=f"⚠️ Noaniqlarni tanlash ({len(uns)} ta o'quvchi)", callback_data=f"tpe:{uns[0].id}")])
     kb += [[IB(text="🖼 Rasm yuborib tekshirish", callback_data=f"tsc:{tid}")],
           [IB(text="⌨️ Qo'lda kiritish", callback_data=f"tmn:{tid}")],
-          [IB(text="✅ Yakunlash va natijalarni yuborish", callback_data=f"tfin:{tid}")]]
+          [IB(text="✅ Yakunlash va natijalarni yuborish", callback_data=f"tfin:{tid}")],
+          [IB(text="🗑 Nazoratni bekor qilish (xato ketgan)", callback_data=f"txc:{tid}")]]
     return text, IM(inline_keyboard=kb)
 
 
@@ -1827,6 +1857,97 @@ async def cancel_test_request(bot: Bot, tg: int, tid: int, dry: bool = False) ->
     for x in notify - {tg}:
         await send(bot, x, f"❌ Test so'rovi #{tid} ({gname} · {topic}) bekor qilindi — {actor}.")
     return {"gname": gname, "topic": topic}
+
+
+# ================= tasdiqlangan (chop etilgan) nazoratni bekor qilish =================
+@router.callback_query(F.data == "txcn")
+async def exam_cancel_no(c: CallbackQuery) -> None:
+    await c.answer()
+    await c.message.edit_text("Nazorat o'z holicha qoldi.")
+
+
+@router.callback_query(F.data.startswith("txc:"))
+async def exam_cancel(c: CallbackQuery, bot: Bot) -> None:
+    """Xato ketgan nazoratni bekor qilish: avval tekshiradi va tasdiq so'raydi, keyin bekor qiladi."""
+    parts = c.data.split(":")
+    tid, sure = int(parts[1]), len(parts) > 2
+    r = await cancel_exam_tests(bot, c.from_user.id, tid, dry=not sure)
+    if r.get("err"):
+        await c.answer(r["err"], show_alert=True)
+        return
+    if not sure:
+        await c.answer()
+        warn = (f"\n\n⚠️ <b>{r['entered']} ta o'quvchining kiritilgan natijasi o'chadi.</b>" if r["entered"] else "")
+        await c.message.answer(
+            f"🗑 <b>«{r['gname']}» nazoratini bekor qilasizmi?</b>\n{r['lines']}\n\n"
+            f"Bu nazoratdagi {r['papers']} ta o'quvchi varag'i yaroqsiz bo'ladi (skaner ularni qabul qilmaydi), "
+            "onlayn test bo'lsa yopiladi. Natija ota-onalarga yuborilmaydi."
+            + warn + "\n\nShundan keyin shu nazorat uchun qaytadan to'g'ri test so'rashingiz mumkin.",
+            reply_markup=IM(inline_keyboard=[[IB(text="✅ Ha, bekor qilish", callback_data=f"txc:{tid}:y"),
+                                              IB(text="⬅️ Yo'q", callback_data="txcn")]]))
+        return
+    await c.answer("Bekor qilindi")
+    await c.message.edit_text(f"🗑 «{r['gname']}» nazorati bekor qilindi.\n{r['lines']}\n\n"
+                              "To'g'ri testni qaytadan so'rash: 🧪 Testlar → 📨 Rahbardan test so'rash"
+                              + (" (nazorat ro'yxatda yana chiqadi)." if r["reopen"] else "."))
+
+
+async def cancel_exam_tests(bot: Bot, tg: int, tid: int, dry: bool = False) -> dict:
+    """Tasdiqlangan (chop etilgan yoki onlayn) nazorat testlarini bekor qilish — bot ham, Mini App ham.
+    Bitta nazoratdagi hamma testlar (kichik guruhlar) birga bekor bo'ladi. Varaqlar o'chiriladi, test «bekor» bo'ladi,
+    nazorat (Exam) esa «rejada» qoladi — o'qituvchi shu nazoratga qaytadan test so'ray oladi.
+    Kim: rahbar, guruh o'qituvchisi yoki testni so'ragan xodim. Natijalar e'lon qilingan bo'lsa — mumkin emas."""
+    async with Session() as s:
+        st = await _staff(s, tg)
+        t = await s.get(Test, tid)
+        if not t or not st:
+            return {"err": "Test topilmadi."}
+        if t.status == "bekor":
+            return {"err": "Bu nazorat allaqachon bekor qilingan."}
+        if t.status != "tasdiq":
+            return {"err": "Bu test hali tasdiqlanmagan — so'rovni «So'rovni bekor qilish» orqali bekor qiling."}
+        g = await s.get(Group, t.group_id)
+        if not (_is_boss(st) or g.teacher_id == st.id or t.requested_by == st.id):
+            return {"err": "Faqat rahbar yoki guruh o'qituvchisi bekor qila oladi."}
+        ex = await s.get(Exam, t.exam_id) if t.exam_id else None
+        if ex and ex.status == "otdi":
+            return {"err": "Natijalar allaqachon e'lon qilingan — endi bekor qilib bo'lmaydi."}
+        ts = await scope_tests(s, tid)
+        ts = [x for x in ts if x.status == "tasdiq"]
+        ps = await scope_papers(s, tid)
+        ps = [p for p in ps if p.test_id in {x.id for x in ts}]
+        entered = sum(1 for p in ps if p.answers)
+        lines = "\n".join(f"• Test #{x.id}: {x.topic[:40]} — {sum(1 for p in ps if p.test_id == x.id)} ta varaq" for x in ts)
+        res = {"gname": g.name, "lines": lines, "papers": len(ps), "entered": entered,
+               "reopen": bool(ex and ex.status == "reja" and ex.date >= now().date())}
+        if dry:
+            return res
+        ids = [x.id for x in ts]
+        await s.execute(delete(TestPaper).where(TestPaper.test_id.in_(ids or [0])))
+        for x in ts:
+            x.status, x.exam_id = "bekor", None
+            x.meta = {**(x.meta or {}), "cancelled": {"by": st.id, "at": now().replace(tzinfo=None).isoformat(),
+                                                       "exam": ex.id if ex else None, "papers": len(ps)}}
+        if ex and ex.test_id in ids:
+            ex.test_id = None
+        await S.audit(s, st, "nazorat_bekor", tests=ids, group=g.name, papers=len(ps), entered=entered)
+        await s.commit()
+        notify = {x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id}
+        printed = any(x.printed_at for x in ts)
+        if any(not x.printed_at and (x.meta or {}).get("mode") != "online" for x in ts):   # chop etish navbatida
+            notify |= {x.tg_id for x in await S.staff_with_role(s, "admin") if x.tg_id}
+        for sid in (g.teacher_id, ex.conductor_id if ex else None, *(x.requested_by for x in ts)):
+            if sid:
+                x = await s.get(Staff, sid)
+                if x and x.tg_id:
+                    notify.add(x.tg_id)
+        actor = st.full_name
+    text = (f"🗑 «{g.name}» nazorati bekor qilindi — {actor}.\n{lines}\n"
+            + ("Chop etilgan varaqlar yaroqsiz, ularni ishlatmang." if printed else
+               "Varaqlarni chop etmang — ular endi yaroqsiz."))
+    for x in notify - {tg}:
+        await send(bot, x, text)
+    return res
 
 
 @router.callback_query(F.data == "tsr:list")

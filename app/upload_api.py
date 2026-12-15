@@ -17,9 +17,10 @@ from aiogram.types import BufferedInputFile
 
 from app import online_api as OA
 
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = 8 * 1024 * 1024          # rasm (Mini App rasmlarni 1600 px ga kichraytirib yuboradi)
+MAX_PDF = 20 * 1024 * 1024            # PDF (kitob sahifalari skaneri tez-tez 8 MB dan oshadi; Telegram 50 MB gacha qabul qiladi)
 TTL = 900
-RATE = (10, 600)                      # 10 daqiqada 10 ta
+RATE = (30, 600)                      # 10 daqiqada 30 ta (test so'rovi 6 tagacha fayl; xatodan keyin qayta urinish ham sig'sin)
 _tokens: dict[str, dict] = {}
 _hits: dict[int, list[float]] = {}
 
@@ -68,15 +69,17 @@ async def upload(req: web.Request) -> web.Response:
     hits = [x for x in _hits.get(tg, []) if now - x < RATE[1]]
     if len(hits) >= RATE[0]:
         return OA._err("Juda ko'p yuklash. Bir necha daqiqadan keyin urinib ko'ring.", 429)
-    if (req.content_length or 0) > MAX_BYTES:
-        return OA._err("Fayl 8 MB dan katta.", 413)
+    if (req.content_length or 0) > MAX_PDF:
+        return OA._err("Fayl 20 MB dan katta. PDF ni kichikroq qilib (yoki bir necha qismga bo'lib) yuboring.", 413)
     buf = bytearray()
     async for chunk in req.content.iter_chunked(64 * 1024):
         buf += chunk
-        if len(buf) > MAX_BYTES:
-            return OA._err("Fayl 8 MB dan katta.", 413)
+        if len(buf) > MAX_PDF:
+            return OA._err("Fayl 20 MB dan katta. PDF ni kichikroq qilib (yoki bir necha qismga bo'lib) yuboring.", 413)
     data = bytes(buf)
     kind = _kind(data)
+    if kind and kind != "pdf" and len(data) > MAX_BYTES:
+        return OA._err("Rasm 8 MB dan katta.", 413)
     if not data or not kind:
         return OA._err("Faqat rasm (JPG, PNG) yoki PDF fayl yuboring.", 415)
     hits.append(now)

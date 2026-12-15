@@ -1149,7 +1149,9 @@ function tsPick(id, on) { if (!TSR.pick) TSR.pick = new Set(TSR.ro.students.filt
 async function tsFiles(inp) {
   for (const f of Array.from(inp.files || [])) {
     if (TSR.files.length >= 6) break;
-    try { TSR.files.push({name: f.name || 'fayl', blob: f.type === 'application/pdf' ? f : await shrink(f)}); } catch (e) { TS.err = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm yoki PDF tanlang.'; }
+    const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+    if (pdf && f.size > 20 * 1024 * 1024) { TS.err = `«${f.name}» 20 MB dan katta. PDF ni kichikroq qilib yoki bo‘lib yuboring.`; continue; }
+    try { TSR.files.push({name: f.name || 'fayl', blob: pdf ? new Blob([f], {type: 'application/pdf'}) : await shrink(f)}); } catch (e) { TS.err = 'Rasmni o‘qib bo‘lmadi (HEIC bo‘lishi mumkin). Skrinshot yoki JPG/PDF tanlang.'; }
   }
   render();
 }
@@ -1167,7 +1169,7 @@ async function tsSend() {
       const tokens = [];
       for (const f of R.files) {
         const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
-        if (!up.ok) throw new Error(up.error || 'Faylni yuklab bo‘lmadi'); tokens.push(up.token);
+        if (!up.ok) throw new Error(`«${f.name}»: ` + (up.error || 'Faylni yuklab bo‘lmadi')); tokens.push(up.token);
       }
       const r = await api('/o/api/st/t/request', {gid: R.gid, eid: R.eid || null, students, topic: R.topic, n: +R.n, fmt: R.fmt, tokens, planned: R.eid ? null : (R.planned || null)});
       if (!r.ok) throw new Error(r.error || 'Xatolik');
@@ -1209,6 +1211,11 @@ async function tsReturn() {
 function tsCancel(tid) {
   ask('So‘rov bekor qilinsinmi?', async () => {
     const r = await api('/o/api/st/t/cancel', {tid}); TS.data = null; TS.msg = r.ok ? 'So‘rov bekor qilindi' : ''; TS.err = r.ok ? '' : (r.error || 'Xatolik'); render();
+  });
+}
+function tsDrop(tid) {
+  ask('Nazorat bekor qilinsinmi? Varaqlar yaroqsiz bo‘ladi, kiritilgan natijalar o‘chadi. Keyin shu nazoratga qaytadan test so‘rash mumkin.', async () => {
+    const r = await api('/o/api/st/t/cancel', {tid}); TS.data = null; TS.msg = r.ok ? 'Nazorat bekor qilindi. Endi qaytadan to‘g‘ri test so‘rashingiz mumkin.' : ''; TS.err = r.ok ? '' : (r.error || 'Xatolik'); render();
   });
 }
 async function tsEnt(tid) {
@@ -1348,7 +1355,7 @@ function vTst() {
   }
   const rows = TS.data.tests.filter((x) => !(D.role === 'rahbar' && x.done)).map((x) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span>#${x.id} · ${esc(x.group)}<br><span class="mut" style="font-size:13px">${x.mode === 'online' && x.status === 'tasdiq' ? '🌐 onlayn · ' : ''}${esc(x.topic)} · ${x.n} ta · ${esc(x.scope)}${x.when ? ' · ' + esc(x.when) : ''}</span></span><span class="badge ${x.status === 'tasdiq' ? 'g' : ''}">${esc(x.status_t)}</span></div>
     ${x.note ? `<div class="sub" style="color:var(--e-bad)">Izoh: ${esc(x.note)}</div>` : ''}${x.papers ? `<div class="sub">Natija kiritilgan: ${x.papers.done}/${x.papers.total}${x.finished ? ' · yakunlangan' : ''}</div>` : ''}
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : x.can_edit ? `<button class="chip" onclick="tsRev(${x.id})">✏️ Savollar</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}</div></div>`).join('');
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${x.can_upload ? `<button class="chip" onclick="tsUp({id:${x.id}})">📄 Fayl yuklash</button>` : ''}${x.can_review ? `<button class="chip" onclick="tsRev(${x.id})">👀 Ko‘rib chiqish</button>` : x.can_edit ? `<button class="chip" onclick="tsRev(${x.id})">✏️ Savollar</button>` : ''}${x.status === 'tasdiq' && x.mode === 'online' ? `<button class="chip" onclick="tsOn(${x.id})">🌐 Onlayn${x.on && x.on.configured ? ' · ' + x.on.done + '/' + x.on.total : ''}</button>` : ''}${x.status === 'tasdiq' ? `<button class="chip" onclick="tsEnt(${x.id})">✍️ Natija</button>` : ''}${x.can_cancel ? `<button class="chip" onclick="tsCancel(${x.id})">Bekor qilish</button>` : ''}${x.can_drop ? `<button class="chip" onclick="tsDrop(${x.id})">🗑 Nazoratni bekor qilish</button>` : ''}</div></div>`).join('');
   return `${note}<section class="hero e-hero"><div class="hk">Testlar</div><div class="mut">So‘rash, yuklash, tasdiqlash va natija kiritish — botdagi bilan bir xil.</div></section>
     <button class="btn" style="margin-top:14px;${gold}" onclick="TSR={gid:0,eid:0,topic:'',n:20,planned:'',fmt:'qogoz',files:[],ro:null,pick:null,msg:''};tsGo('req')">➕ Test so‘rash</button>
     ${vOnCards(TS.data.tests.filter((x) => x.status === 'tasdiq' && x.mode === 'online' && !x.finished && !x.done))}

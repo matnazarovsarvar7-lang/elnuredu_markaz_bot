@@ -232,3 +232,48 @@ async def test_paper_card_and_question_stats(cli):
     await _p(cli, "absent", 34, pid=p2["pid"])
     ab = await _p(cli, "pcard", 34, pid=p2["pid"])
     assert ab["ok"] and ab["absent"] and not ab["entered"]
+
+
+async def test_cancel_approved_exam(cli):
+    """Xato ketgan (tasdiqlangan, chop etilgan) nazoratni bekor qilish: varaqlar o'chadi, nazorat qaytadan test so'rashga ochiladi."""
+    async with cli.sess() as s:
+        ex = Exam(group_id=cli.gid, date=date(2026, 12, 3), week=date(2026, 11, 30), status="reja")
+        s.add(ex); await s.commit(); eid = ex.id
+    tid = (await _p(cli, "request", 34, gid=cli.gid, eid=eid, topic="Kasrlar", n=10))["tid"]
+    assert (await _p(cli, "upload", 32, tid=tid, text=build()))["ok"]
+    assert (await _p(cli, "approve", 34, tid=tid))["ok"]
+    t = (await _p(cli, "list", 34))["tests"][0]
+    assert t["can_drop"] and not t["can_cancel"]
+    assert not (await _p(cli, "list", 35))["tests"]
+    assert not (await _p(cli, "cancel", 35, tid=tid))["ok"]                             # begona o'qituvchi
+    pp = (await _p(cli, "papers", 34, tid=tid))["items"]
+    async with cli.sess() as s:
+        key = (await s.get(TestPaper, pp[0]["pid"])).key
+    assert (await _p(cli, "ans", 34, pid=pp[0]["pid"], text=key))["ok"]
+    cli.bot.sent.clear()
+    assert (await _p(cli, "cancel", 34, tid=tid))["ok"]
+    async with cli.sess() as s:
+        t = await s.get(Test, tid)
+        ex = await s.get(Exam, eid)
+        assert t.status == "bekor" and t.exam_id is None and t.meta["cancelled"]["papers"] == 2
+        assert ex.status == "reja" and ex.test_id is None
+        assert not (await s.execute(select(TestPaper).where(TestPaper.test_id == tid))).first()
+    assert any(c == 32 and "bekor qilindi" in (x or "") for c, x in cli.bot.sent)        # rahbar xabardor
+    assert not (await _p(cli, "cancel", 34, tid=tid))["ok"]                              # ikkinchi marta yo'q
+    assert (await _p(cli, "ans", 34, pid=pp[1]["pid"], text=key)).get("ok") is not True  # varaq endi yo'q
+    # o'sha nazoratga qaytadan test so'rash mumkin
+    assert (await _p(cli, "request", 34, gid=cli.gid, eid=eid, topic="Oddiy kasrlar", n=10))["ok"]
+
+
+async def test_cannot_cancel_finished_exam(cli):
+    async with cli.sess() as s:
+        ex = Exam(group_id=cli.gid, date=date(2026, 12, 3), week=date(2026, 11, 30), status="reja")
+        s.add(ex); await s.commit(); eid = ex.id
+    tid = (await _p(cli, "request", 34, gid=cli.gid, eid=eid, topic="Kasrlar", n=10))["tid"]
+    assert (await _p(cli, "upload", 32, tid=tid, text=build()))["ok"]
+    assert (await _p(cli, "approve", 34, tid=tid))["ok"]
+    async with cli.sess() as s:
+        (await s.get(Exam, eid)).status = "otdi"; await s.commit()
+    assert not (await _p(cli, "list", 34))["tests"][0]["can_drop"]
+    r = await _p(cli, "cancel", 32, tid=tid)
+    assert not r["ok"] and "e'lon" in r["error"]
