@@ -90,3 +90,14 @@ def test_booklet_price_rounding():
     assert price(15) == 8000                      # 15 varaq ham yuqoriga
     assert price(16) == 8000 and price(17) == 8000
     assert price(19) == 9000 and price(25) == 12000
+
+
+def test_omr_double_only_when_two_are_equally_dark():
+    from app.logic.omr import decide, decide_k
+    assert decide([0.85, 0.05, 0.04, 0.06]) == "A"
+    assert decide([0.80, 0.75, 0.05, 0.05]) == "*"                  # ikkalasi ham to'liq bo'yalgan — haqiqiy «ikkita»
+    assert decide([0.92, 0.50, 0.05, 0.06]) == "a"                  # biri aniq qoraroq — xato emas, noaniq (o'qituvchi tanlaydi)
+    assert decide([0.30, 0.30, 0.85, 0.30]) == "C"                  # butun qator soyada — bo'sh doirachalar «ikkita» bo'lmaydi
+    assert decide([0.04, 0.03, 0.05, 0.02]) == "-"
+    assert decide_k([0.92, 0.50, 0.05, 0.06], "ABCD") == ("A", False)
+    assert decide_k([0.80, 0.75, 0.05, 0.05], "ABCD") == ("*", True)

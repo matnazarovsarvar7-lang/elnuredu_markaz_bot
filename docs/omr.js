@@ -179,10 +179,19 @@
   }
 
   // app/logic/omr.py dagi decide() bilan bir xil
+  var DOUBLE_RATIO = 0.75;
+  // app/logic/omr.py dagi norm_row() bilan bir xil: bo'sh doiracha fonini ayiramiz
+  function normRow(f) {
+    if (f.length < 3) return f.slice();
+    var base = Math.min.apply(null, f);
+    if (base <= 0.02 || base >= 0.40) return f.slice();
+    return f.map(function (x) { return Math.max(0, (x - base) / (1 - base)); });
+  }
   function decide(f) {
+    f = normRow(f);
     var o = [0, 1, 2, 3].sort(function (a, b) { return f[b] - f[a]; }), b = f[o[0]], s2 = f[o[1]];
     if (b < 0.30) return "-";
-    if (s2 >= 0.45) return "*";
+    if (s2 >= 0.45) return s2 >= b * DOUBLE_RATIO ? "*" : "abcd"[o[0]];
     if ((b >= 0.38 && s2 < 0.30 && b - s2 >= 0.20) || (b >= 0.50 && s2 < b * 0.6)) return "ABCD"[o[0]];
     return b >= 0.38 ? "abcd"[o[0]] : "?";
   }
@@ -194,12 +203,13 @@
       if (f[0] < 0.30) return ["-", true];
       return [labels[0], false];
     }
+    f = normRow(f);
     var o = [];
     for (var i = 0; i < f.length; i++) o.push(i);
     o.sort(function (a, b) { return f[b] - f[a]; });
     var b = f[o[0]], s2 = f[o[1]];
     if (b < 0.30) return ["-", true];
-    if (s2 >= 0.45) return ["*", true];
+    if (s2 >= 0.45) return s2 >= b * DOUBLE_RATIO ? ["*", true] : [labels[o[0]], false];
     if ((b >= 0.38 && s2 < 0.30 && b - s2 >= 0.20) || (b >= 0.50 && s2 < b * 0.6)) return [labels[o[0]], true];
     return b >= 0.38 ? [labels[o[0]], false] : ["?", false];
   }

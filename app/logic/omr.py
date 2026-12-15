@@ -24,15 +24,32 @@ def _pid(data: str) -> int | None:
 def decide(fills: list[float]) -> str:
     """Bir savol: 'A'..'D' — aniq; '-' — bo'sh; '*' — ikkitasi bo'yalgan; 'a'..'d' / '?' — noaniq (taxmin).
     Eng qora doiracha boshqalardan aniq ajralib tursa — qabul qilinadi (chala bo'yash, o'chirilgan iz ham)."""
+    fills = norm_row(fills)
     order = sorted(range(4), key=lambda k: -fills[k])
     b, s2 = fills[order[0]], fills[order[1]]
     if b < 0.30:
         return "-"
     if s2 >= 0.45:
-        return "*"
+        # Ikkinchisi ham qora — lekin birinchisiga yaqin bo'lsagina «ikkita». Biri aniq qoraroq bo'lsa (soya, o'chirilgan iz,
+        # qo'shni doiraga tekkan qalam) — xato deb hisoblamaymiz, taxmin qilib o'qituvchiga «noaniq» qilib ko'rsatamiz.
+        return "*" if s2 >= b * DOUBLE_RATIO else "abcd"[order[0]]
     if (b >= 0.38 and s2 < 0.30 and b - s2 >= 0.20) or (b >= 0.50 and s2 < b * 0.6):
         return "ABCD"[order[0]]
     return "abcd"[order[0]] if b >= 0.38 else "?"
+
+
+DOUBLE_RATIO = 0.75     # «ikkita»: ikkinchi doiracha birinchisining kamida 75% qoraligida
+
+
+def norm_row(fills: list[float]) -> list[float]:
+    """Qatordagi eng och doiracha — bo'sh doiracha foni (soya, xira rasm, doira ichidagi harf). Uni hammasidan ayiramiz,
+    shunda butun qator qoraroq tushgan rasmda bo'sh doirachalar «bo'yalgan» bo'lib ko'rinmaydi."""
+    if len(fills) < 3:
+        return list(fills)
+    base = min(fills)
+    if base <= 0.02 or base >= 0.40:          # toza rasm — o'zgartirmaymiz; hammasi qora bo'lsa — fon emas
+        return list(fills)
+    return [max(0.0, (f - base) / (1 - base)) for f in fills]
 
 
 @dataclass
@@ -171,12 +188,13 @@ def decide_k(fills: list[float], labels: str) -> tuple[str, bool]:
         if b < 0.30:
             return "-", True
         return labels[0], False
+    fills = norm_row(fills)
     order = sorted(range(len(fills)), key=lambda k: -fills[k])
     b, s2 = fills[order[0]], fills[order[1]]
     if b < 0.30:
         return "-", True
     if s2 >= 0.45:
-        return "*", True
+        return ("*", True) if s2 >= b * DOUBLE_RATIO else (labels[order[0]], False)
     if (b >= 0.38 and s2 < 0.30 and b - s2 >= 0.20) or (b >= 0.50 and s2 < b * 0.6):
         return labels[order[0]], True
     return (labels[order[0]], False) if b >= 0.38 else ("?", False)
