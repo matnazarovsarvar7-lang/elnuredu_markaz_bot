@@ -57,6 +57,73 @@ async def get_tier_prices(s: AsyncSession, year: int | None = None, month: int |
     return {int(k): v for k, v in cur["prices"].items()}
 
 
+async def group_tier_rules(s: AsyncSession) -> dict[int, dict]:
+    """Guruh narx qoidalari (Setting «group_tier_rules»): {guruh_id: {"grades": [5, 6], "tier": 1}}.
+    Masalan prezident guruhida 5–6-sinf o'quvchilar 300 000 emas, 200 000 to'laydi."""
+    row = await s.get(Setting, "group_tier_rules")
+    out: dict[int, dict] = {}
+    for k, v in ((row.value if row else None) or {}).items():
+        try:
+            out[int(k)] = {"grades": [int(x) for x in v.get("grades", [])], "tier": int(v["tier"])}
+        except (AttributeError, KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+async def set_group_tier_rule(s: AsyncSession, gid: int, rule: dict | None, by: Staff | None) -> None:
+    import copy
+    row = await s.get(Setting, "group_tier_rules") or Setting(key="group_tier_rules", value={})
+    val = copy.deepcopy(row.value or {})
+    if rule:
+        val[str(gid)] = {"grades": sorted(rule["grades"]), "tier": int(rule["tier"])}
+    else:
+        val.pop(str(gid), None)
+    row.value = val
+    s.add(row)
+    await audit(s, by, "guruh_narx_qoidasi", group=gid, rule=rule)
+
+
+def tier_for(student_tier: int, grade: int | None, rule: dict | None) -> int:
+    """O'quvchi shu guruhda qaysi narx toifasida: guruh qoidasi (sinf mos kelsa) yoki o'zining toifasi."""
+    if rule and grade is not None and grade in rule["grades"]:
+        return rule["tier"]
+    return student_tier
+
+
+async def enrollment_tier(s: AsyncSession, stu: Student, group_id: int) -> int:
+    return tier_for(stu.tier, stu.grade, (await group_tier_rules(s)).get(group_id))
+
+
+async def transfer_tier(s: AsyncSession, e: Enrollment, to_group_id: int) -> int:
+    """Boshqa guruhga ko'chganda narx toifasi: yangi guruh qoidasi mos kelsa — o'sha; eski guruh qoidasi bilan
+    kelgan toifa bo'lsa — o'quvchining o'z toifasi; aks holda avvalgisi."""
+    rules = await group_tier_rules(s)
+    stu = e.student
+    to = tier_for(stu.tier, stu.grade, rules.get(to_group_id))
+    if to != stu.tier:
+        return to
+    cur = e.tier or stu.tier
+    if tier_for(stu.tier, stu.grade, rules.get(e.group_id)) == cur != stu.tier:
+        return stu.tier
+    return cur
+
+
+async def apply_group_tier_rule(s: AsyncSession, gid: int) -> list[str]:
+    """Qoidani guruhning mavjud faol o'quvchilariga qo'llaydi (istisno narxi borlarga tegmaydi). O'zgargan ismlar."""
+    rule = (await group_tier_rules(s)).get(gid)
+    rows = (await s.execute(select(Enrollment).where(Enrollment.group_id == gid, Enrollment.active)
+                            .options(selectinload(Enrollment.student)))).scalars().all()
+    changed = []
+    for e in rows:
+        if e.price_override:
+            continue
+        want = tier_for(e.student.tier, e.student.grade, rule)
+        if (e.tier or e.student.tier) != want:
+            e.tier = want
+            changed.append(e.student.full_name)
+    return changed
+
+
 async def set_tier_price(s: AsyncSession, tier: int, price: int, from_month: str, by: Staff | None) -> None:
     hist = await tier_price_history(s)
     base = dict(hist[-1]["prices"])

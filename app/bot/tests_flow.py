@@ -1014,27 +1014,50 @@ async def make_papers(bot: Bot, tid: int, report_to: int | None = None) -> None:
             await send(bot, report_to, f"🌐 Test #{tid} tayyor: {len(booklets)} ta o'quvchi uchun shaxsiy varaqlar "
                        "(savollar va javoblar tartibi har kimda boshqacha). Endi onlayn oching:", reply_markup=open_kb(tid))
         return
-    b_pdf = SH.booklets_pdf(booklets, settings.center_name)
+    packs = [(b.student, SH.booklets_pdf([b], settings.center_name)) for b in booklets]     # har o'quvchiga alohida PDF
     a_pdf = SH.answer_sheets_pdf(sheets_, settings.center_name)
-    pages = sum(x.count(b"/Type /Page") - x.count(b"/Type /Pages") for x in (b_pdf, a_pdf))
+    pages = sum(x.count(b"/Type /Page") - x.count(b"/Type /Pages") for x in [a_pdf] + [p for _, p in packs])
     async with Session() as s:
         t = await s.get(Test, tid)
         t.meta = {**(t.meta or {}), "pages": pages}
         await s.commit()
     cap = (f"🖨 <b>Chop etish: {g.name}</b> · nazorat {day:%d.%m} · test #{tid} ({t.topic[:40]})\n{len(booklets)} ta o'quvchi · "
-           f"{t.n_questions} savol\n1) Savollar varaqlari  2) Javob varaqlari (skaner uchun — 100% masshtabda, "
-           "bir tomonlama chop eting). Chop etib, o'qituvchiga bering.")
+           f"{t.n_questions} savol\nHar o'quvchining savollari alohida fayl (yuqoridagi xabarlar). Bu fayl — hamma "
+           "javob varaqlari (skaner uchun — 100% masshtabda, bir tomonlama chop eting). Chop etib, o'qituvchiga bering.")
     for a in admins:
-        try:
-            await bot.send_document(a, BufferedInputFile(b_pdf, f"{g.name}_{day:%d.%m}_T{tid}_savollar.pdf"))
-            await bot.send_document(a, BufferedInputFile(a_pdf, f"{g.name}_{day:%d.%m}_T{tid}_javob_varaqlari.pdf"),
-                                    caption=cap, reply_markup=IM(inline_keyboard=[[IB(
-                                        text="✅ Chop etildi", callback_data=f"tpr:{tid}")]]))
-        except Exception:
-            pass
+        await send_print_pack(bot, a, packs, g.name, day, tid, a_pdf, cap)
     if report_to:
         await send(bot, report_to, f"🖨 {len(booklets)} ta o'quvchi uchun varaqlar adminga chop etishga yuborildi."
                    + bank_note)
+
+
+def _fname(name: str) -> str:
+    """Fayl nomi uchun xavfsiz ism: faqat harf, raqam, bo'sh joy va _ - ."""
+    import re
+    return re.sub(r"[^\w \-]", "", name, flags=re.U).strip().replace(" ", "_") or "oquvchi"
+
+
+async def send_print_pack(bot: Bot, admin_tg: int, packs: list[tuple[str, bytes]], group: str, day, tid: int,
+                          a_pdf: bytes, cap: str) -> None:
+    """Adminga: har o'quvchining savollari ALOHIDA PDF (chiqarish oson — har fayl bitta o'quvchi), keyin javob varaqlari
+    bitta faylda «✅ Chop etildi» tugmasi bilan. Fayllar 10 tadan albom qilib yuboriladi."""
+    import asyncio
+    from aiogram.types import InputMediaDocument
+    docs = [InputMediaDocument(media=BufferedInputFile(pdf, f"{i:02d}_{_fname(name)}_{_fname(group)}_{day:%d.%m}_T{tid}.pdf"))
+            for i, (name, pdf) in enumerate(packs, 1)]
+    try:
+        for k in range(0, len(docs), 10):
+            chunk = docs[k:k + 10]
+            if len(chunk) == 1:
+                await bot.send_document(admin_tg, chunk[0].media)
+            else:
+                await bot.send_media_group(admin_tg, chunk)
+            await asyncio.sleep(0.3)
+        await bot.send_document(admin_tg, BufferedInputFile(a_pdf, f"{_fname(group)}_{day:%d.%m}_T{tid}_javob_varaqlari.pdf"),
+                                caption=cap, reply_markup=IM(inline_keyboard=[[IB(
+                                    text="✅ Chop etildi", callback_data=f"tpr:{tid}")]]))
+    except Exception:
+        log.exception("chop etish paketi adminga yuborilmadi (test %s)", tid)
 
 
 @router.callback_query(F.data.startswith("tpr:"))

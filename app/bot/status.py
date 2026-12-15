@@ -450,7 +450,7 @@ async def _mv_show_confirm(c: CallbackQuery, eid: int, gid: int, d: date) -> Non
         total_txt = ""
         if (last.year, last.month) == (d.year, d.month):          # o'sha oyning ichida: ikki guruh ulushi va jami
             e.left_date = last
-            new = Enrollment(student=e.student, group=g, join_date=d, registered_at=d, tier=e.tier,
+            new = Enrollment(student=e.student, group=g, join_date=d, registered_at=d, tier=await S.transfer_tier(s, e, g.id),
                              discount_kind=e.discount_kind, discount_percent=e.discount_percent,
                              discount_amount=e.discount_amount)
             new_due = (await S.month_status(s, new, d.year, d.month)).payable
@@ -500,10 +500,10 @@ async def mv_save(c: CallbackQuery, bot: Bot) -> None:
                                                         Enrollment.join_date == d))).scalar_one_or_none()
         if new:                        # shu kuni shu guruhdan chiqqan bo'lsa — o'sha yozuv qayta ochiladi
             new.active, new.left_date = True, None
-            new.tier, new.discount_kind, new.discount_percent = e.tier, e.discount_kind, e.discount_percent
+            new.tier, new.discount_kind, new.discount_percent = await S.transfer_tier(s, e, g.id), e.discount_kind, e.discount_percent
             new.discount_amount = e.discount_amount
         else:
-            new = Enrollment(student_id=e.student_id, group_id=g.id, join_date=d, registered_at=t, tier=e.tier,
+            new = Enrollment(student_id=e.student_id, group_id=g.id, join_date=d, registered_at=t, tier=await S.transfer_tier(s, e, g.id),
                              discount_kind=e.discount_kind, discount_percent=e.discount_percent,
                              discount_amount=e.discount_amount)
             s.add(new)
