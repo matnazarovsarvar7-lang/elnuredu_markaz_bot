@@ -71,10 +71,6 @@ async def _group_card(gid: int) -> tuple[str, IM]:
     text = (f"<b>{g.name}</b>\nFan: {g.subject or '—'}\nO'qituvchi: {g.teacher.full_name if g.teacher else '—'}\n"
             f"Yordamchi: {asst.full_name if asst else '—'}\nKunlar: {DAYS[g.days]}\n"
             f"Vaqt: {t}\nXona: {g.room or '—'}\nO'quvchilar: {n}")
-    async with Session() as s:
-        rule = (await S.group_tier_rules(s)).get(gid)
-    if rule:
-        text += f"\n💲 Narx qoidasi: {', '.join(map(str, rule['grades']))}-sinf → {await _tier_price(rule['tier'])}"
     kb = IM(inline_keyboard=[[IB(text="🕒 Vaqt", callback_data=f"gt:{gid}"), IB(text="🚪 Xona", callback_data=f"gr:{gid}")],
                              [IB(text="📅 Kunlar", callback_data=f"gd:{gid}"), IB(text="✏️ Nomi", callback_data=f"gnm:{gid}"),
                               IB(text="📚 Fan", callback_data=f"gsb:{gid}")],
@@ -83,90 +79,9 @@ async def _group_card(gid: int) -> tuple[str, IM]:
                              [IB(text="➕ O'quvchi qo'shish", callback_data=f"gadd:{gid}")],
                              [IB(text="👥 O'quvchilar ro'yxati", callback_data=f"gls:{gid}"),
                               IB(text="🗂 O'tgan darslar", callback_data=f"lsn:{gid}")],
-                             [IB(text="💲 Narx qoidasi (sinf bo'yicha)", callback_data=f"gpr:{gid}")],
                              [IB(text="⏸ Guruhni to'xtatish (yoz / uzrli)", callback_data=f"gpz:{gid}")],
                              [IB(text="🗑 Guruhni o'chirish", callback_data=f"gdel:{gid}")]])
     return text, kb
-
-
-async def _tier_price(tier: int) -> str:
-    async with Session() as s:
-        return S.fmt_som((await S.get_tier_prices(s))[tier])
-
-
-@router.callback_query(F.data.startswith("gpr:"))
-async def group_rule_menu(c: CallbackQuery) -> None:
-    """Rahbar: guruhga sinf bo'yicha narx qoidasi (masalan prezident guruhi: 5–6-sinf — 200 000)."""
-    st = await _editor(c.from_user.id)
-    if not st or st.current_role != "rahbar":
-        await c.answer("Faqat rahbar", show_alert=True)
-        return
-    gid = int(c.data.split(":")[1])
-    async with Session() as s:
-        rule = (await S.group_tier_rules(s)).get(gid)
-        prices = await S.get_tier_prices(s)
-    cur = (f"Amalda: {', '.join(map(str, rule['grades']))}-sinf → {S.fmt_som(prices[rule['tier']])}" if rule
-           else "Hozir qoida yo'q: narx o'quvchining sinfiga qarab (1–4: 200 000, 5–8: 300 000, 9+: 350 000).")
-    kb = [[IB(text=f"5–6-sinf → {S.fmt_som(prices[1])}", callback_data=f"gpn:{gid}:56")],
-          [IB(text=f"5–8-sinf → {S.fmt_som(prices[1])}", callback_data=f"gpn:{gid}:58")]]
-    if rule:
-        kb += [[IB(text="🔄 Mavjud o'quvchilarga qo'llash", callback_data=f"gpk:{gid}")],
-               [IB(text="🗑 Qoidani o'chirish", callback_data=f"gpf:{gid}")]]
-    kb.append([IB(text="⬅️ Guruh", callback_data=f"g:{gid}")])
-    await c.message.edit_text("💲 <b>Guruh narx qoidasi</b>\nShu guruhga qo'shilganda tanlangan sinflar kam narx toifasida "
-                              "hisoblanadi (istisno narxi borlarga ta'sir qilmaydi).\n\n" + cur,
-                              reply_markup=IM(inline_keyboard=kb))
-
-
-@router.callback_query(F.data.startswith("gpn:"))
-async def group_rule_set(c: CallbackQuery) -> None:
-    st = await _editor(c.from_user.id)
-    if not st or st.current_role != "rahbar":
-        await c.answer("Faqat rahbar", show_alert=True)
-        return
-    _, gid, code = c.data.split(":")
-    grades = {"56": [5, 6], "58": [5, 6, 7, 8]}[code]
-    async with Session() as s:
-        await S.set_group_tier_rule(s, int(gid), {"grades": grades, "tier": 1}, st)
-        await s.commit()
-    await c.answer("Saqlandi")
-    await c.message.edit_text(f"✅ Qoida saqlandi: {', '.join(map(str, grades))}-sinf → 200 000. Yangi qo'shiladiganlarga "
-                              "avtomatik qo'llanadi.\nGuruhdagi hozirgilarga qo'llash uchun «Mavjud o'quvchilarga qo'llash».",
-                              reply_markup=IM(inline_keyboard=[
-                                  [IB(text="🔄 Mavjud o'quvchilarga qo'llash", callback_data=f"gpk:{gid}")],
-                                  [IB(text="⬅️ Guruh", callback_data=f"g:{gid}")]]))
-
-
-@router.callback_query(F.data.startswith("gpk:"))
-async def group_rule_apply(c: CallbackQuery) -> None:
-    st = await _editor(c.from_user.id)
-    if not st or st.current_role != "rahbar":
-        await c.answer("Faqat rahbar", show_alert=True)
-        return
-    gid = int(c.data.split(":")[1])
-    async with Session() as s:
-        changed = await S.apply_group_tier_rule(s, gid)
-        await S.audit(s, st, "guruh_narx_qollandi", group=gid, students=changed)
-        await s.commit()
-    await c.answer("Bajarildi")
-    txt = (f"✅ {len(changed)} ta o'quvchining narxi yangilandi (shu oy hisobidan):\n• " + "\n• ".join(changed[:30])
-           if changed else "ℹ️ O'zgartirish kerak o'quvchi yo'q.")
-    await c.message.edit_text(txt, reply_markup=IM(inline_keyboard=[[IB(text="⬅️ Guruh", callback_data=f"g:{gid}")]]))
-
-
-@router.callback_query(F.data.startswith("gpf:"))
-async def group_rule_off(c: CallbackQuery) -> None:
-    st = await _editor(c.from_user.id)
-    if not st or st.current_role != "rahbar":
-        await c.answer("Faqat rahbar", show_alert=True)
-        return
-    gid = int(c.data.split(":")[1])
-    async with Session() as s:
-        await S.set_group_tier_rule(s, gid, None, st)
-        await s.commit()
-    await c.answer("O'chirildi")
-    await c.message.edit_text("✅ Qoida o'chirildi (mavjud o'quvchilar narxi o'zgarmadi).",
-                              reply_markup=IM(inline_keyboard=[[IB(text="⬅️ Guruh", callback_data=f"g:{gid}")]]))
 
 
 @router.callback_query(F.data.startswith("g:"))
@@ -642,11 +557,9 @@ async def st_grade_set(c: CallbackQuery) -> None:
         stu = await s.get(Student, sid)
         old_g, stu.grade = stu.grade, g
         new_tier = tier_of_grade(g)
-        stu.tier = new_tier
-        rules = await S.group_tier_rules(s)
         enrs = await S.student_enrollments(s, sid)
-        differ = [e for e in enrs if (e.tier or stu.tier) != S.tier_for(new_tier, g, rules.get(e.group_id))
-                  and not e.price_override]
+        differ = [e for e in enrs if (e.tier or stu.tier) != new_tier and not e.price_override]
+        stu.tier = new_tier
         await S.audit(s, st, "oquvchi_sinf", student=stu.full_name, old=old_g, new=g)
         await s.commit()
     gtxt = "bitirgan / katta" if g > 11 else f"{g}-sinf"
@@ -680,11 +593,9 @@ async def st_tier_apply(c: CallbackQuery) -> None:
     async with Session() as s:
         stu = await s.get(Student, sid)
         n = 0
-        rules = await S.group_tier_rules(s)
         for e in await S.student_enrollments(s, sid):
-            want = S.tier_for(stu.tier, stu.grade, rules.get(e.group_id))
-            if not e.price_override and e.tier != want:
-                e.tier, n = want, n + 1
+            if not e.price_override and e.tier != stu.tier:
+                e.tier, n = stu.tier, n + 1
         await S.audit(s, st, "oquvchi_toifa", student=stu.full_name, tier=stu.tier)
         await s.commit()
     await c.answer("Saqlandi")

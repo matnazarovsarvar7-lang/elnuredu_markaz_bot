@@ -619,8 +619,7 @@ async def _reg_save(c: CallbackQuery, state: FSMContext, bot: Bot, d: dict, join
                                       f"({have.join_date:%d.%m.%Y} dan). Qayta qo'shilmadi.",
                                       reply_markup=IM(inline_keyboard=[[IB(text="👤 Kartasini ochish", callback_data=f"st:{stu.id}")]]))
             return
-        enr = Enrollment(student_id=stu.id, group_id=g.id, join_date=join, registered_at=t,
-                          tier=await S.enrollment_tier(s, stu, g.id))
+        enr = Enrollment(student_id=stu.id, group_id=g.id, join_date=join, registered_at=t, tier=stu.tier)
         s.add(enr)
         await S.audit(s, who.staff, "royxat" if new else "guruhga_qoshdi", student=stu.full_name, group=g.name,
                       join=join.isoformat())
