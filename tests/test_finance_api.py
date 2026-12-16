@@ -283,3 +283,24 @@ async def test_boss_takes_cash_and_finance_cash_drops(cli):
     assert r["ok"] and r["left"] == 0
     async with cli.sess() as s:
         assert (await SA.finance_view(s, t))["cash"] == 0
+
+
+async def test_fix_join_date_full_month(cli, monkeypatch):
+    """Oy o'rtasida qo'shilgan deb yozilgan, aslida oy boshidan kelgan o'quvchi: sanani 1-ga qo'ysa — to'liq oylik."""
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 16))
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 16))
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        e.join_date = date(2026, 12, 8); await s.commit(); eid = e.id
+    st = await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0])
+    p = st["parts"][0]
+    assert p["mid"] and p["join"] == "08.12.2026" and p["payable"] < p["fee"]
+    assert not (await _p(cli, "/o/api/fin/join", 34, eid=eid, date="2026-12-01"))["ok"]       # o'qituvchi — yo'q
+    assert not (await _p(cli, "/o/api/fin/join", 31, eid=eid, date="2027-01-01"))["ok"]       # kelajak — yo'q
+    cli.bot.sent.clear()
+    r = await _p(cli, "/o/api/fin/join", 31, eid=eid, date="2026-12-01")
+    assert r["ok"]
+    st = await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0])
+    p = st["parts"][0]
+    assert not p["mid"] and p["payable"] == p["fee"]
+    assert any(c == 32 and "qo'shilgan sana" in t for c, t in cli.bot.sent)                    # rahbarga xabar

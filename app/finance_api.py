@@ -2,6 +2,7 @@
 
 POST /o/api/fin/find    — {init, q}: o'quvchi qidirish (ism + guruh + ota-ona tel. oxirgi 4 raqami, to'liq telefon yo'q)
 POST /o/api/fin/student — {init, sid}: shu oydagi qarz, guruhlar bo'yicha; ketgan guruhdan eski qarz
+POST /o/api/fin/join    — {init, eid, date}: guruhga qo'shilgan sanani tuzatish (oy hisobi shu sanadan; masalan oy boshidan)
 POST /o/api/fin/pay     — {init, sid, eid?, amount, method}: `payments.enter_payment` (naqd/rahbar kartasi — tasdiq;
                           moliyaning kartasi — rahbar tasdig'iga). Takroriy bosishdan himoya (60 soniya).
 POST /o/api/fin/pay/undo — {init, pid}: o'z to'lovini 15 daqiqa ichida bekor qilish (`payments.undo_own_payment`)
@@ -10,7 +11,7 @@ POST /o/api/fin/debts   — {init}: qarzdorlar (rahbar — doim; moliya — oyni
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from aiohttp import web
 from sqlalchemy import select
@@ -131,17 +132,71 @@ async def student(req: web.Request) -> web.Response:
         old = await S.left_debts(s, sid, before=date(t.year, t.month, 1))
         label = (await S.student_labels(s, [stu])).get(sid, "")
         hist = await pay_rows(s, Enrollment.student_id == sid, limit=60)
+        join_info = {}
+        for p in sd.parts:
+            e = p.enrollment
+            mid = (e.join_date.year, e.join_date.month) == (t.year, t.month) and e.join_date.day > 1
+            join_info[e.id] = {"join": f"{e.join_date:%d.%m.%Y}", "join_iso": e.join_date.isoformat(),
+                               "mid": mid, "fee": await S.enrollment_fee(s, e, t.year, t.month)}
         await s.commit()
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
             "parts": [{"e": p.enrollment.id, "g": p.enrollment.group.name, "payable": p.payable, "debt": p.debt,
                        "paid": p.paid, "state": p.state[0], "why": p.state[1],
-                       "waived": p.waived, "base": p.base}
+                       "waived": p.waived, "base": p.base, **join_info[p.enrollment.id]}
                       for p in sd.parts],
             "old": [{"e": x.enrollment.id, "g": x.enrollment.group.name,
                      "left": f"{x.enrollment.left_date:%d.%m.%Y}", "debt": x.debt} for x in old],
             "history": hist},
             headers={"Cache-Control": "no-store"})
+
+
+async def set_join(req: web.Request) -> web.Response:
+    """Qo'shilgan sanani tuzatish (moliya, rahbar). Oy hisobi qo'shilgan sanadan mutanosib hisoblanadi — o'quvchi aslida
+    oy boshidan kelgan bo'lsa, sanani 1-ga qo'yish to'liq oylik narxni qaytaradi. Audit yoziladi, moliya qilsa rahbarga xabar."""
+    from app.bot.notify import send
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    try:
+        eid, new = int(d.get("eid")), date.fromisoformat(str(d.get("date"))[:10])
+    except (TypeError, ValueError):
+        return OA._err("Sana noto'g'ri", 400)
+    t = F._today()
+    if new > t:
+        return OA._err("Kelajakdagi sana bo'lmaydi", 400)
+    if new < date(t.year, t.month, 1) - timedelta(days=366):
+        return OA._err("Sana juda eski", 400)
+    async with OA.Session() as s:
+        e = await s.get(Enrollment, eid)
+        if not e or not e.active:
+            return OA._err("Guruh topilmadi", 404)
+        if new == e.join_date:
+            return web.json_response({"ok": True, "same": True})
+        prev = (await s.execute(select(Enrollment.left_date).where(
+            Enrollment.student_id == e.student_id, Enrollment.group_id == e.group_id, Enrollment.id != e.id,
+            Enrollment.left_date.is_not(None)))).scalars().all()
+        if any(x and x >= new for x in prev):
+            return OA._err("Bu sanada o'quvchi shu guruhdan chiqib ketgan edi — keyinroq sana tanlang", 409)
+        clash = (await s.execute(select(Enrollment.id).where(
+            Enrollment.student_id == e.student_id, Enrollment.group_id == e.group_id, Enrollment.join_date == new,
+            Enrollment.id != e.id))).first()
+        if clash:
+            return OA._err("Bu sana bilan boshqa yozuv bor", 409)
+        st = (await S.who_by_tg(s, tg)).staff
+        stu = await s.get(Student, e.student_id)
+        g = await s.get(Group, e.group_id)
+        old = e.join_date
+        e.join_date = new
+        await S.audit(s, st, "qoshilgan_sana", student=stu.full_name, group=g.name, old=old.isoformat(), new=new.isoformat())
+        await s.commit()
+        sd = await S.student_debt(s, e.student_id, t.year, t.month)
+        bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id and x.tg_id != tg] if role != "rahbar" else []
+        actor = st.full_name
+    for b in bosses:
+        await send(req.app["bot"], b, f"📅 {stu.full_name} · {g.name}: qo'shilgan sana {old:%d.%m.%Y} → {new:%d.%m.%Y} "
+                                      f"({actor}). Shu oy qarzi endi: {S.fmt_som(sd.debt)}.")
+    return web.json_response({"ok": True, "debt": sd.debt})
 
 
 async def pay(req: web.Request) -> web.Response:
@@ -381,6 +436,7 @@ async def ho_cancel(req: web.Request) -> web.Response:
 def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
+    app.router.add_post("/o/api/fin/join", set_join)
     app.router.add_post("/o/api/fin/take", boss_take)
     app.router.add_post("/o/api/fin/pays", pays)
     app.router.add_post("/o/api/fin/pay", pay)
