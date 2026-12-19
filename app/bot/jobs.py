@@ -92,7 +92,7 @@ async def evening_report(bot: Bot) -> None:
         les = (await s.execute(select(Lesson).where(Lesson.date == t))).scalars().all()
         absent = (await s.execute(select(func.count(Attendance.id)).join(Lesson).where(
             Lesson.date == t, Attendance.mark == "y"))).scalar()
-        groups_today = [g for g in (await s.execute(select(Group).where(Group.active))).scalars() if is_lesson_day(t, g.days)]
+        groups_today = S.todays_groups(list((await s.execute(select(Group).where(Group.active))).scalars()), t)
         missing = len(groups_today) - sum(1 for l in les if l.confirmed_at)
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         from app.bot.homework import missing_today

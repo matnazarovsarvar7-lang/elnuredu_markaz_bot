@@ -20,12 +20,44 @@ DEDUCT_CAP = 0.10
 
 
 # ---------------- davrlar ----------------
+# Oylik sanasi (rahbar tanlaydi). Setting «payroll_day»: {"items": [{"from": "2026-12", "day": 25}]} — «from» oyidan
+# boshlab oy shu sananing oxirida (23:59) yopiladi: shu sanagacha tushgan to'lovlar shu oy oyligiga, keyingi kundan
+# boshlab — keyingi oyga. Qoida yo'q oylarda — eski tartib: oyning so'nggi kuni 14:00 (yakshanba bo'lsa — shanba).
+PAYDAY_KEY = "payroll_day"
+_PAYDAY: list[tuple[str, int]] = []
+
+
+def payday_rule(month: str) -> int | None:
+    """Shu oy uchun tanlangan oylik sanasi (None — eski tartib, oy oxiri)."""
+    day = None
+    for frm, d in sorted(_PAYDAY):
+        if frm <= month:
+            day = d
+    return day
+
+
+async def load_payday(s) -> list[dict]:
+    row = await s.get(Setting, PAYDAY_KEY)
+    items = list((row.value or {}).get("items", [])) if row else []
+    _PAYDAY[:] = [(str(x["from"]), int(x["day"])) for x in items]
+    return items
+
+
 def close_moment(year: int, month: int) -> datetime:
-    """Oyning so'nggi kuni 14:00 (yakshanba bo'lsa — shanba), mahalliy vaqt."""
-    d = date(year, month, monthrange(year, month)[1])
+    """Oy yopiladigan payt (mahalliy vaqt)."""
+    last = monthrange(year, month)[1]
+    day = payday_rule(f"{year}-{month:02d}")
+    if day:
+        return datetime(year, month, min(day, last), 23, 59, 59)
+    d = date(year, month, last)
     if d.weekday() == 6:
         d -= timedelta(days=1)
     return datetime(d.year, d.month, d.day, CLOSE_HOUR)
+
+
+def close_label(year: int, month: int) -> str:
+    cm = close_moment(year, month)
+    return f"{cm:%d.%m} kun oxirida" if cm.hour == 23 else f"{cm:%d.%m} soat {cm:%H:%M} da"
 
 
 def prev_month(month: str) -> str:
@@ -214,7 +246,11 @@ def penalty_free(d: date) -> bool:
 
 
 def penalty_row(staff_id: int, points: int, role: str | None, d: date, reason: str) -> StaffPoint | None:
-    """Jarima balli yozuvi; imtiyoz muddatida None (yozilmaydi). Musbat (bonus) ball har doim yoziladi."""
+    """Jarima balli yozuvi; imtiyoz muddatida None (yozilmaydi). Musbat (bonus) ball har doim yoziladi.
+    Markaz dam olish kunida hech qanday ball (jarima ham, bonus ham) yozilmaydi."""
+    from app.services import holiday_cached
+    if holiday_cached(d) is not None:
+        return None
     if points < 0 and penalty_free(d):
         return None
     return StaffPoint(staff_id=staff_id, points=points, role=role, date=d, reason=reason)
@@ -428,7 +464,8 @@ async def avans_reason(s, st: Staff, now_local: datetime) -> str:
     reqs = int((await s.execute(select(func.count(Payout.id)).where(
         Payout.staff_id == st.id, Payout.month == month, Payout.kind == "avans", Payout.status != "rad"))).scalar())
     if now_local.day > AVANS_LAST_DAY:
-        return f"Avans har oyning {AVANS_LAST_DAY}-sanasigacha so'raladi. Oylik oy oxirida beriladi."
+        y, m = now_local.year, now_local.month
+        return f"Avans har oyning {AVANS_LAST_DAY}-sanasigacha so'raladi. Oylik hisobi {close_label(y, m)} yopiladi."
     if reqs >= AVANS_MAX_PER_MONTH:
         return f"Bu oy avans {AVANS_MAX_PER_MONTH} marta so'ralgan — oyiga ko'pi bilan {AVANS_MAX_PER_MONTH} marta."
     if e <= 0:

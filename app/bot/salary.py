@@ -508,9 +508,14 @@ async def payroll_job(bot: Bot) -> None:
     """Har soatda tekshiradi: yopilish vaqti o'tgan, lekin hali yopilmagan oy bo'lsa — yopadi
     (bot 14:00 da ishlamay qolgan bo'lsa ham keyinroq yopiladi)."""
     n = now()
+    async with Session() as s:
+        await PR.load_payday(s)            # rahbar oylik sanasini o'zgartirgan bo'lishi mumkin
     cm = PR.close_moment(n.year, n.month)
     if n.replace(tzinfo=None) < cm:
         return
+    if cm.hour == 23 and n.replace(tzinfo=None) - cm < timedelta(hours=9):
+        return                             # tanlangan sana kun oxirida yopiladi — hisobotlar ertalab 09:00 dan keyin
+
     from app.bot.golive import is_test
     async with Session() as s:
         if await is_test(s):        # sinov rejimida oy yopilmaydi (summalar haqiqiy emas)
@@ -573,7 +578,7 @@ async def close_and_report(bot: Bot, month: str) -> None:
         fines = sum(pr.penalty or 0 for pr in prs)
         if fines:                      # oylikdan ushlangan jarimalar yillik fondga (1-sanadagi taqsimotda)
             rep += f"\n\nUshlangan jarimalar yillik fondga o'tadi: {S.fmt_som(fines)}"
-        rep += "\n\n🏦 Ertaga (1-sana) 09:10 da sizdagi pul fondlarga taqsimlanadi."
+        rep += "\n\n🏦 1-sana 09:10 da sizdagi pul fondlarga taqsimlanadi."
         await s.commit()
         slips = []
         for pr in prs:

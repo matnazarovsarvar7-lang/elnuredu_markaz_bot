@@ -72,7 +72,16 @@ async def month_rows(s, month: str, now_local: datetime | None = None) -> dict:
         row.update(paid=paid, left=max(0, row["net"] - paid), roles=role_names(st))
         rows.append(row)
     return {"month": month, "closed": closed, "rows": rows, "total": sum(r["net"] for r in rows),
-            "paid": sum(r["paid"] for r in rows), "left": sum(r["left"] for r in rows)}
+            "paid": sum(r["paid"] for r in rows), "left": sum(r["left"] for r in rows),
+            "period": period_label(month)}
+
+
+def period_label(month: str) -> str:
+    """«01.12 14:00 dan 25.12 kun oxirigacha» — oylikka qaysi to'lovlar kirishi."""
+    start, end = PR.period(month)
+    a, b = start + PR.UTC_SHIFT, end + PR.UTC_SHIFT
+    tail = "kun oxirigacha" if b.hour == 23 else f"{b:%H:%M} gacha"
+    return f"{a:%d.%m.%Y %H:%M} dan keyin — {b:%d.%m.%Y} {tail}"
 
 
 def row_text(r: dict, month: str) -> str:
@@ -94,14 +103,17 @@ def row_text(r: dict, month: str) -> str:
     if r["paid"]:
         out.append(f"Berilgan: {S.fmt_som(r['paid'])} · Qoldi: {S.fmt_som(r['left'])}")
     if r["estimate"]:
-        out.append("\n⏳ Aniq summa oyning so'nggi kuni 14:00 da yopilgach chiqadi (bonus va jarima ballari ham o'sha paytda).")
+        y, m = map(int, month.split("-"))
+        out.append(f"\n⏳ Aniq summa {PR.close_label(y, m)} yopilgach chiqadi (bonus va jarima ballari ham o'sha paytda).")
     return "\n".join(out)
 
 
 def summary_text(d: dict) -> str:
+    y, m = map(int, d["month"].split("-"))
     head = [f"💸 <b>Oylik berish — {month_title(d['month'])}</b>",
+            f"Davr (to'lovlar): {d['period']}",
             "Oy yopilgan, summalar aniq." if d["closed"] else
-            "Hozirgacha ishlab topilgani. Aniq summa oy oxirida chiqadi."]
+            f"Hozirgacha ishlab topilgani. Aniq summa {PR.close_label(y, m)} yopilgach chiqadi."]
     rows = [r for r in d["rows"] if r["net"] > 0]
     if not rows:
         return "\n".join(head + ["", "Hozircha hisoblangan oylik yo'q."])
@@ -144,6 +156,8 @@ async def render(tg: int, month: str | None = None) -> tuple[str, IM] | None:
         month = clamp_month(month, base)
         d = await month_rows(s, month)
     kb = [months_kb(base)] if months_kb(base) else []
+    kb.append([IB(text="📥 To'liq hisobot (Excel)", callback_data=f"bpy:x:{month}"),
+               IB(text="📅 Oylik sanasi", callback_data="pday:menu")])
     for r in d["rows"]:
         if r["net"] > 0:
             kb.append([IB(text=f"{'✅' if r['left'] == 0 else '👤'} {r['staff'].full_name} · {S.fmt_som(r['net'])}",
@@ -188,3 +202,87 @@ async def payroll_staff(c: CallbackQuery) -> None:
     kb.append([IB(text="⬅️ Ro'yxat", callback_data=f"bpy:m:{month}")])
     await c.answer()
     await c.message.edit_text(row_text(row, month), reply_markup=IM(inline_keyboard=kb))
+
+
+# ---------- to'liq hisobot (Excel) ----------
+async def report_xlsx(s, month: str) -> bytes:
+    """Rahbar uchun oylik to'liq hisoboti: 1) xulosa (davr, tushum, xarajatlar, foyda), 2) har xodim jami,
+    3) har xodimning hisob qatorlari (qaysi guruhdan qancha ulush, oklad, avans, bonus, jarima, berilgan)."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from app.bot.salary import profit_numbers
+    d = await month_rows(s, month)
+    p = await profit_numbers(s, month)
+    wb = Workbook()
+    bold, head_fill = Font(bold=True), PatternFill("solid", fgColor="DDE7F3")
+
+    def header(ws, cols):
+        ws.append(cols)
+        for c in ws[ws.max_row]:
+            c.font, c.fill = bold, head_fill
+
+    ws = wb.active
+    ws.title = "Xulosa"
+    y, m = map(int, month.split("-"))
+    rows = [("Oy", month_title(month)), ("Davr (to'lovlar)", d["period"]),
+            ("Holati", "yopilgan (aniq)" if d["closed"] else f"ochiq — taxminiy, {PR.close_label(y, m)} yopiladi"),
+            ("", ""), ("Tushum (to'lovlar + xizmatlar)", p["tushum"]), ("O'qituvchilar ulushi", p["teachers"]),
+            ("Okladlar", p["okl"]), ("Moliya foizi", p["mol"]), ("Xizmat rag'bati", p["rew"]),
+            ("Xarajatlar", p["expenses"])]
+    rows += [(f"   • {c}", v) for c, v in p["exp_rows"]]
+    rows += [("Bonus fondi (berilgan)", p["bonus"]), ("Foyda (bonusdan keyin)", p["after"]),
+             ("Rentabellik, %", round(p["pct"], 1)), ("", ""),
+             ("Xodimlarga jami (qo'liga)", d["total"]), ("Berilgan", d["paid"]), ("Qolgan", d["left"])]
+    for r in rows:
+        ws.append(list(r))
+        if r[0] and not r[0].startswith("   "):
+            ws.cell(ws.max_row, 1).font = bold
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 36, 48
+
+    ws2 = wb.create_sheet("Xodimlar")
+    header(ws2, ["Xodim", "Lavozim", "Hisoblandi", "Avans", "Bonus", "Jarima", "Qo'liga", "Berilgan", "Qoldi", "Holat"])
+    for r in d["rows"]:
+        ws2.append([r["staff"].full_name, r["roles"], r["gross"], r["avans"], r["bonus"], r["penalty"], r["net"],
+                    r["paid"], r["left"], "taxminiy" if r["estimate"] else "aniq"])
+    ws2.append(["JAMI", "", sum(r["gross"] for r in d["rows"]), sum(r["avans"] for r in d["rows"]),
+                sum(r["bonus"] for r in d["rows"]), sum(r["penalty"] for r in d["rows"]), d["total"], d["paid"], d["left"], ""])
+    for c in ws2[ws2.max_row]:
+        c.font = bold
+    for col, w in zip("ABCDEFGHIJ", (28, 22, 14, 12, 12, 12, 14, 14, 14, 10)):
+        ws2.column_dimensions[col].width = w
+
+    ws3 = wb.create_sheet("Tafsilot")
+    header(ws3, ["Xodim", "Hisob qatori", "Summa"])
+    for r in d["rows"]:
+        for n, v in r["lines"]:
+            ws3.append([r["staff"].full_name, n, v])
+        for n, v in (("Avans (ushlandi)", -r["avans"]), ("Bonus", r["bonus"]), ("Jarima", -r["penalty"])):
+            if v:
+                ws3.append([r["staff"].full_name, n, v])
+        ws3.append([r["staff"].full_name, "Qo'liga", r["net"]])
+        ws3.cell(ws3.max_row, 2).font = ws3.cell(ws3.max_row, 3).font = bold
+    for col, w in zip("ABC", (28, 48, 14)):
+        ws3.column_dimensions[col].width = w
+    for w in (ws, ws2, ws3):
+        for row in w.iter_rows():
+            for c in row:
+                if isinstance(c.value, int) and c.column > 1:
+                    c.number_format = "#,##0"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@router.callback_query(F.data.startswith("bpy:x:"))
+async def payroll_excel(c: CallbackQuery) -> None:
+    from aiogram.types import BufferedInputFile
+    month = clamp_month(c.data.split(":")[2], PR.current_month(now().replace(tzinfo=None)))
+    async with Session() as s:
+        if not await _boss(s, c.from_user.id):
+            await c.answer("Faqat rahbar.", show_alert=True)
+            return
+        data = await report_xlsx(s, month)
+    await c.answer("Tayyorlanmoqda…")
+    await c.message.answer_document(BufferedInputFile(data, f"Oylik_{month}.xlsx"),
+                                    caption=f"📥 Oylik hisoboti · {month_title(month)}\nXulosa · Xodimlar · Tafsilot")

@@ -9,6 +9,7 @@ from app.bot.handlers import router
 from app.bot.payments import router as pay_router
 from app.bot.edit import router as edit_router
 from app.bot.manage import router as manage_router
+from app.bot.holidays import router as holidays_router
 from app.bot.leads import router as leads_router
 from app.bot.register import router as register_router
 from app.bot.homework import router as homework_router
@@ -155,6 +156,11 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     await init_db()
     await ensure_owner()
+    from app.db.session import Session as _Sess
+    from app import payroll as _PR, services as _S
+    async with _Sess() as _s:                      # dam olish kunlari va oylik sanasi — sinxron tekshiruvlar uchun
+        await _S.load_holidays(_s)
+        await _PR.load_payday(_s)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
     from app.bot.notify import menu_reset_middleware
@@ -184,6 +190,7 @@ async def main() -> None:
     dp.include_router(pin_router)
     dp.include_router(pay_router)
     dp.include_router(manage_router)
+    dp.include_router(holidays_router)
     dp.include_router(coach_router)
     dp.include_router(leads_router)
     dp.include_router(register_router)

@@ -61,6 +61,8 @@ async def settings_menu(m: Message, state: FSMContext) -> None:
         [IB(text="💰 Xodimlar oyligi", callback_data="set:pay")],
         [IB(text="🪙 Coin miqdorlari", callback_data="set:coins")],
         [IB(text="🏷 Narx toifalari", callback_data="set:tiers")],
+        [IB(text="🏖 Dam olish kunlari", callback_data="hol:list")],
+        [IB(text="📅 Oylik sanasi", callback_data="pday:menu")],
         [IB(text="🧾 O'zgarishlar tarixi", callback_data="set:audit:0")],
         [IB(text="💳 Moliyadagi xarajat puli", callback_data="set:petty")],
         [IB(text="📐 Moliya foizi va doimiy xarajatlar", callback_data="set:nums")],

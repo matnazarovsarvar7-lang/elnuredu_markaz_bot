@@ -236,7 +236,37 @@ async def teacher_groups(s: AsyncSession, staff: Staff, role: str) -> list[Group
 
 
 def todays_groups(groups: list[Group], today: date) -> list[Group]:
+    if holiday_cached(today) is not None:          # dam olish kuni — dars yo'q
+        return []
     return [g for g in groups if is_lesson_day(today, g.days)]
+
+
+# ---------- dam olish kunlari (butun markaz) ----------
+# Setting «holidays»: {"items": [{"start": "2026-12-31", "end": "2027-01-02", "note": "Yangi yil", "by": staff_id}]}
+# Dam olish kuni: darslar bo'lmaydi, nazoratlar bekor, jarima/bonus ballari yozilmaydi.
+# O'quvchi to'lovi va o'qituvchi ulushi O'ZGARMAYDI (oylik narx dars kunlariga emas, to'lovga bog'liq).
+HOLIDAY_KEY = "holidays"
+_HOL: list[tuple[date, date, str]] = []
+
+
+def holiday_cached(d: date) -> str | None:
+    """Sinxron tekshiruv (oxirgi yuklangan ro'yxat bo'yicha): dam olish kuni bo'lsa izohi ('' ham bo'lishi mumkin), aks holda None."""
+    for a, b, note in _HOL:
+        if a <= d <= b:
+            return note
+    return None
+
+
+async def load_holidays(s: AsyncSession) -> list[dict]:
+    row = await s.get(Setting, HOLIDAY_KEY)
+    items = list((row.value or {}).get("items", [])) if row else []
+    _HOL[:] = [(date.fromisoformat(x["start"]), date.fromisoformat(x["end"]), x.get("note") or "") for x in items]
+    return items
+
+
+async def holiday_on(s: AsyncSession, d: date) -> str | None:
+    await load_holidays(s)
+    return holiday_cached(d)
 
 
 async def attendance_roster(s: AsyncSession, group_id: int, on: date) -> tuple[list[Enrollment], set[int]]:
@@ -418,7 +448,10 @@ async def is_frozen(s: AsyncSession, enr: Enrollment, d: date) -> bool:
 
 
 async def group_paused(s: AsyncSession, group_id: int, d: date) -> bool:
+    """Shu kuni guruhda dars yo'qmi: butun guruh to'xtatilgan yoki markaz dam olish kuni."""
     from app.db.models import Freeze
+    if await holiday_on(s, d) is not None:
+        return True
     return (await s.execute(select(Freeze.id).where(Freeze.group_id == group_id, Freeze.start <= d,
                                                     Freeze.end >= d))).first() is not None
 

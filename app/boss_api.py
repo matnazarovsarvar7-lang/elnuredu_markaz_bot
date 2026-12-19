@@ -45,6 +45,7 @@ async def pay(req: web.Request) -> web.Response:
              "left": r["left"], "estimate": r["estimate"]} for r in data["rows"]]
     months = BP.valid_months(base)
     return web.json_response({"ok": True, "month": month, "title": BP.month_title(month), "closed": data["closed"],
+                              "period": data["period"],
                               "rows": rows, "total": data["total"], "paid": data["paid"], "left": data["left"],
                               "months": [{"m": m, "t": BP.month_title(m)} for m in months]},
                              headers={"Cache-Control": "no-store"})
