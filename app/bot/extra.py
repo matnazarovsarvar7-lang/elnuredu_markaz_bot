@@ -389,10 +389,20 @@ async def makeup_job(bot: Bot) -> None:
 
 
 # ================= ⭐ ota-onalar so'rovnomasi (har oy 20-sana) =================
+SURVEY_KEY = "survey_on"
+
+
+async def survey_enabled(s) -> bool:
+    row = await s.get(Setting, SURVEY_KEY)
+    return bool((row.value or {}).get("on", True)) if row else True
+
+
 async def survey_job(bot: Bot) -> None:
     month = f"{today():%Y-%m}"
     jobs = []
     async with Session() as s:
+        if not await survey_enabled(s):          # rahbar so'rovnomani o'chirgan
+            return
         enrs = (await s.execute(select(Enrollment).where(Enrollment.active).options(
             selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalars().all()
         for e in enrs:
@@ -453,8 +463,104 @@ async def survey_comment(m: Message, state: FSMContext, bot: Bot) -> None:
         await s.commit()
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
     await m.answer("Rahmat, fikringiz rahbarga yetkazildi.")
+    kb = IM(inline_keyboard=[[IB(text="✉️ Ota-onaga javob yozish", callback_data=f"svr:{row.id}")]])
     for b in bosses:
-        await send(bot, b, f"⭐ <b>Past baho ({row.score}/10)</b> · {g.name}\n{stu.full_name} ota-onasi: «{row.comment}»")
+        await send(bot, b, f"⭐ <b>Past baho ({row.score}/10)</b> · {g.name}\n{stu.full_name} ota-onasi: «{row.comment}»",
+                   reply_markup=kb)
+
+
+# ---------- so'rovnoma bo'yicha yozishma: rahbar ⇄ ota-ona (bot orqali, telefon raqamsiz) ----------
+class SvR(StatesGroup):
+    boss = State()
+    parent = State()
+
+
+async def _survey_parents(s, student_id: int) -> list[int]:
+    from app.db.models import Parent, StudentParent
+    return list(dict.fromkeys((await s.execute(select(Parent.tg_id).join(
+        StudentParent, StudentParent.parent_id == Parent.id).where(
+        StudentParent.student_id == student_id, Parent.tg_id.is_not(None)))).scalars()))
+
+
+@router.callback_query(F.data.startswith("svr:"))
+async def survey_reply_start(c: CallbackQuery, state: FSMContext) -> None:
+    rid = int(c.data.split(":")[1])
+    async with Session() as s:
+        who = await S.who_by_tg(s, c.from_user.id)
+        row = await s.get(SurveyAnswer, rid)
+        stu = await s.get(Student, row.student_id) if row else None
+    if not (who.staff and who.staff.current_role == "rahbar"):
+        await c.answer("Faqat rahbar.", show_alert=True)
+        return
+    if not row:
+        await c.answer("Topilmadi.", show_alert=True)
+        return
+    await state.set_state(SvR.boss)
+    await state.update_data(rid=rid)
+    await c.answer()
+    await c.message.answer(f"✉️ {stu.full_name} ota-onasiga javobingizni yozing (bot orqali boradi, sizning raqamingiz "
+                           "ko'rinmaydi). Bekor qilish: /start")
+
+
+@router.message(SvR.boss)
+async def survey_reply_send(m: Message, state: FSMContext, bot: Bot) -> None:
+    text = (m.text or "").strip()[:2000]
+    if len(text) < 2:
+        await m.answer("Javob matnini yozing.")
+        return
+    d = await state.get_data()
+    await state.clear()
+    async with Session() as s:
+        row = await s.get(SurveyAnswer, d["rid"])
+        g = await s.get(Group, row.group_id)
+        stu = await s.get(Student, row.student_id)
+        targets = await _survey_parents(s, row.student_id)
+        who = await S.who_by_tg(s, m.from_user.id)
+        await S.audit(s, who.staff, "sorovnoma_javob", student=stu.full_name, group=g.name, text=text[:300])
+        await s.commit()
+    kb = IM(inline_keyboard=[[IB(text="✍️ Rahbarga javob yozish", callback_data=f"svp:{row.id}")]])
+    sent = 0
+    for t in targets:
+        sent += bool(await send(bot, t, f"📩 <b>Markaz rahbaridan javob</b>\n{stu.full_name} · «{g.name}» bo'yicha "
+                                        f"fikringizga:\n\n{text}", reply_markup=kb))
+    await m.answer(f"✅ Javob yuborildi ({sent} ta ota-onaga)." if sent else
+                   "⚠️ Ota-ona botga ulanmagan yoki botni bloklagan — javob bormadi. Telefon orqali bog'laning.")
+
+
+@router.callback_query(F.data.startswith("svp:"))
+async def survey_parent_start(c: CallbackQuery, state: FSMContext) -> None:
+    rid = int(c.data.split(":")[1])
+    async with Session() as s:
+        row = await s.get(SurveyAnswer, rid)
+        ok = bool(row and c.from_user.id in await _survey_parents(s, row.student_id))
+    if not ok:
+        await c.answer("Topilmadi.", show_alert=True)
+        return
+    await state.set_state(SvR.parent)
+    await state.update_data(rid=rid)
+    await c.answer()
+    await c.message.answer("Javobingizni yozing — rahbarga boradi:")
+
+
+@router.message(SvR.parent)
+async def survey_parent_send(m: Message, state: FSMContext, bot: Bot) -> None:
+    text = (m.text or "").strip()[:2000]
+    if len(text) < 2:
+        await m.answer("Javob matnini yozing.")
+        return
+    d = await state.get_data()
+    await state.clear()
+    async with Session() as s:
+        row = await s.get(SurveyAnswer, d["rid"])
+        if not row or m.from_user.id not in await _survey_parents(s, row.student_id):
+            return
+        g = await s.get(Group, row.group_id)
+        stu = await s.get(Student, row.student_id)
+        bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
+    await m.answer("Rahmat, javobingiz rahbarga yetkazildi.")
+    kb = IM(inline_keyboard=[[IB(text="✉️ Ota-onaga javob yozish", callback_data=f"svr:{row.id}")]])
+    for b in bosses:
+        await send(bot, b, f"💬 <b>Ota-ona javobi</b> · {g.name}\n{stu.full_name} ota-onasi: «{text}»", reply_markup=kb)
 
 
 async def survey_avg(s, teacher_id: int, month: str) -> tuple[float | None, int]:

@@ -62,6 +62,7 @@ async def settings_menu(m: Message, state: FSMContext) -> None:
         [IB(text="🪙 Coin miqdorlari", callback_data="set:coins")],
         [IB(text="🏷 Narx toifalari", callback_data="set:tiers")],
         [IB(text="🏖 Dam olish kunlari", callback_data="hol:list")],
+        [IB(text="⭐ Ota-onalar so'rovnomasi", callback_data="set:survey")],
         [IB(text="📅 Oylik sanasi", callback_data="pday:menu")],
         [IB(text="🧾 O'zgarishlar tarixi", callback_data="set:audit:0")],
         [IB(text="💳 Moliyadagi xarajat puli", callback_data="set:petty")],
@@ -717,3 +718,61 @@ async def nums_set(m: Message, state: FSMContext) -> None:
         await S.audit(s, who.staff, "sozlama", key=parts[0], value=v)
         await s.commit()
     await m.answer(f"✅ {NUMS[parts[0]][0]}: {v:g}")
+
+
+# ---------- ⭐ ota-onalar so'rovnomasi: yoqish / o'chirish ----------
+def _survey_kb(on: bool) -> IM:
+    return IM(inline_keyboard=[[IB(text="⏸ O'chirish" if on else "▶️ Yoqish", callback_data=f"set:survey:{0 if on else 1}")]])
+
+
+def _survey_text(on: bool) -> str:
+    return ("⭐ <b>Ota-onalar so'rovnomasi</b>\n"
+            f"Holati: {'✅ yoqilgan' if on else '⏸ o' + chr(39) + 'chirilgan'}\n\n"
+            "Har oyning 20-sanasi 11:00 da ota-onalardan ustoz ishiga 1–10 baho so'raladi. 6 va undan past bahoda "
+            "ota-ona izoh yozadi, u sizga «✉️ Ota-onaga javob yozish» tugmasi bilan keladi.")
+
+
+@router.callback_query(F.data.startswith("set:survey"))
+async def survey_toggle(c: CallbackQuery) -> None:
+    from app.bot.extra import SURVEY_KEY, survey_enabled
+    if not await _boss(c.from_user.id):
+        await c.answer("Faqat rahbar.", show_alert=True)
+        return
+    parts = c.data.split(":")
+    async with Session() as s:
+        on = await survey_enabled(s)
+        if len(parts) > 2:
+            on = parts[2] == "1"
+            row = await s.get(Setting, SURVEY_KEY)
+            if row:
+                row.value = {"on": on}
+            else:
+                s.add(Setting(key=SURVEY_KEY, value={"on": on}))
+            who = await S.who_by_tg(s, c.from_user.id)
+            await S.audit(s, who.staff, "sorovnoma", on=on)
+            await s.commit()
+        low = await _survey_low(s)
+    kb = _survey_kb(on)
+    text = _survey_text(on)
+    if low:
+        text += "\n\n<b>Oxirgi past baholar</b> (javob yozish uchun bosing):"
+        for row, name, g in low:
+            text += f"\n• {row.score}/10 · {g} · {name}: «{(row.comment or '')[:60]}»"
+            kb.inline_keyboard.append([IB(text=f"✉️ {name} ota-onasiga javob", callback_data=f"svr:{row.id}")])
+    await c.answer("Saqlandi" if len(parts) > 2 else None)
+    if len(parts) > 2:
+        await c.message.edit_text(text, reply_markup=kb)
+    else:
+        await c.message.answer(text, reply_markup=kb)
+
+
+async def _survey_low(s) -> list:
+    """Oxirgi 2 oydagi izohli past baholar (≤6)."""
+    from app.db.models import Group, Student, SurveyAnswer
+    m0 = today().replace(day=1) - timedelta(days=1)
+    rows = (await s.execute(select(SurveyAnswer, Student.full_name, Group.name)
+                            .join(Student, Student.id == SurveyAnswer.student_id).join(Group, Group.id == SurveyAnswer.group_id)
+                            .where(SurveyAnswer.score <= 6, SurveyAnswer.comment.is_not(None),
+                                   SurveyAnswer.month >= f"{m0:%Y-%m}")
+                            .order_by(SurveyAnswer.id.desc()).limit(10))).all()
+    return [(r, n, g) for r, n, g in rows]

@@ -129,3 +129,55 @@ async def test_payroll_excel_report(env):
     wb = load_workbook(io.BytesIO(data))
     assert wb.sheetnames == ["Xulosa", "Xodimlar", "Tafsilot"]
     assert any("Ustoz" == (r[0].value) for r in wb["Xodimlar"].iter_rows(min_row=2))
+
+
+async def test_survey_toggle_and_reply(env, monkeypatch):
+    sess, ids = env
+    from types import SimpleNamespace as NS
+    from app.bot import extra as X
+    from app.db.models import Parent, StudentParent, SurveyAnswer, Setting
+    async with sess() as s:
+        e = await s.get(Enrollment, ids["e"])
+        par = Parent(full_name="Ota", phone="+998900001111", tg_id=77)
+        s.add(par); await s.flush()
+        s.add(StudentParent(student_id=e.student_id, parent_id=par.id))
+        row = SurveyAnswer(month="2026-12", student_id=e.student_id, group_id=ids["g"], teacher_id=ids["tea"], score=2,
+                           comment="Insof")
+        s.add(row); await s.commit(); rid = row.id
+        assert await X.survey_enabled(s)
+        s.add(Setting(key=X.SURVEY_KEY, value={"on": False})); await s.commit()
+        assert not await X.survey_enabled(s)
+    bot = Bot()
+    await X.survey_job(bot)
+    assert not bot.sent                                                              # o'chirilgan — yuborilmaydi
+
+    class St:
+        def __init__(self): self.d, self.st = {}, None
+        async def set_state(self, x): self.st = x
+        async def update_data(self, **kw): self.d.update(kw)
+        async def get_data(self): return self.d
+        async def clear(self): self.st = None
+
+    class Msg:
+        def __init__(self, tg, text=""): self.from_user, self.text, self.out = NS(id=tg), text, []
+        async def answer(self, t, **kw): self.out.append(t)
+
+    class CB:
+        def __init__(self, data, tg): self.data, self.from_user, self.message, self.alerts = data, NS(id=tg), Msg(tg), []
+        async def answer(self, t=None, **kw): self.alerts.append(t)
+
+    st = St()
+    c = CB(f"svr:{rid}", 34)
+    await X.survey_reply_start(c, st)
+    assert c.alerts == ["Faqat rahbar."] and st.st is None                           # o'qituvchi javob yozolmaydi
+    await X.survey_reply_start(CB(f"svr:{rid}", 32), st)
+    m = Msg(32, "Assalomu alaykum, ustoz bilan gaplashdim.")
+    await X.survey_reply_send(m, st, bot)
+    assert any(t == 77 and "ustoz bilan gaplashdim" in x for t, x in bot.sent) and "yuborildi" in m.out[0]
+    bot.sent.clear()
+    st2 = St()
+    await X.survey_parent_start(CB(f"svp:{rid}", 999), st2)
+    assert st2.st is None                                                            # begona javob yozolmaydi
+    await X.survey_parent_start(CB(f"svp:{rid}", 77), st2)
+    await X.survey_parent_send(Msg(77, "Rahmat"), st2, bot)
+    assert any(t == 32 and "Rahmat" in x for t, x in bot.sent)
