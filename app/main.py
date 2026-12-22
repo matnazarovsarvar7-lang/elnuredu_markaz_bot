@@ -10,6 +10,7 @@ from app.bot.payments import router as pay_router
 from app.bot.edit import router as edit_router
 from app.bot.manage import router as manage_router
 from app.bot.holidays import router as holidays_router
+from app.bot.att_full import router as att_full_router
 from app.bot.leads import router as leads_router
 from app.bot.register import router as register_router
 from app.bot.homework import router as homework_router
@@ -191,6 +192,7 @@ async def main() -> None:
     dp.include_router(pay_router)
     dp.include_router(manage_router)
     dp.include_router(holidays_router)
+    dp.include_router(att_full_router)
     dp.include_router(coach_router)
     dp.include_router(leads_router)
     dp.include_router(register_router)

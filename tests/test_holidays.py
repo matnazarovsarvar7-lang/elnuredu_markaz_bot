@@ -181,3 +181,25 @@ async def test_survey_toggle_and_reply(env, monkeypatch):
     await X.survey_parent_start(CB(f"svp:{rid}", 77), st2)
     await X.survey_parent_send(Msg(77, "Rahmat"), st2, bot)
     assert any(t == 32 and "Rahmat" in x for t, x in bot.sent)
+
+
+async def test_full_attendance_month(env):
+    sess, ids = env
+    from app.bot.att_full import full_attendance, render
+    from app.db.models import Attendance, Lesson
+    async with sess() as s:
+        e1 = await s.get(Enrollment, ids["e"])
+        st2 = Student(full_name="Bobur Karimov"); s.add(st2); await s.flush()
+        e2 = Enrollment(student_id=st2.id, group_id=ids["g"], join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1))
+        s.add(e2); await s.flush()
+        for i, d in enumerate((date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3))):
+            les = Lesson(group_id=ids["g"], date=d); s.add(les); await s.flush()
+            s.add(Attendance(lesson_id=les.id, enrollment_id=e1.id, mark="l" if i == 0 else "k"))
+            s.add(Attendance(lesson_id=les.id, enrollment_id=e2.id, mark="y" if i == 1 else "k"))
+        await s.commit()
+        d = await full_attendance(s, 2026, 12)
+        assert d["total"] == 1 and d["checked"] == 2 and d["strict"] == 0
+        (g, rows), = d["groups"]
+        assert rows == [{"name": "Ali Valiyev", "n": 3, "late": 1}]
+        assert "Ali Valiyev" in render(d, 2026, 12) and "Bobur" not in render(d, 2026, 12)
+        assert (await full_attendance(s, 2026, 11))["total"] == 0

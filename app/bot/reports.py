@@ -35,7 +35,8 @@ def report_kb() -> IM:
     return IM(inline_keyboard=[
         [IB(text="📋 Bugungi to'lovlar", callback_data="rpd:0"), IB(text="📋 Kecha", callback_data="rpd:1")],
         [IB(text="📥 Excel: bugun", callback_data="rpx:d"), IB(text="📥 Excel: shu oy", callback_data="rpx:m")],
-        [IB(text="📥 Excel: o'tgan oy", callback_data="rpx:p"), IB(text="📥 Excel: boshqa davr", callback_data="rpx:x")]])
+        [IB(text="📥 Excel: o'tgan oy", callback_data="rpx:p"), IB(text="📥 Excel: boshqa davr", callback_data="rpx:x")],
+        [IB(text="✅ 100% davomat (oyma-oy)", callback_data="afm:menu")]])
 
 
 async def _boss(tg: int) -> bool:
