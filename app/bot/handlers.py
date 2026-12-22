@@ -9,7 +9,7 @@ from aiogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, ForceReply, Message
 from sqlalchemy.orm import selectinload
 
 from app.bot import keyboards as K
@@ -375,14 +375,15 @@ async def notify_absent(bot: Bot, lesson_id: int) -> None:
             items.append((a.id, e.student.full_name, phones))
         admins = [x.tg_id for x in await S.staff_with_role(s, "admin") if x.tg_id]
     for aid, name, phones in items:
-        kb = IM(inline_keyboard=[[IB(text=v, callback_data=f"ab:{aid}:{k}")] for k, v in REASONS.items()])
+        kb = IM(inline_keyboard=[[IB(text=v, callback_data=f"ab:{aid}:{k}")] for k, v in REASONS.items()]
+                + [[IB(text=f"✍️ {name.split()[0]} uchun izoh yozish", callback_data=f"abn:{aid}")]])
         for adm in admins:
             await send(bot, adm, f"📞 Darsga kelmadi: <b>{name}</b>\n{g.name} · {les.date:%d.%m}\nTel: {phones}\n"
                                  "Qo'ng'iroq qilib, sababini tanlang" + (" (bugun 20:00 gacha):" if les.date == datetime.now().date() else ":"), reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("ab:"))
-async def absent_reason(c: CallbackQuery) -> None:
+async def absent_reason(c: CallbackQuery, state: FSMContext) -> None:
     from app.db.models import Attendance
     _, aid, code = c.data.split(":")
     async with Session() as s:
@@ -391,23 +392,55 @@ async def absent_reason(c: CallbackQuery) -> None:
         who = await S.who_by_tg(s, c.from_user.id)
         await S.audit(s, who.staff, "kelmadi_sabab", attendance_id=a.id, reason=REASONS[code])
         await s.commit()
-    await c.message.edit_text(c.message.html_text.split("\nQo'ng'iroq")[0] + f"\nSabab: <b>{REASONS[code]}</b> ✅",
+    await c.message.edit_text(c.message.html_text.split("\nQo'ng'iroq")[0].split("\nSabab:")[0]
+                              + f"\nSabab: <b>{REASONS[code]}</b> ✅",
                               reply_markup=IM(inline_keyboard=[[IB(text="✍️ Izoh yozish", callback_data=f"abn:{aid}")]]))
+    if code == "boshqa":                           # «Boshqa» — izohsiz tushunarsiz: darhol izoh so'raymiz
+        await _ask_note(c, state, int(aid))
+
+
+async def _absent_who(aid: int) -> str:
+    from app.db.models import Attendance, Enrollment, Group as _G
+    async with Session() as s:
+        a = await s.get(Attendance, aid)
+        if not a:
+            return ""
+        e = await s.get(Enrollment, a.enrollment_id, options=[selectinload(Enrollment.student)])
+        les = await s.get(Lesson, a.lesson_id)
+        g = await s.get(_G, les.group_id)
+        return f"{e.student.full_name} · {g.name} · {les.date:%d.%m}"
+
+
+async def _ask_note(c: CallbackQuery, state: FSMContext, aid: int) -> None:
+    """Izoh so'rovi aniq o'quvchiga bog'lanadi: so'rov xabari va kartaning o'ziga «javob» (reply) qilib yozilsa — o'sha
+    o'quvchiga saqlanadi. Bir nechta karta ochiq bo'lsa ham adashmaydi."""
+    who = await _absent_who(aid)
+    d = await state.get_data()
+    links = dict(d.get("ab_links") or {})
+    prompt = await c.message.answer(
+        f"✍️ <b>{who}</b>\nShu o'quvchi uchun izohni yozing (qo'ng'iroqda nima dedi?). "
+        "Masalan: <i>2 kun kasal, dushanba keladi</i>",
+        reply_markup=ForceReply(input_field_placeholder=f"Izoh: {who.split(' · ')[0]}"[:64]))
+    links[str(prompt.message_id)] = aid
+    links[str(c.message.message_id)] = aid
+    await state.set_state(AbNote.text)
+    await state.update_data(aid=aid, ab_links=links)
 
 
 @router.callback_query(F.data.startswith("abn:"))
 async def absent_note_ask(c: CallbackQuery, state: FSMContext) -> None:
-    await state.set_state(AbNote.text)
-    await state.update_data(aid=int(c.data.split(":")[1]))
     await c.answer()
-    await c.message.answer("✍️ Izohni yozing (qo'ng'iroqda nima dedi?). Masalan: <i>2 kun kasal, dushanba keladi</i>")
+    await _ask_note(c, state, int(c.data.split(":")[1]))
 
 
 @router.message(AbNote.text, F.text, ~F.text.startswith("/"))
 async def absent_note_save(m: Message, state: FSMContext) -> None:
     from app.db.models import Attendance
-    aid = (await state.get_data()).get("aid")
-    await state.clear()
+    d = await state.get_data()
+    links = d.get("ab_links") or {}
+    rep = m.reply_to_message
+    aid = links.get(str(rep.message_id)) if rep else None
+    aid = aid or d.get("aid")                        # javob (reply) qilinmagan bo'lsa — oxirgi so'ralgan o'quvchi
     note = " ".join((m.text or "").split())[:300]
     async with Session() as s:
         a = await s.get(Attendance, aid)
@@ -417,7 +450,12 @@ async def absent_note_save(m: Message, state: FSMContext) -> None:
         who = await S.who_by_tg(s, m.from_user.id)
         await S.audit(s, who.staff, "kelmadi_izoh", attendance_id=aid)
         await s.commit()
-    await m.answer(f"✅ Izoh saqlandi: {note}")
+    rest = {k: v for k, v in links.items() if v != aid}
+    if rest:                                          # boshqa ochiq izoh so'rovlari qoladi
+        await state.update_data(ab_links=rest, aid=list(rest.values())[-1])
+    else:
+        await state.clear()
+    await m.answer(f"✅ Izoh saqlandi — <b>{await _absent_who(aid)}</b>:\n{note}")
 
 
 async def submit_attendance(bot: Bot, tg: int, lid: int, marks: dict[int, str]) -> dict:

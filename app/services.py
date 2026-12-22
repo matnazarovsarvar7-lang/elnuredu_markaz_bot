@@ -409,7 +409,8 @@ class MonthStatus:
     waived: bool = False        # «kelmadi» qoidasi: to'lov hisoblanmagan (pastga qarang)
     wn: tuple[int, int] | None = None   # waived bo'lsa: (kelgan, kelmagan) darslar soni
     base: int = 0               # «kelmagan» qoidasisiz to'lanishi kerak summa (waived bo'lsa ham to'lov qabul qilish uchun)
-    by_att: tuple[int, int] | None = None   # «faqat kelgan kunlari uchun» yoqilgan: (kelgan darslar, oydagi darslar)
+    by_att: tuple[int, int, int] | None = None   # «faqat kelgan kunlari uchun»: (kelgan, oydagi darslar, hali o'tilmagan darslar)
+    forgiven: bool = False      # rahbar/moliya qarori: shu oy to'lovdan kechilgan (0 so'm)
 
     @property
     def debt(self) -> int:
@@ -422,6 +423,8 @@ class MonthStatus:
             return "qarz", ""
         if self.paid > 0:
             return "paid", ""
+        if self.forgiven:
+            return "free", "Bu oy to'lovdan kechilgan (rahbar/moliya qarori)"
         if self.waived:
             a, b = self.wn or (0, 0)
             return "free", f"Shu oyda {a} ta darsga keldi, {b} ta darsga kelmadi — to'lov hisoblanmagan. Agar u qatnashayotgan bo'lsa, davomatni tekshiring"
@@ -549,10 +552,16 @@ async def _cap_transfer(s: AsyncSession, enr: Enrollment, fee: int, gross: int, 
 
 async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) -> MonthStatus:
     fee = await enrollment_fee(s, enr, year, month)
+    mode = await fee_mode(s, enr.id, year, month)
+    if mode == "zero":                                   # shu oy to'lovdan kechilgan
+        paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
+        return MonthStatus(enr, 0, 0, paid, forgiven=True)
     gross = month_due(fee, enr.join_date, year, month, enr.group.days)
     if gross and (year, month) == (enr.join_date.year, enr.join_date.month):
         gross = await _cap_transfer(s, enr, fee, gross, year, month)
     periods = await freezes_for(s, enr, only_fee=True)
+    if mode == "full":                                   # muzlatish bu oy hisobga olinmaydi — to'liq summa
+        periods = [p for p in periods if p.group_id]
     until = enr.left_date if enr.left_date and (enr.left_date.year, enr.left_date.month) == (year, month) else None
     if gross and (periods or until):
         keep, total = _frozen_share(enr, year, month, periods, until)
@@ -567,11 +576,22 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     if gross and await att_pay_on(s, enr.id, year, month):
         # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar
         from app.logic.calendar import lesson_dates
-        n_all = len(lesson_dates(year, month, enr.group.days))
+        days = lesson_dates(year, month, enr.group.days)
+        n_all = len(days)
         att, _ = await attendance_in_month(s, enr.id, year, month)
+        # hali o'tilmagan darslar (bugundan keyin yoki bugun, davomati belgilanmagan): o'quvchi faol bo'lsa — ular ham
+        # hisoblanadi (keladi deb). Kelmagani belgilangach — o'zi ayriladi.
+        future = 0
+        if enr.active and not until:
+            marked = set((await s.execute(select(Lesson.date).join(Attendance, Attendance.lesson_id == Lesson.id).where(
+                Attendance.enrollment_id == enr.id, Attendance.mark.is_not(None),
+                Lesson.date >= date(year, month, 1)))).scalars())
+            td = today()
+            future = sum(1 for d in days if d >= td and d >= enr.join_date and d not in marked
+                         and not any(p.start <= d <= p.end for p in periods))
         if n_all:
-            gross = min(gross, round_to(fee * att / n_all))
-            by_att = (att, n_all)
+            gross = min(gross, round_to(fee * (att + future) / n_all))
+            by_att = (att, n_all, future)
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
     base = payable
@@ -586,6 +606,31 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     return MonthStatus(enr, gross, payable, paid, waived, wn, base, by_att)
 
 
+def fee_mode_key(eid: int, year: int, month: int) -> str:
+    return f"feemode_{eid}_{year:04d}-{month:02d}"
+
+
+async def fee_mode(s: AsyncSession, eid: int, year: int, month: int) -> str | None:
+    """Shu oy uchun qo'lda qaror: «zero» — kechildi (0), «full» — muzlatishsiz to'liq; None — odatdagi.
+    «Faqat kelgan kunlari» alohida (att_pay_on)."""
+    row = await s.get(Setting, fee_mode_key(eid, year, month))
+    return (row.value or {}).get("mode") if row else None
+
+
+async def set_fee_decision(s: AsyncSession, actor: Staff, enr: Enrollment, year: int, month: int, mode: str) -> None:
+    """Muzlatilgan o'quvchi oyi bo'yicha qaror: zero (0 so'm) | att (faqat kelgan kunlari) | full (to'liq) | auto (odatdagi)."""
+    for key in (fee_mode_key(enr.id, year, month), att_pay_key(enr.id, year, month)):
+        row = await s.get(Setting, key)
+        if row:
+            await s.delete(row)
+    await s.flush()
+    if mode in ("zero", "full"):
+        s.add(Setting(key=fee_mode_key(enr.id, year, month), value={"mode": mode, "by": actor.id if actor else None}))
+    elif mode == "att":
+        s.add(Setting(key=att_pay_key(enr.id, year, month), value={"by": actor.id if actor else None}))
+    await audit(s, actor, "oy_tolov_qarori", enrollment=enr.id, month=f"{year:04d}-{month:02d}", mode=mode)
+
+
 def att_pay_key(eid: int, year: int, month: int) -> str:
     return f"attpay_{eid}_{year:04d}-{month:02d}"
 
@@ -596,13 +641,7 @@ async def att_pay_on(s: AsyncSession, eid: int, year: int, month: int) -> bool:
 
 
 async def set_att_pay(s: AsyncSession, actor: Staff, enr: Enrollment, year: int, month: int, on: bool) -> None:
-    key = att_pay_key(enr.id, year, month)
-    row = await s.get(Setting, key)
-    if on and not row:
-        s.add(Setting(key=key, value={"by": actor.id if actor else None}))
-    elif not on and row:
-        await s.delete(row)
-    await audit(s, actor, "kelgan_kunlar_tolov", enrollment=enr.id, month=f"{year:04d}-{month:02d}", on=on)
+    await set_fee_decision(s, actor, enr, year, month, "att" if on else "auto")
 
 
 DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyabr va oldingi) qarzlar o'chirilgan, hisoblanmaydi

@@ -225,6 +225,31 @@ def _month_bounds(month: str) -> tuple[date, date]:
     return date(y, m, 1), date(y, m, monthrange(y, m)[1])
 
 
+POINTS_LEAD_DAYS = 2      # oylik sanasidan shuncha kun oldin xodimga ballar yuboriladi; shu kundan ballar keyingi oyga
+
+
+def points_cut(month: str) -> date | None:
+    """Oylik sanasi tanlangan oyda: ballar yuboriladigan kun (oylik sanasidan 2 kun oldin). Shu kundan boshlab
+    yozilgan jarima/bonus ballari keyingi oyga o'tadi. Eski tartibda (oy oxiri) — None."""
+    if not payday_rule(month):
+        return None
+    y, m = map(int, month.split("-"))
+    return close_moment(y, m).date() - timedelta(days=POINTS_LEAD_DAYS)
+
+
+def points_window(month: str) -> tuple[date, date]:
+    """Ballar davri [d1, d2]: oldingi oyning kesish kunidan — shu oy kesish kunidan bir kun oldingacha
+    (oylik sanasi tanlanmagan oylarda — kalendar oy)."""
+    d1, d2 = _month_bounds(month)
+    cut = points_cut(month)
+    if cut:
+        d2 = cut - timedelta(days=1)
+    pcut = points_cut(prev_month(month))
+    if pcut:
+        d1 = pcut
+    return d1, d2
+
+
 async def _att_rates(s, group_ids: list[int], d1: date, d2: date) -> tuple[float | None, float | None]:
     if not group_ids:
         return None, None
@@ -274,7 +299,7 @@ async def penalties(s, st: Staff, role: str, d1: date, d2: date) -> int:
 async def kpi_points(s, st: Staff, role: str, month: str, running: bool = False) -> tuple[int, list[str]]:
     """Bonus ballari (8-bo'lim jadvali bo'yicha). running=True — oy davomida ko'rsatish uchun: «hech narsa yomon bo'lmadi» turidagi
     bonuslar (jarimasiz oy, farq yo'q va h.k.) oy yakunida beriladi, oy boshida ma'lumot yo'qligi uchun ball berilmaydi."""
-    d1, d2 = _month_bounds(month)
+    d1, d2 = points_window(month)
     pen = await penalties(s, st, role, d1, d2)
     pts, why = 0, []
 
@@ -337,7 +362,7 @@ async def kpi_points(s, st: Staff, role: str, month: str, running: bool = False)
         from app import services as S
         enrs = (await s.execute(select(Enrollment).where(Enrollment.active, Enrollment.discount_kind.not_in(("ijtimoiy", "qarindosh")))
                                 .options(selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalars().all()
-        y, m = d1.year, d1.month
+        y, m = map(int, month.split("-"))
         early, payable, debt = 0, 0, 0
         for e in enrs:
             stt = await S.month_status(s, e, y, m)

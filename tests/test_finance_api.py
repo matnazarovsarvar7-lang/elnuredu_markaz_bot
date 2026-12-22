@@ -325,9 +325,10 @@ async def test_pay_only_attended_lessons(cli, monkeypatch):
     r = await _p(cli, "/o/api/fin/attpay", 31, eid=eid, on=True)
     assert r["ok"]
     p = (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]
-    from app.logic.calendar import lessons_in_month
-    n = lessons_in_month(2026, 12, "har")
-    assert p["by_att"] == [2, n] and p["payable"] < full
+    from app.logic.calendar import lesson_dates
+    days = lesson_dates(2026, 12, "har")
+    future = sum(1 for d in days if d >= date(2026, 12, 10))              # S.today() testda 10-dekabr; o'quvchi faol
+    assert p["by_att"] == [2, len(days), future] and p["payable"] < full
     assert any(c == 32 and "faqat kelgan" in t for c, t in cli.bot.sent)                      # rahbarga xabar
     assert (await _p(cli, "/o/api/fin/attpay", 31, eid=eid, on=False))["ok"]
     assert (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]["payable"] == full

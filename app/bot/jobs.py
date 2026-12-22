@@ -186,6 +186,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     from app.bot.salary import payroll_job, negative_notice
     from app.bot.finance import petty_reminder, printer_reminder
     sch.add_job(payroll_job, "cron", minute=1, args=[bot])
+    from app.bot.prepay import prepay_job
+    sch.add_job(prepay_job, "cron", hour=10, minute=5, args=[bot])
     sch.add_job(negative_notice, "cron", day=25, hour=10, minute=15, args=[bot])
     sch.add_job(petty_reminder, "cron", day=1, hour=9, minute=0, args=[bot])
     from app.bot.funds import distribution_job, month_end_reminders

@@ -203,3 +203,125 @@ async def test_full_attendance_month(env):
         assert rows == [{"name": "Ali Valiyev", "n": 3, "late": 1}]
         assert "Ali Valiyev" in render(d, 2026, 12) and "Bobur" not in render(d, 2026, 12)
         assert (await full_attendance(s, 2026, 11))["total"] == 0
+
+
+async def test_points_window_with_payday(monkeypatch):
+    monkeypatch.setattr(PR, "_PAYDAY", [("2026-12", 28)])
+    assert PR.points_cut("2026-12") == date(2026, 12, 26)
+    assert PR.points_window("2026-12") == (date(2026, 12, 1), date(2026, 12, 25))     # noyabr — eski tartib
+    assert PR.points_window("2027-01") == (date(2026, 12, 26), date(2027, 1, 25))     # 26-dekabrdan — yanvarga
+    monkeypatch.setattr(PR, "_PAYDAY", [])
+    assert PR.points_window("2026-12") == (date(2026, 12, 1), date(2026, 12, 31))
+
+
+async def test_frozen_decisions_and_points_confirm(env, monkeypatch):
+    sess, ids = env
+    from types import SimpleNamespace as NS
+    from sqlalchemy.orm import selectinload
+    from app.bot import prepay as PP
+    from app.db.models import Freeze, Setting
+    async with sess() as s:
+        s.add(Freeze(enrollment_id=ids["e"], start=date(2026, 12, 19), end=date(2026, 12, 21), reason="3 dars kelmadi",
+                     recalc="kutilmoqda"))
+        await s.commit()
+        items = await PP.frozen_in_month(s, 2026, 12)
+        assert [e.id for e, _ in items] == [ids["e"]]
+        assert not await PP.frozen_in_month(s, 2026, 11)
+
+    async def status():
+        async with sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.id == ids["e"]).options(
+                selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+            return await S.month_status(s, e, 2026, 12)
+    base = await status()
+
+    class Msg:
+        def __init__(self): self.html_text, self.edited = "", None
+        async def edit_text(self, t, **kw): self.edited = t
+        async def answer(self, t, **kw): pass
+
+    class CB:
+        def __init__(self, data, tg): self.data, self.from_user, self.message, self.alerts = data, NS(id=tg), Msg(), []
+        async def answer(self, t=None, **kw): self.alerts.append(t)
+
+    c = CB(f"fzd:{ids['e']}:2026-12:z", 34)
+    await PP.decide(c)
+    assert c.alerts == ["Faqat moliya va rahbar."]
+    await PP.decide(CB(f"fzd:{ids['e']}:2026-12:z", 32))
+    z = await status()
+    assert z.payable == 0 and z.forgiven and z.state[0] == "free"
+    await PP.decide(CB(f"fzd:{ids['e']}:2026-12:f", 32))
+    f = await status()
+    assert f.payable >= base.payable and not f.forgiven
+    await PP.decide(CB(f"fzd:{ids['e']}:2026-12:a", 32))
+    a = await status()
+    assert a.by_att is not None
+    await PP.decide(CB(f"fzd:{ids['e']}:2026-12:u", 32))
+    assert (await status()).payable == base.payable
+    # xodim ballari: faqat o'zi tasdiqlaydi
+    c = CB(f"pok:{ids['tea']}:2026-12", 32)
+    await PP.points_ok(c)
+    assert c.alerts == ["Bu sizning ballaringiz emas."]
+    await PP.points_ok(CB(f"pok:{ids['tea']}:2026-12", 34))
+    async with sess() as s:
+        assert await s.get(Setting, f"ptsok_{ids['tea']}_2026-12")
+        assert await PP.confirmed_count(s, "2026-12") == (1, 1)
+    bot = Bot()
+    monkeypatch.setattr(PR, "_PAYDAY", [("2026-12", 28)])
+    assert await PP.send_points(bot, "2026-12") == 1
+    assert any(t == 34 and "ballaringiz" in x and "26.12" in x for t, x in bot.sent)
+
+
+async def test_absent_note_goes_to_right_student(env):
+    sess, ids = env
+    from types import SimpleNamespace as NS
+    from app.bot import handlers as HD
+    from app.db.models import Attendance, Lesson
+    async with sess() as s:
+        st2 = Student(full_name="Bobur Karimov"); s.add(st2); await s.flush()
+        e2 = Enrollment(student_id=st2.id, group_id=ids["g"], join_date=date(2026, 11, 1), registered_at=date(2026, 11, 1))
+        s.add(e2); await s.flush()
+        les = Lesson(group_id=ids["g"], date=date(2026, 12, 21)); s.add(les); await s.flush()
+        a1 = Attendance(lesson_id=les.id, enrollment_id=ids["e"], mark="y")
+        a2 = Attendance(lesson_id=les.id, enrollment_id=e2.id, mark="y")
+        s.add_all([a1, a2]); await s.commit()
+        aid1, aid2 = a1.id, a2.id
+
+    class St:
+        def __init__(self): self.d, self.st = {}, None
+        async def set_state(self, x): self.st = x
+        async def update_data(self, **kw): self.d.update(kw)
+        async def get_data(self): return dict(self.d)
+        async def clear(self): self.d, self.st = {}, None
+
+    mid = iter(range(100, 200))
+
+    class Msg:
+        def __init__(self, tg=32, text="", reply=None, message_id=None):
+            self.from_user, self.text, self.reply_to_message, self.out = NS(id=tg), text, reply, []
+            self.message_id = message_id or next(mid)
+        async def answer(self, t, **kw):
+            self.out.append(t)
+            return NS(message_id=next(mid), text=t)
+
+    class CB:
+        def __init__(self, data, card): self.data, self.message, self.from_user = data, card, NS(id=32)
+        async def answer(self, *a, **kw): pass
+
+    st = St()
+    card1, card2 = Msg(message_id=1), Msg(message_id=2)
+    await HD.absent_note_ask(CB(f"abn:{aid1}", card1), st)
+    p1 = st.d["ab_links"]
+    prompt1 = next(int(k) for k, v in p1.items() if v == aid1 and int(k) != 1)
+    await HD.absent_note_ask(CB(f"abn:{aid2}", card2), st)          # ikkinchi karta ham ochildi
+    assert "Ali Valiyev" in card1.out[0] and "Bobur" in card2.out[0]
+    m = Msg(text="Telefon o'chirilgan", reply=NS(message_id=prompt1))  # birinchisiga «javob» qilib yozildi
+    await HD.absent_note_save(m, st)
+    async with sess() as s:
+        assert (await s.get(Attendance, aid1)).absence_note == "Telefon o'chirilgan"
+        assert (await s.get(Attendance, aid2)).absence_note is None
+    assert "Ali Valiyev" in m.out[0]
+    m2 = Msg(text="Kasal")                                            # reply'siz — qolgan ochiq so'rov (Bobur)
+    await HD.absent_note_save(m2, st)
+    async with sess() as s:
+        assert (await s.get(Attendance, aid2)).absence_note == "Kasal"

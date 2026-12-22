@@ -575,6 +575,11 @@ async def close_and_report(bot: Bot, month: str) -> None:
             winners = await year_prizes(s, month, prs)
             if winners:
                 rep += "\n\n🏆 <b>Yil g'oliblari</b>\n" + "\n".join(winners)
+        if PR.payday_rule(month):
+            from app.bot.prepay import confirmed_count
+            ok, total = await confirmed_count(s, month)
+            rep += (f"\n\n📊 Ballarni tasdiqlagan xodimlar: {ok}/{total}"
+                    + (" (qolganlariniki avtomatik qabul qilindi)" if ok < total else ""))
         fines = sum(pr.penalty or 0 for pr in prs)
         if fines:                      # oylikdan ushlangan jarimalar yillik fondga (1-sanadagi taqsimotda)
             rep += f"\n\nUshlangan jarimalar yillik fondga o'tadi: {S.fmt_som(fines)}"
