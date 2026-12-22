@@ -3,6 +3,7 @@
 POST /o/api/fin/find    — {init, q}: o'quvchi qidirish (ism + guruh + ota-ona tel. oxirgi 4 raqami, to'liq telefon yo'q)
 POST /o/api/fin/student — {init, sid}: shu oydagi qarz, guruhlar bo'yicha; ketgan guruhdan eski qarz
 POST /o/api/fin/join    — {init, eid, date}: guruhga qo'shilgan sanani tuzatish (oy hisobi shu sanadan; masalan oy boshidan)
+POST /o/api/fin/attpay  — {init, eid, on}: shu oy to'lovi faqat kelgan kunlari uchun (yoki odatdagiga qaytarish)
 POST /o/api/fin/pay     — {init, sid, eid?, amount, method}: `payments.enter_payment` (naqd/rahbar kartasi — tasdiq;
                           moliyaning kartasi — rahbar tasdig'iga). Takroriy bosishdan himoya (60 soniya).
 POST /o/api/fin/pay/undo — {init, pid}: o'z to'lovini 15 daqiqa ichida bekor qilish (`payments.undo_own_payment`)
@@ -137,7 +138,8 @@ async def student(req: web.Request) -> web.Response:
             e = p.enrollment
             mid = (e.join_date.year, e.join_date.month) == (t.year, t.month) and e.join_date.day > 1
             join_info[e.id] = {"join": f"{e.join_date:%d.%m.%Y}", "join_iso": e.join_date.isoformat(),
-                               "mid": mid, "fee": await S.enrollment_fee(s, e, t.year, t.month)}
+                               "mid": mid, "fee": await S.enrollment_fee(s, e, t.year, t.month),
+                               "by_att": list(p.by_att) if p.by_att else None}
         await s.commit()
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
@@ -197,6 +199,38 @@ async def set_join(req: web.Request) -> web.Response:
         await send(req.app["bot"], b, f"📅 {stu.full_name} · {g.name}: qo'shilgan sana {old:%d.%m.%Y} → {new:%d.%m.%Y} "
                                       f"({actor}). Shu oy qarzi endi: {S.fmt_som(sd.debt)}.")
     return web.json_response({"ok": True, "debt": sd.debt})
+
+
+async def att_pay(req: web.Request) -> web.Response:
+    """{eid, on}: shu oy to'lovini faqat kelgan kunlari bo'yicha hisoblash (moliya, rahbar). Moliya qilsa — rahbarga xabar."""
+    from sqlalchemy.orm import selectinload
+    from app.bot.notify import send
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    try:
+        eid = int(d.get("eid"))
+    except (TypeError, ValueError):
+        return OA._err("Guruh topilmadi", 404)
+    on = bool(d.get("on"))
+    t = F._today()
+    async with OA.Session() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.id == eid)
+                             .options(selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one_or_none()
+        if not e:
+            return OA._err("Guruh topilmadi", 404)
+        st = (await S.who_by_tg(s, tg)).staff
+        await S.set_att_pay(s, st, e, t.year, t.month, on)
+        await s.commit()
+        ms = await S.month_status(s, e, t.year, t.month)
+        sd = await S.student_debt(s, e.student_id, t.year, t.month)
+        bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id and x.tg_id != tg] if role != "rahbar" else []
+        name, gname, actor = e.student.full_name, e.group.name, st.full_name
+    for b in bosses:
+        await send(req.app["bot"], b, f"💵 {name} · {gname}: {t:%m.%Y} to'lovi "
+                                      + ("faqat kelgan kunlari uchun hisoblanadi" if on else "odatdagi hisobga qaytarildi")
+                                      + f" ({actor}). Bu oy: {S.fmt_som(ms.payable)}.")
+    return web.json_response({"ok": True, "debt": sd.debt, "payable": ms.payable})
 
 
 async def pay(req: web.Request) -> web.Response:
@@ -437,6 +471,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/find", find)
     app.router.add_post("/o/api/fin/student", student)
     app.router.add_post("/o/api/fin/join", set_join)
+    app.router.add_post("/o/api/fin/attpay", att_pay)
     app.router.add_post("/o/api/fin/take", boss_take)
     app.router.add_post("/o/api/fin/pays", pays)
     app.router.add_post("/o/api/fin/pay", pay)

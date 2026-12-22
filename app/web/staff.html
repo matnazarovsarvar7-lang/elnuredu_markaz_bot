@@ -429,6 +429,15 @@ async function pyOpen(sid) {
 }
 function pyPick(eid, amount, incl) { PY.sel.eid = eid; PY.sel.incl = !!incl; PY.sel.amount = String(amount); render(); }
 function pyAmt(v) { PY.sel.amount = v.replace(/\D/g, ''); const b = document.getElementById('pyc'); if (b) b.textContent = PY.sel.amount ? som(+PY.sel.amount) + ' — qanday to‘landi?' : 'Summani yozing'; }
+function pyAtt(eid, on, g) {
+  if (PY.busy) return;
+  ask(on ? `${g}: shu oy to‘lovi faqat o‘quvchi kelgan darslar uchun hisoblansinmi? (oylik narx ÷ oydagi darslar × kelgan darslar)` : `${g}: odatdagi (to‘liq oy) hisobga qaytarilsinmi?`, async () => {
+    PY.busy = true; render();
+    const r = await api('/o/api/fin/attpay', {eid, on: !!on}); PY.busy = false;
+    if (!r.ok) { PY.err = r.error || 'Xatolik'; render(); return; }
+    const sid = PY.sel.sid; DB = null; await pyOpen(sid); PY.msg = `Saqlandi ✅ Bu oy: ${som(r.payable || 0)} · jami qarz: ${som(r.debt || 0)}.`; render();
+  });
+}
 function pyJoin(eid, iso, g) {
   if (!iso || PY.busy) return;
   ask(`${g}: qo‘shilgan sana ${iso.split('-').reverse().join('.')} qilinsinmi? Shu oy hisobi shu sanadan qayta hisoblanadi.`, async () => {
@@ -468,7 +477,7 @@ function vPay() {
   const err = PY.err ? `<div class="priv" style="margin-top:14px"><span>${esc(PY.err)}</span></div>` : '';
   if (PY.sel) {
     const s = PY.sel, d = PY.busy ? 'disabled' : '', gold = 'background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)';
-    const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px;text-align:right">${p.debt ? 'qoldi ' + som(p.debt) + (p.paid ? ' (to‘langan ' + som(p.paid) + ')' : '') : p.state === 'paid' ? 'to‘langan ✅ ' + som(p.paid) : 'to‘lov yo‘q'}</b></div>${!p.debt && p.state !== 'paid' && p.why ? `<div class="sub" style="margin-top:-6px">ℹ️ ${esc(p.why)}</div>` : ''}${p.mid ? `<div class="sub" style="margin-top:-6px">📅 Guruhga ${esc(p.join)} da qo‘shilgan — shu oy ${esc(p.join.slice(0, 5))} dan hisoblangan (to‘liq oy ${som(p.fee)}).</div>` : ''}${p.join ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px">${p.mid ? `<button class="chip" ${d} onclick="pyJoin(${p.e}, '${s.month1}', '${esc(p.g)}')">📅 Oy boshidan hisoblash</button>` : ''}<label class="mut" style="font-size:12px;display:flex;align-items:center;gap:6px">✏️ Qo‘shilgan sana<input type="date" value="${esc(p.join_iso)}" max="${isoToday()}" onchange="pyJoin(${p.e}, this.value, '${esc(p.g)}')" style="font:14px var(--e-font);padding:6px 8px;border-radius:10px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)"></label></div>` : ''}`).join('');
+    const parts = s.parts.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.g)}</span><b style="font-size:14px;text-align:right">${p.debt ? 'qoldi ' + som(p.debt) + (p.paid ? ' (to‘langan ' + som(p.paid) + ')' : '') : p.state === 'paid' ? 'to‘langan ✅ ' + som(p.paid) : 'to‘lov yo‘q'}</b></div>${!p.debt && p.state !== 'paid' && p.why ? `<div class="sub" style="margin-top:-6px">ℹ️ ${esc(p.why)}</div>` : ''}${p.mid ? `<div class="sub" style="margin-top:-6px">📅 Guruhga ${esc(p.join)} da qo‘shilgan — shu oy ${esc(p.join.slice(0, 5))} dan hisoblangan (to‘liq oy ${som(p.fee)}).</div>` : ''}${p.by_att ? `<div class="sub" style="margin-top:-6px">💵 Faqat kelgan kunlari uchun: ${p.by_att[0]} / ${p.by_att[1]} dars → ${som(p.payable)} (to‘liq oy ${som(p.fee)})</div>` : ''}${p.join ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px"><button class="chip ${p.by_att ? 'on' : ''}" ${d} onclick="pyAtt(${p.e}, ${p.by_att ? 0 : 1}, '${esc(p.g)}')">${p.by_att ? '↩️ Odatdagi hisob' : '💵 Faqat kelgan kunlari'}</button>${p.mid ? `<button class="chip" ${d} onclick="pyJoin(${p.e}, '${s.month1}', '${esc(p.g)}')">📅 Oy boshidan hisoblash</button>` : ''}<label class="mut" style="font-size:12px;display:flex;align-items:center;gap:6px">✏️ Qo‘shilgan sana<input type="date" value="${esc(p.join_iso)}" max="${isoToday()}" onchange="pyJoin(${p.e}, this.value, '${esc(p.g)}')" style="font:14px var(--e-font);padding:6px 8px;border-radius:10px;border:1px solid var(--soft);background:var(--e-card);color:var(--e-ink)"></label></div>` : ''}`).join('');
     const wv = s.parts.filter((p) => p.waived && p.base > 0), wtot = s.debt + wv.reduce((a, p) => a + p.base, 0);
     const wchips = wv.map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.base})">➕ ${esc(p.g)} ham to‘landi · ${som(p.base)}</button>`).join('') + (wv.length && s.debt ? `<button class="chip ${s.incl ? 'on' : ''}" onclick="pyPick(null, ${wtot}, true)">Hammasi (hisoblanmagani bilan) · ${som(wtot)}</button>` : '');
     const quick = wchips + (s.parts.length > 1 ? s.parts.filter((p) => p.debt).map((p) => `<button class="chip ${s.eid === p.e ? 'on' : ''}" onclick="pyPick(${p.e}, ${p.debt})">Faqat ${esc(p.g)}</button>`).join('') : '')

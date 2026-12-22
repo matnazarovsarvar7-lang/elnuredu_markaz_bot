@@ -409,6 +409,7 @@ class MonthStatus:
     waived: bool = False        # «kelmadi» qoidasi: to'lov hisoblanmagan (pastga qarang)
     wn: tuple[int, int] | None = None   # waived bo'lsa: (kelgan, kelmagan) darslar soni
     base: int = 0               # «kelmagan» qoidasisiz to'lanishi kerak summa (waived bo'lsa ham to'lov qabul qilish uchun)
+    by_att: tuple[int, int] | None = None   # «faqat kelgan kunlari uchun» yoqilgan: (kelgan darslar, oydagi darslar)
 
     @property
     def debt(self) -> int:
@@ -562,18 +563,46 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         keep, _ = _frozen_share(enr, year, month, periods, until)
         if keep and att + ab:                          # davomat umuman olinmagan bo'lsa — o'tilgan darslar bo'yicha qoladi
             gross = min(gross, round_to(gross * min(att, keep) / keep))
+    by_att = None
+    if gross and await att_pay_on(s, enr.id, year, month):
+        # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar
+        from app.logic.calendar import lesson_dates
+        n_all = len(lesson_dates(year, month, enr.group.days))
+        att, _ = await attendance_in_month(s, enr.id, year, month)
+        if n_all:
+            gross = min(gross, round_to(fee * att / n_all))
+            by_att = (att, n_all)
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
     base = payable
     waived, wn = False, None
-    if payable and not paid and (year, month) >= NOSHOW_FROM:
+    if payable and not paid and (year, month) >= NOSHOW_FROM and by_att is None:
         att, ab = await attendance_in_month(s, enr.id, year, month)
         td = today()
         left = bool(enr.left_date and (enr.left_date.year, enr.left_date.month) == (year, month))
         now_in = (await last_mark_in_month(s, enr.id, year, month)) in ("k", "l")
         if noshow_waived(att, ab, (year, month) < (td.year, td.month), left, now_in):
             payable, waived, wn = 0, True, (att, ab)
-    return MonthStatus(enr, gross, payable, paid, waived, wn, base)
+    return MonthStatus(enr, gross, payable, paid, waived, wn, base, by_att)
+
+
+def att_pay_key(eid: int, year: int, month: int) -> str:
+    return f"attpay_{eid}_{year:04d}-{month:02d}"
+
+
+async def att_pay_on(s: AsyncSession, eid: int, year: int, month: int) -> bool:
+    """Shu oy uchun «faqat kelgan kunlari uchun to'lov» yoqilganmi (Setting attpay_<eid>_<YYYY-MM>)."""
+    return await s.get(Setting, att_pay_key(eid, year, month)) is not None
+
+
+async def set_att_pay(s: AsyncSession, actor: Staff, enr: Enrollment, year: int, month: int, on: bool) -> None:
+    key = att_pay_key(enr.id, year, month)
+    row = await s.get(Setting, key)
+    if on and not row:
+        s.add(Setting(key=key, value={"by": actor.id if actor else None}))
+    elif not on and row:
+        await s.delete(row)
+    await audit(s, actor, "kelgan_kunlar_tolov", enrollment=enr.id, month=f"{year:04d}-{month:02d}", on=on)
 
 
 DEBT_FIRST_MONTH = (2026, 12)             # hisob-kitob 1-dekabrdan: eski (noyabr va oldingi) qarzlar o'chirilgan, hisoblanmaydi

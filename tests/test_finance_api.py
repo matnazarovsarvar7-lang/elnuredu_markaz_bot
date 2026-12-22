@@ -304,3 +304,30 @@ async def test_fix_join_date_full_month(cli, monkeypatch):
     p = st["parts"][0]
     assert not p["mid"] and p["payable"] == p["fee"]
     assert any(c == 32 and "qo'shilgan sana" in t for c, t in cli.bot.sent)                    # rahbarga xabar
+
+
+async def test_pay_only_attended_lessons(cli, monkeypatch):
+    """«Faqat kelgan kunlari uchun»: dars narxi = oylik ÷ oydagi darslar × kelgan darslar."""
+    from app.db.models import Attendance, Lesson
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 22))
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 22))
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        for i, d in enumerate((date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3), date(2026, 12, 4))):
+            les = Lesson(group_id=e.group_id, date=d); s.add(les); await s.flush()
+            s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark="k" if i < 2 else "y"))
+        await s.commit(); eid = e.id
+    st = await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0])
+    full = st["parts"][0]["payable"]
+    assert not st["parts"][0]["by_att"]
+    assert not (await _p(cli, "/o/api/fin/attpay", 34, eid=eid, on=True))["ok"]               # o'qituvchi — yo'q
+    cli.bot.sent.clear()
+    r = await _p(cli, "/o/api/fin/attpay", 31, eid=eid, on=True)
+    assert r["ok"]
+    p = (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]
+    from app.logic.calendar import lessons_in_month
+    n = lessons_in_month(2026, 12, "har")
+    assert p["by_att"] == [2, n] and p["payable"] < full
+    assert any(c == 32 and "faqat kelgan" in t for c, t in cli.bot.sent)                      # rahbarga xabar
+    assert (await _p(cli, "/o/api/fin/attpay", 31, eid=eid, on=False))["ok"]
+    assert (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]["payable"] == full

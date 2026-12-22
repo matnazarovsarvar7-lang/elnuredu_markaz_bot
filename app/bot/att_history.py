@@ -110,6 +110,10 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
         months = sorted({ym(les.date) for les, _ in rows}) or [ym(today())]
         month = month if month in months else months[-1]
         closed = await month_closed(s, date(int(month[:4]), int(month[5:]), 1))
+        y_, m_ = int(month[:4]), int(month[5:])
+        att_on = await S.att_pay_on(s, eid, y_, m_)
+        ms_pay = await S.month_status(s, enr, y_, m_) if enr.group else None
+        fee_full = await S.enrollment_fee(s, enr, y_, m_)
     st = stats(rows)
     mrows = [(les, a) for les, a in rows if ym(les.date) == month]
     head = [f"📅 <b>{enr.student.full_name}</b> · {enr.group.name}",
@@ -123,7 +127,16 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
     head.append(f"\n<b>{month_title(month)}</b>" + (" 🔒 oy yopilgan — tuzatish mumkin: o'qituvchi/admin bonusiga farq keyingi oyga qo'shiladi" if closed else "")
                 + (f" · davomat {ms['att']}%" if ms["att"] is not None else ""))
     head += [lesson_line(les, a) for les, a in reversed(mrows)] or ["Bu oyda dars yo'q."]
-    kb = []
+    if ms_pay is not None:
+        if att_on and ms_pay.by_att:
+            a_, n_ = ms_pay.by_att
+            head.append(f"\n💵 <b>Bu oy to'lovi: faqat kelgan kunlari uchun</b> — {a_} ta dars × "
+                        f"{S.fmt_som(round(fee_full / n_)) if n_ else '—'} = <b>{S.fmt_som(ms_pay.payable)}</b> "
+                        f"(to'liq oy {S.fmt_som(fee_full)})" + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else ""))
+        else:
+            head.append(f"\n💵 Bu oy to'lovi: {S.fmt_som(ms_pay.payable)}" + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else ""))
+    kb = [[IB(text="↩️ Odatdagi hisobga qaytarish" if att_on else "💵 Faqat kelgan kunlari uchun hisoblash",
+              callback_data=f"ahp:{eid}:{month}:{0 if att_on else 1}")]]
     for les, a in reversed(mrows):
         if not les.cancelled:
             kb.append([IB(text=f"{_locked(closed)}✏️ {les.date:%d.%m} · {MARK_NAME.get(a.mark if a else None, 'belgilanmagan')}",
@@ -369,3 +382,23 @@ async def set_grade(c: CallbackQuery, bot: Bot) -> None:
 async def set_reason(c: CallbackQuery, bot: Bot) -> None:
     _, eid, lid, k = c.data.split(":")
     await _after(c, bot, int(eid), int(lid), reason=k)
+
+
+@router.callback_query(F.data.startswith("ahp:"))
+async def att_pay_toggle(c: CallbackQuery) -> None:
+    """Shu oy to'lovini faqat kelgan kunlari bo'yicha hisoblash (yoki odatdagiga qaytarish) — rahbar."""
+    _, eid, month, on = c.data.split(":")
+    y_, m_ = int(month[:4]), int(month[5:])
+    async with Session() as s:
+        st = await _boss(s, c.from_user.id)
+        if not st:
+            await c.answer("Faqat rahbar.", show_alert=True)
+            return
+        enr = (await s.execute(select(Enrollment).where(Enrollment.id == int(eid))
+                               .options(selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+        await S.set_att_pay(s, st, enr, y_, m_, on == "1")
+        await s.commit()
+    await c.answer("Saqlandi: faqat kelgan kunlari uchun" if on == "1" else "Odatdagi hisobga qaytdi")
+    v = await view_month(c.from_user.id, int(eid), month)
+    if not isinstance(v, str):
+        await c.message.edit_text(v[0], reply_markup=v[1])
