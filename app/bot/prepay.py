@@ -66,6 +66,8 @@ async def _decision_label(s, e: Enrollment, y: int, m: int) -> str:
         return DECISIONS["z"][1]
     if mode == "full":
         return DECISIONS["f"][1]
+    if await S.manual_amount(s, e, y, m) is not None:
+        return "summa qo'lda belgilangan"
     if await S.att_pay_on(s, e.id, y, m):
         return DECISIONS["a"][1]
     return ""

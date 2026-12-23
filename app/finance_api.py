@@ -4,6 +4,7 @@ POST /o/api/fin/find    — {init, q}: o'quvchi qidirish (ism + guruh + ota-ona 
 POST /o/api/fin/student — {init, sid}: shu oydagi qarz, guruhlar bo'yicha; ketgan guruhdan eski qarz
 POST /o/api/fin/join    — {init, eid, date}: guruhga qo'shilgan sanani tuzatish (oy hisobi shu sanadan; masalan oy boshidan)
 POST /o/api/fin/attpay  — {init, eid, on}: shu oy to'lovi faqat kelgan kunlari uchun (yoki odatdagiga qaytarish)
+POST /o/api/fin/setfee  — {init, eid, amount | null}: shu oy summasini qo'lda belgilash (null — avtomatik hisob)
 POST /o/api/fin/pay     — {init, sid, eid?, amount, method}: `payments.enter_payment` (naqd/rahbar kartasi — tasdiq;
                           moliyaning kartasi — rahbar tasdig'iga). Takroriy bosishdan himoya (60 soniya).
 POST /o/api/fin/pay/undo — {init, pid}: o'z to'lovini 15 daqiqa ichida bekor qilish (`payments.undo_own_payment`)
@@ -139,7 +140,8 @@ async def student(req: web.Request) -> web.Response:
             mid = (e.join_date.year, e.join_date.month) == (t.year, t.month) and e.join_date.day > 1
             join_info[e.id] = {"join": f"{e.join_date:%d.%m.%Y}", "join_iso": e.join_date.isoformat(),
                                "mid": mid, "fee": await S.enrollment_fee(s, e, t.year, t.month),
-                               "by_att": list(p.by_att) if p.by_att else None}
+                               "by_att": list(p.by_att) if p.by_att else None, "manual": p.manual,
+                               "can_edit": e.discount_kind not in ("ijtimoiy", "qarindosh")}
         await s.commit()
         return web.json_response({
             "ok": True, "name": stu.full_name, "tail": _tail(label), "month": f"{t:%m.%Y}", "debt": sd.debt,
@@ -231,6 +233,23 @@ async def att_pay(req: web.Request) -> web.Response:
                                       + ("faqat kelgan kunlari uchun hisoblanadi" if on else "odatdagi hisobga qaytarildi")
                                       + f" ({actor}). Bu oy: {S.fmt_som(ms.payable)}.")
     return web.json_response({"ok": True, "debt": sd.debt, "payable": ms.payable})
+
+
+async def set_fee(req: web.Request) -> web.Response:
+    """{eid, amount | null}: shu oy to'lov summasini qo'lda belgilash — `fee_edit.edit_month_amount` (bot bilan bir xil)."""
+    from app.bot.fee_edit import edit_month_amount
+    d, tg, role, err = await _staff(req, ("moliya", "rahbar"))
+    if err is not None:
+        return err
+    try:
+        eid = int(d.get("eid"))
+        amount = None if d.get("amount") is None else int(d["amount"])
+    except (TypeError, ValueError):
+        return OA._err("Summa noto'g'ri", 400)
+    r = await edit_month_amount(req.app["bot"], tg, eid, amount)
+    if r.get("err"):
+        return OA._err(r["err"], 409)
+    return web.json_response({"ok": True, **{k: r[k] for k in ("old", "payable", "paid", "debt", "over")}})
 
 
 async def pay(req: web.Request) -> web.Response:
@@ -472,6 +491,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/o/api/fin/student", student)
     app.router.add_post("/o/api/fin/join", set_join)
     app.router.add_post("/o/api/fin/attpay", att_pay)
+    app.router.add_post("/o/api/fin/setfee", set_fee)
     app.router.add_post("/o/api/fin/take", boss_take)
     app.router.add_post("/o/api/fin/pays", pays)
     app.router.add_post("/o/api/fin/pay", pay)

@@ -411,6 +411,7 @@ class MonthStatus:
     base: int = 0               # «kelmagan» qoidasisiz to'lanishi kerak summa (waived bo'lsa ham to'lov qabul qilish uchun)
     by_att: tuple[int, int, int] | None = None   # «faqat kelgan kunlari uchun»: (kelgan, oydagi darslar, hali o'tilmagan darslar)
     forgiven: bool = False      # rahbar/moliya qarori: shu oy to'lovdan kechilgan (0 so'm)
+    manual: bool = False        # shu oy summasi qo'lda belgilangan (set_month_amount)
 
     @property
     def debt(self) -> int:
@@ -556,6 +557,10 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
     if mode == "zero":                                   # shu oy to'lovdan kechilgan
         paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
         return MonthStatus(enr, 0, 0, paid, forgiven=True)
+    fixed = await manual_amount(s, enr, year, month)
+    if fixed is not None:                                # summa qo'lda belgilangan — avtomatik qoidalar qo'llanmaydi
+        paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
+        return MonthStatus(enr, fixed, fixed, paid, base=fixed, manual=True)
     gross = month_due(fee, enr.join_date, year, month, enr.group.days)
     if gross and (year, month) == (enr.join_date.year, enr.join_date.month):
         gross = await _cap_transfer(s, enr, fee, gross, year, month)
@@ -611,7 +616,7 @@ def fee_mode_key(eid: int, year: int, month: int) -> str:
 
 
 async def fee_mode(s: AsyncSession, eid: int, year: int, month: int) -> str | None:
-    """Shu oy uchun qo'lda qaror: «zero» — kechildi (0), «full» — muzlatishsiz to'liq; None — odatdagi.
+    """Shu oy uchun qo'lda qaror: «zero» — kechildi (0), «full» — muzlatishsiz to'liq; «sum» — aniq summa (manual_amount); None — odatdagi.
     «Faqat kelgan kunlari» alohida (att_pay_on)."""
     row = await s.get(Setting, fee_mode_key(eid, year, month))
     return (row.value or {}).get("mode") if row else None
@@ -629,6 +634,31 @@ async def set_fee_decision(s: AsyncSession, actor: Staff, enr: Enrollment, year:
     elif mode == "att":
         s.add(Setting(key=att_pay_key(enr.id, year, month), value={"by": actor.id if actor else None}))
     await audit(s, actor, "oy_tolov_qarori", enrollment=enr.id, month=f"{year:04d}-{month:02d}", mode=mode)
+
+
+async def manual_amount(s: AsyncSession, enr: Enrollment, year: int, month: int) -> int | None:
+    """Shu oy uchun qo'lda belgilangan summa. Belgilangandan keyin o'quvchi guruhdan chiqsa (yoki boshqa guruhga o'tsa)
+    yoki to'lovsiz chegirma olsa — kuchini yo'qotadi va oy odatdagi qoida bilan hisoblanadi."""
+    if enr.id is None or enr.discount_kind in ("ijtimoiy", "qarindosh"):
+        return None
+    row = await s.get(Setting, fee_mode_key(enr.id, year, month))
+    v = (row.value or {}) if row else {}
+    if v.get("mode") != "sum":
+        return None
+    left = enr.left_date.isoformat() if enr.left_date else None
+    return int(v["amount"]) if v.get("left") == left else None
+
+
+async def set_month_amount(s: AsyncSession, actor: Staff, enr: Enrollment, year: int, month: int, amount: int | None,
+                           old: int | None = None) -> None:
+    """Shu oy to'lov summasini qo'lda belgilash: None — avtomatik hisob, 0 — kechish, aks holda aniq summa."""
+    await set_fee_decision(s, actor, enr, year, month, "zero" if amount == 0 else "auto")
+    if amount:
+        await s.flush()
+        s.add(Setting(key=fee_mode_key(enr.id, year, month), value={
+            "mode": "sum", "amount": amount, "left": enr.left_date.isoformat() if enr.left_date else None,
+            "by": actor.id if actor else None}))
+    await audit(s, actor, "oy_summasi", enrollment=enr.id, month=f"{year:04d}-{month:02d}", old=old, new=amount)
 
 
 def att_pay_key(eid: int, year: int, month: int) -> str:

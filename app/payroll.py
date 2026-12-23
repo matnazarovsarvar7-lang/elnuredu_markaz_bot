@@ -120,6 +120,10 @@ async def teacher_share(s, st: Staff, start: datetime, end: datetime) -> tuple[i
             from app import services as _S
             pct = _S.discount_pct(e, await _S.enrollment_fee(s, e)) if e.discount_amount else e.discount_percent
             if e.discount_kind == "markaz" and pct:
+                fixed = await _S.manual_amount(s, e, *map(int, p.month.split("-")))
+                if fixed is not None and fixed >= await _S.enrollment_fee(s, e):
+                    pct = 0             # shu oy qo'lda to'liq narx belgilangan — chegirma amalda yo'q, ikki marta oshirilmaydi
+            if e.discount_kind == "markaz" and pct:
                 payable_full = 100 - pct
                 base += round(p.amount * 100 / payable_full) if payable_full > 0 else p.amount
             else:

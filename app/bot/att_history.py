@@ -138,7 +138,7 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
         elif ms_pay.forgiven:
             head.append("\n💵 Bu oy to'lovdan kechilgan — 0 so'm.")
         else:
-            head.append(f"\n💵 Bu oy to'lovi: {S.fmt_som(ms_pay.payable)}" + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else ""))
+            head.append(f"\n💵 Bu oy to'lovi: {S.fmt_som(ms_pay.payable)}" + (" (qo'lda belgilangan)" if ms_pay.manual else "") + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else ""))
     kb = [[IB(text="↩️ Odatdagi hisobga qaytarish" if att_on else "💵 Faqat kelgan kunlari uchun hisoblash",
               callback_data=f"ahp:{eid}:{month}:{0 if att_on else 1}")]]
     for les, a in reversed(mrows):

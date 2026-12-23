@@ -23,6 +23,7 @@ from app.db.session import Session
 from app import services as S
 
 router = Router()
+_PARTIAL_KB = IM(inline_keyboard=[[IB(text="✏️ Qisman summalarni tahrirlash", callback_data="fedl:0")]])
 
 
 def _part_tail(p) -> str:
@@ -68,7 +69,8 @@ async def pay_start(m: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(Pay.search)
     await m.answer("💵 O'quvchi ismi yoki familiyasidan kamida 2 harf yozing.\n"
-                   "Saqlagandan keyin keyingi ismni darhol yozaverasiz — boshidan boshlash shart emas.")
+                   "Saqlagandan keyin keyingi ismni darhol yozaverasiz — boshidan boshlash shart emas.",
+                   reply_markup=_PARTIAL_KB)
 
 
 @router.message(Pay.search)
@@ -111,7 +113,7 @@ async def _open_student(msg: Message, state: FSMContext, sid: int, edit: bool) -
     tail = label.split("☎")[-1] if "☎" in label else ""
     lines = [f"<b>{sd.student.full_name}</b> · {t:%m.%Y}" + (f" · ota-ona ☎{tail}" if tail else "")]
     for p in sd.parts:
-        lines.append(f"• {p.enrollment.group.name}: {S.fmt_som(p.payable)}, "
+        lines.append(f"• {p.enrollment.group.name}: {S.fmt_som(p.payable)}{' ✏️' if p.manual else ''}, "
                      + _part_tail(p))
     rows = []
     if sd.debt:
@@ -131,6 +133,10 @@ async def _open_student(msg: Message, state: FSMContext, sid: int, edit: bool) -
         lines.append(f"🚪 {e.group.name} (ketgan {e.left_date:%d.%m.%Y}): eski qarz {S.fmt_som(st.debt)}")
         rows.append([IB(text=f"🚪 Eski qarz · {e.group.name}: {S.fmt_som(st.debt)}",
                         callback_data=f"pq:{sid}:{e.id}:{st.debt}")])
+    for p in sd.parts:                        # hisoblangan summa noto'g'ri (qisman) chiqqan bo'lsa — qo'lda tuzatish
+        if p.enrollment.discount_kind not in ("ijtimoiy", "qarindosh"):
+            rows.append([IB(text="✏️ Summani tahrirlash" + (f" · {p.enrollment.group.name}" if len(sd.parts) > 1 else ""),
+                            callback_data=f"fed:{p.enrollment.id}")])
     rows.append([IB(text="👤 Kartasi", callback_data=f"st:{sid}")])
     d = await state.get_data()
     await state.set_state(Pay.amount)
@@ -884,8 +890,9 @@ async def debts(m: Message) -> None:
     text = "\n".join(out)
     while text:
         cut = text.rfind("\n", 0, 3800) if len(text) > 3800 else len(text)
-        await m.answer(text[:cut])
-        text = text[cut:].lstrip("\n")
+        rest = text[cut:].lstrip("\n")
+        await m.answer(text[:cut], reply_markup=None if rest else _PARTIAL_KB)
+        text = rest
 
 
 

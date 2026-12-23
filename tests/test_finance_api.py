@@ -332,3 +332,122 @@ async def test_pay_only_attended_lessons(cli, monkeypatch):
     assert any(c == 32 and "faqat kelgan" in t for c, t in cli.bot.sent)                      # rahbarga xabar
     assert (await _p(cli, "/o/api/fin/attpay", 31, eid=eid, on=False))["ok"]
     assert (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]["payable"] == full
+
+
+async def _part(cli):
+    return (await _p(cli, "/o/api/fin/student", 31, sid=cli.ids[0]))["parts"][0]
+
+
+async def test_edit_month_amount(cli, monkeypatch):
+    """Qisman chiqqan oy summasini qo'lda tahrirlash: Mini App API, chegaralar, qaytarish, guruhdan chiqish."""
+    from app import services as S
+    from sqlalchemy.orm import selectinload
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 22))
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 22))
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        e.join_date = date(2026, 12, 15); eid = e.id
+        await s.commit()
+    p = await _part(cli)
+    auto, fee = p["payable"], p["fee"]
+    assert 0 < auto < fee and p["can_edit"] and not p["manual"]
+    url = "/o/api/fin/setfee"
+    assert not (await _p(cli, url, 34, eid=eid, amount=fee))["ok"]                 # o'qituvchi — yo'q
+    assert not (await _p(cli, url, 33, eid=eid, amount=fee))["ok"]                 # admin — yo'q
+    assert not (await _p(cli, url, 31, eid=eid, amount=fee + 1000))["ok"]          # to'liq narxdan ko'p
+    assert not (await _p(cli, url, 31, eid=eid, amount=350))["ok"]                 # «350» — xato yozuv
+    assert (await _part(cli))["payable"] == auto
+    assert (await _p(cli, "/o/api/fin/pay", 31, sid=cli.ids[0], amount=auto, method="naqd"))["ok"]
+    cli.bot.sent.clear()
+    r = await _p(cli, url, 31, eid=eid, amount=fee)
+    assert r["ok"] and r["payable"] == fee and r["paid"] == auto and r["debt"] == fee - auto   # to'langan pul joyida
+    assert any(c == 32 and "to'lov summasi" in t for c, t in cli.bot.sent)         # rahbarga xabar
+    p = await _part(cli)
+    assert p["manual"] and p["debt"] == fee - auto
+
+    async def ms(month):
+        async with cli.sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.id == eid).options(
+                selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+            return await S.month_status(s, e, *month)
+    assert not (await ms((2027, 1))).manual                                         # boshqa oyga ta'sir qilmaydi
+    r = await _p(cli, url, 32, eid=eid, amount=auto - 5000)
+    assert r["over"] == 5000 and r["debt"] == 0
+    r = await _p(cli, url, 32, eid=eid, amount=0)
+    assert r["ok"] and r["payable"] == 0 and (await ms((2026, 12))).forgiven
+    assert (await _p(cli, url, 32, eid=eid, amount=fee))["payable"] == fee
+    async with cli.sess() as s:                                                    # keyin guruhdan chiqsa — odatdagi hisob
+        e = await s.get(Enrollment, eid); e.left_date = date(2026, 12, 20); await s.commit()
+    assert not (await ms((2026, 12))).manual
+    async with cli.sess() as s:
+        e = await s.get(Enrollment, eid); e.left_date = None; await s.commit()
+    r = await _p(cli, url, 31, eid=eid, amount=None)
+    assert r["payable"] == auto and not (await _part(cli))["manual"]
+
+
+async def test_edit_month_amount_bot_flow(cli, monkeypatch):
+    from types import SimpleNamespace as NS
+    from aiogram.fsm.context import FSMContext
+    from aiogram.fsm.storage.base import StorageKey
+    from aiogram.fsm.storage.memory import MemoryStorage
+    from app.bot import fee_edit as FE
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 22))
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        e.join_date = date(2026, 12, 15); eid = e.id
+        await s.commit()
+
+    class Msg:
+        def __init__(self, text="", tg=31): self.text, self.from_user, self.out = text, NS(id=tg), []
+        async def answer(self, t, **kw): self.out.append((t, kw.get("reply_markup")))
+        edit_text = answer
+
+    class CB:
+        def __init__(self, data, tg=31): self.data, self.from_user, self.message, self.alerts = data, NS(id=tg), Msg(), []
+        async def answer(self, t=None, **kw): self.alerts.append(t)
+    st = FSMContext(MemoryStorage(), StorageKey(bot_id=1, chat_id=31, user_id=31))
+    datas = lambda kb: [b.callback_data for r in kb.inline_keyboard for b in r]  # noqa: E731
+
+    m = Msg()
+    await PM._open_student(m, st, cli.ids[0], edit=False)
+    assert f"fed:{eid}" in datas(m.out[0][1])
+    c = CB("fedl:0"); await FE.show_list(c)                                        # faqat qisman chiqqan o'quvchi
+    text, kb = c.message.out[0]
+    assert "Ali Valiyev" in text and "15.12 da qo'shilgan" in text and "Bobur" not in text and datas(kb) == [f"fed:{eid}"]
+    c = CB("fedl:0", 33); await FE.show_list(c)
+    assert not c.message.out and c.alerts == ["Faqat moliya va rahbar."]
+    c = CB(f"fed:{eid}"); await FE.open_edit(c, st)
+    assert await st.get_state() == FE.FeeEdit.amount.state and f"fedf:{eid}" in datas(c.message.out[0][1])
+    m = Msg("salom"); await FE.got_amount(m, st, cli.bot)
+    assert "raqam" in m.out[0][0] and await st.get_state()
+    m = Msg("150 000 so'm"); await FE.got_amount(m, st, cli.bot)
+    assert "150 000" in m.out[0][0].replace("\u00a0", " ") and await st.get_state() is None
+    assert (await _part(cli))["payable"] == 150000
+    async with cli.sess() as s:
+        assert not (await s.execute(select(func.count(Payment.id)))).scalar()      # to'lov yozilmaydi
+    c = CB(f"fedf:{eid}"); await FE.set_full(c, st, cli.bot)
+    p = await _part(cli)
+    assert p["payable"] == p["fee"]
+    c = CB("fedl:0"); await FE.show_list(c)
+    assert "yo'q ✅" in c.message.out[0][0]
+    c = CB(f"feda:{eid}"); await FE.set_auto(c, st, cli.bot)
+    assert not (await _part(cli))["manual"]
+
+
+async def test_manual_full_amount_teacher_share_not_inflated(cli):
+    """Markaz chegirmasi bor o'quvchiga shu oy to'liq narx qo'yilsa, ustoz ulushi to'liq narxdan oshmaydi."""
+    from datetime import datetime, timedelta
+    from app import payroll as PR, services as S
+    async with cli.sess() as s:
+        tea = (await s.execute(select(Staff).where(Staff.tg_id == 34))).scalar_one()
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        g = await s.get(Group, e.group_id)
+        tea.percent, g.teacher_id = 50, tea.id
+        e.discount_kind, e.discount_percent, e.price_override = "markaz", 10, 350000
+        s.add(Payment(enrollment_id=e.id, month="2026-12", amount=350000, method="naqd", status="tasdiq", paid_date=date(2026, 12, 3)))
+        await s.commit()
+        a, b = datetime.utcnow() - timedelta(days=1), datetime.utcnow() + timedelta(days=1)
+        assert (await PR.teacher_share(s, tea, a, b))[0] > 175000
+        await S.set_month_amount(s, tea, e, 2026, 12, 350000)
+        await s.commit()
+        assert (await PR.teacher_share(s, tea, a, b))[0] == 175000
