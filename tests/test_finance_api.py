@@ -454,7 +454,7 @@ async def test_manual_full_amount_teacher_share_not_inflated(cli):
 
 
 async def test_attended_only_active_frozen_left_and_holiday(cli, monkeypatch):
-    """Faol: kelgan + tatildan tashqari qolgan darslar. Muzlatilgan (qaror kutilsa ham) va chiqqan: faqat kelgani."""
+    """Summa tugma bosilganda qotadi. Faol: kelgan + tatildan tashqari qolgan darslar; muzlatilgan va chiqqan: faqat kelgani."""
     from app import services as S
     from app.bot import att_history as AH
     from app.bot import holidays as HB
@@ -480,33 +480,90 @@ async def test_attended_only_active_frozen_left_and_holiday(cli, monkeypatch):
             e = (await s.execute(select(Enrollment).where(Enrollment.id == eid).options(
                 selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
             return await S.month_status(s, e, 2026, 12)
+    async def press():
+        async with cli.sess() as s:
+            await S.set_att_pay(s, None, await s.get(Enrollment, eid), 2026, 12, True); await s.commit()
     assert (await ms()).by_att == (4, 14, 3)                                       # tatil yoqilmagan: 26, 29, 31
     await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "Yangi yil")
+    assert (await ms()).payable == 100000                                          # tatil yoqilishi summani o'zgartirmaydi
+    text, kb = await AH.view_month(32, eid, "2026-12")
+    assert "🔄" in text and kb.inline_keyboard[0][0].callback_data == f"ahp:{eid}:2026-12:1"
+    await press()
     x = await ms()
     assert x.by_att == (4, 12, 1) and x.payable == 83000 and x.hol_days == 2       # 200 000 ÷ 12 × 5
-    assert "Tatilga tushgan 2 ta dars" in (await AH.view_month(32, eid, "2026-12"))[0]
-    async with cli.sess() as s:                                                    # 26-da keldi: tatil ichida ham, keyin ham 83 000
+    text, kb = await AH.view_month(32, eid, "2026-12")
+    assert "Tatilga tushgan 2 ta dars" in text and "🔄" not in text
+    async with cli.sess() as s:                                                    # 26-da kelmadi va muzlatildi: o'zi o'zgarmaydi
         les = Lesson(group_id=gid, date=date(2026, 12, 26)); s.add(les); await s.flush()
-        s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark="k")); await s.commit(); lid = les.id
+        s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark="y"))
+        s.add(Freeze(enrollment_id=eid, start=date(2026, 12, 25), end=date(2027, 1, 25), reason="x", recalc="kutilmoqda"))
+        await s.commit()
     for d in (date(2026, 12, 26), date(2026, 12, 30), date(2027, 1, 5)):
         day[0] = d
         assert (await ms()).payable == 83000
+    await press()                                                                  # tugma bilan: faqat kelgan 4 dars
+    x = await ms()
+    assert x.by_att == (4, 12, 0) and x.payable == 67000
     day[0] = date(2026, 12, 24)
-    async with cli.sess() as s:                                                    # 26-da kelmadi: o'zi kamayadi
-        a = (await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one()
-        a.mark = "y"; await s.commit()
-    assert (await ms()).payable == 67000
-    async with cli.sess() as s:                                                    # belgi yo'q, avtomatik muzlatilgan (qaror kutilmoqda)
-        await s.delete((await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one())
-        fr = Freeze(enrollment_id=eid, start=date(2026, 12, 25), end=date(2027, 1, 25), reason="x", recalc="kutilmoqda")
-        s.add(fr); await s.commit(); fid = fr.id
-    x = await ms()
-    assert x.by_att == (4, 12, 0) and x.payable == 67000
     async with cli.sess() as s:                                                    # guruhdan chiqqan
-        await s.delete(await s.get(Freeze, fid))
         e = await s.get(Enrollment, eid); e.active, e.left_date = False, date(2026, 12, 24); await s.commit()
-    x = await ms()
-    assert x.by_att == (4, 12, 0) and x.payable == 67000
+    assert (await ms()).payable == 67000
+
+
+async def test_old_attended_only_rows_locked_without_change(cli, monkeypatch):
+    """Yangilanishdan oldin bosilganlar: summa o'zgarmay qotadi, rahbarga ro'yxat bir marta boradi."""
+    from app import services as S
+    from app.bot import att_history as AH
+    from app.db.models import Attendance, Lesson
+    for mod, nm in ((PM, "today"), (AH, "today"), (S, "today"), (F, "_today")):
+        monkeypatch.setattr(mod, nm, lambda: date(2026, 12, 24))
+    monkeypatch.setattr(S, "_HOL", [])
+    async with cli.sess() as s:
+        enrs = (await s.execute(select(Enrollment).order_by(Enrollment.id))).scalars().all()
+        (await s.get(Group, enrs[0].group_id)).days = "toq"                        # 13 dars; tatilsiz 11
+        lessons = {}
+        for d in (4, 7, 9, 11, 14, 16, 18):
+            lessons[d] = Lesson(group_id=enrs[0].group_id, date=date(2026, 12, d)); s.add(lessons[d])
+        await s.flush()
+        for e in enrs:
+            e.price_override = 200000
+            for d, les in lessons.items():
+                s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark="k" if d < 12 else "y"))
+            s.add(Setting(key=f"attpay_{e.id}_2026-12", value={"by": 1}))
+        s.add(Setting(key=S.HOLIDAY_KEY, value={"items": [{"start": "2026-12-28", "end": "2027-01-03", "note": ""}]}))
+        s.add(Payment(enrollment_id=enrs[1].id, month="2026-12", amount=91000, method="naqd", status="tasdiq",
+                      paid_date=date(2026, 12, 24)))                               # yangi hisob bo'yicha to'lab bo'lgan
+        await s.commit()
+    assert await AH.lock_old(cli.bot) == 2
+    msg = [t for c, t in cli.bot.sent if c == 32][-1].replace("\u00a0", " ")
+    assert "108 000" in msg and "91 000" in msg
+    a = (await _p(cli, "/o/api/fin/student", 32, sid=cli.ids[0]))["parts"][0]
+    b = (await _p(cli, "/o/api/fin/student", 32, sid=cli.ids[1]))["parts"][0]
+    assert a["payable"] == 108000 and b["payable"] == 91000 and b["debt"] == 0
+    assert await AH.lock_old(cli.bot) == 0
+
+
+async def test_holiday_does_not_move_december_and_january_share_from_4th(cli, monkeypatch):
+    """Dekabrda oy o'rtasida qo'shilganlar summasi tatil bilan o'zgarmaydi; yanvarda ulush 4-yanvardan sanalgan darslarga bo'linadi."""
+    from app import services as S
+    from app.bot import holidays as HB
+    from sqlalchemy.orm import selectinload
+    monkeypatch.setattr(S, "_HOL", [])
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 24))
+
+    async def due(join, y, m):
+        async with cli.sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]).options(
+                selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+            e.join_date, e.price_override, e.group.days = join, 350000, "juft"
+            return (await S.month_status(s, e, y, m)).payable
+    assert await due(date(2026, 12, 15), 2026, 12) == 200000                       # 8/14
+    await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")
+    assert await due(date(2026, 12, 15), 2026, 12) == 200000
+    assert await due(date(2026, 11, 1), 2027, 1) == 350000                         # to'liq oy
+    assert await due(date(2027, 1, 19), 2027, 1) == 175000                         # 5, 7, … 30: 12 darsdan 6 tasi
+    await HB.add_holiday(None, 32, date(2027, 1, 21), date(2027, 1, 21), "")       # oy ichidagi yangi dam olish kuni
+    assert await due(date(2027, 1, 19), 2027, 1) == 175000                         # aytilgan summa o'zgarmaydi
 
 
 async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
@@ -533,41 +590,3 @@ async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
     text = text.replace("\u00a0", " ")
     assert "15 385" in text and "23 077" not in text and "chegirma bilan oylik 200 000" in text
     assert not any((b.callback_data or "").startswith("ahn:") for row in kb.inline_keyboard for b in row)
-
-
-async def test_mid_month_joiner_debtor_without_holiday_lessons(cli, monkeypatch):
-    """Oy o'rtasida qo'shilgan: qarzdorga tatil darslari sanalmaydi, to'lab bo'lganniki o'zgarmaydi, to'lagach qarz qaytmaydi."""
-    from app import services as S
-    from app.bot import holidays as HB
-    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 24))
-    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 24))
-    monkeypatch.setattr(S, "_HOL", [])
-    async with cli.sess() as s:
-        for e in (await s.execute(select(Enrollment))).scalars():
-            e.join_date, e.price_override = date(2026, 12, 15), 350000
-            (await s.get(Group, e.group_id)).days = "juft"                         # 14 darsdan 8 tasi; tatilsiz 12 dan 6 tasi
-        await s.commit()
-
-    async def part(i):
-        return (await _p(cli, "/o/api/fin/student", 32, sid=cli.ids[i]))["parts"][0]
-
-    async def pay(i, amount):                                                      # API 60 soniyada takror to'lovni rad etadi
-        async with cli.sess() as s:
-            e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[i]))).scalar_one()
-            s.add(Payment(enrollment_id=e.id, month="2026-12", amount=amount, method="naqd", status="tasdiq",
-                          paid_date=date(2026, 12, 24)))
-            await s.commit()
-    assert (await part(0))["payable"] == 200000
-    await pay(0, 200000)                                                          # Ali to'lab bo'ldi
-    await pay(1, 100000)                                                          # Bobur qisman to'ladi — qarzdor
-    await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")
-    a, b = await part(0), await part(1)
-    assert a["payable"] == 200000 and a["debt"] == 0 and a["state"] == "paid"
-    assert b["payable"] == 175000 and b["debt"] == 75000 and b["hol"] == 2
-    await pay(1, 75000)
-    b = await part(1)
-    assert b["debt"] == 0 and b["payable"] == 175000 and b["state"] == "paid"
-    async with cli.sess() as s:                                                    # to'liq oylik to'laydiganga ta'sir qilmaydi
-        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[1]))).scalar_one()
-        e.join_date = date(2026, 12, 3); await s.commit()
-    assert (await part(1))["payable"] == 350000

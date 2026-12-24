@@ -114,6 +114,8 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
         att_on = await S.att_pay_on(s, eid, y_, m_)
         ms_pay = await S.month_status(s, enr, y_, m_) if enr.group else None
         fee_full = await S.enrollment_fee(s, enr, y_, m_)
+        cnt = await S.att_count(s, enr, y_, m_) if att_on else None
+        again = S.net_amount(enr, fee_full, min(cnt["att"] + cnt["future"], cnt["n"]), cnt["n"]) if cnt and cnt["n"] else 0
     st = stats(rows)
     mrows = [(les, a) for les, a in rows if ym(les.date) == month]
     head = [f"📅 <b>{enr.student.full_name}</b> · {enr.group.name}",
@@ -136,8 +138,9 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
                         f"{S.fmt_som(round(net / n_)) if n_ else '—'} = <b>{S.fmt_som(ms_pay.payable)}</b> "
                         + (f"(chegirma bilan oylik {S.fmt_som(net)}, chegirmasiz {S.fmt_som(fee_full)})" if net != fee_full
                            else f"(to'liq oy {S.fmt_som(fee_full)})") + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else "")
-                        + ("\n<i>Qolgan darslarga kelmasa — summa o'zi kamayadi.</i>" if f_ else "")
-                        + (f"\n<i>🏖 Tatilga tushgan {ms_pay.hol_days} ta dars hisobga kirmadi.</i>" if ms_pay.hol_days else ""))
+                        + "\n<i>🔒 Summa qotirilgan — o'zi o'zgarmaydi.</i>"
+                        + (f"\n<i>🏖 Tatilga tushgan {ms_pay.hol_days} ta dars hisobga kirmadi.</i>" if ms_pay.hol_days else "")
+                        + (f"\n🔄 Hozirgi davomat bilan qayta hisoblansa: <b>{S.fmt_som(again)}</b>" if again != ms_pay.payable else ""))
         elif ms_pay.forgiven:
             head.append("\n💵 Bu oy to'lovdan kechilgan — 0 so'm.")
         else:
@@ -145,6 +148,8 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
     special = att_on or bool(ms_pay and ms_pay.manual)
     kb = [[IB(text="↩️ Odatdagi hisobga qaytarish" if special else "💵 Faqat kelgan kunlari uchun hisoblash",
               callback_data=f"ahp:{eid}:{month}:{0 if special else 1}")]]
+    if att_on and ms_pay and ms_pay.by_att and again != ms_pay.payable:
+        kb.insert(0, [IB(text=f"🔄 Qayta hisoblash: {S.fmt_som(again)}", callback_data=f"ahp:{eid}:{month}:1")])
     for les, a in reversed(mrows):
         if not les.cancelled:
             kb.append([IB(text=f"{_locked(closed)}✏️ {les.date:%d.%m} · {MARK_NAME.get(a.mark if a else None, 'belgilanmagan')}",
@@ -390,6 +395,27 @@ async def set_grade(c: CallbackQuery, bot: Bot) -> None:
 async def set_reason(c: CallbackQuery, bot: Bot) -> None:
     _, eid, lid, k = c.data.split(":")
     await _after(c, bot, int(eid), int(lid), reason=k)
+
+
+async def lock_old(bot: Bot | None) -> int:
+    """Ishga tushganda: ilgari yoqilgan «kelgan kunlari» summalari o'zgarmay qotiriladi va rahbarga ro'yxat boradi (bir marta)."""
+    async with Session() as s:
+        items = await S.lock_old_att(s)
+        bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
+        await s.commit()
+    if items and bot:
+        from app.bot.notify import send
+        for i in range(0, len(items), 30):
+            part = items[i:i + 30]
+            text = ("🔒 <b>«Kelgan kunlari uchun» yoqilgan o'quvchilar</b>\nSummalari o'zgarmadi va qotirildi. "
+                    "Tatil darslarisiz hisobga o'tkazish uchun o'quvchini oching va «🔄 Qayta hisoblash» ni bosing.\n\n"
+                    + "\n".join(f"• {x['name']} · {x['group']} ({x['month']}): <b>{S.fmt_som(x['now'])}</b>"
+                                + (f" → qayta hisoblansa {S.fmt_som(x['new'])}" if x["new"] != x["now"] else "") for x in part))
+            kb = IM(inline_keyboard=[[IB(text=x["name"], callback_data=f"aht:{x['eid']}:{x['month']}")]
+                                     for x in part if x["new"] != x["now"]])
+            for b in bosses:
+                await send(bot, b, text, reply_markup=kb if kb.inline_keyboard else None)
+    return len(items)
 
 
 @router.callback_query(F.data.startswith("ahn:"))
