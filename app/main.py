@@ -10,6 +10,7 @@ from app.bot.payments import router as pay_router
 from app.bot.edit import router as edit_router
 from app.bot.manage import router as manage_router
 from app.bot.holidays import router as holidays_router
+from app.bot.exam_off import router as exam_off_router
 from app.bot.att_full import router as att_full_router
 from app.bot.prepay import router as prepay_router
 from app.bot.fee_edit import router as fee_edit_router
@@ -194,6 +195,7 @@ async def main() -> None:
     dp.include_router(pay_router)
     dp.include_router(manage_router)
     dp.include_router(holidays_router)
+    dp.include_router(exam_off_router)
     dp.include_router(att_full_router)
     dp.include_router(prepay_router)
     dp.include_router(fee_edit_router)
@@ -241,6 +243,8 @@ async def main() -> None:
     await announce_menu_v3(bot)
     from app.bot.holidays import apply_dec28
     await apply_dec28(bot)
+    from app.bot.exam_off import apply_exam_off
+    await apply_exam_off(bot)
     from app.bot.att_history import lock_old
     await lock_old(bot)
     from app import agent_api

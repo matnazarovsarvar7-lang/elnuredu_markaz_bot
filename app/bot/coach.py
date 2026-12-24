@@ -121,6 +121,13 @@ def _resp(g: Group, what: str) -> int | None:
     return g.teacher_id
 
 
+def _exam_off(e: Exam) -> bool:
+    """Bekor qilingan (yoki bekor haftadagi o'tkazilmagan) nazorat xodim natijasini tushirmaydi."""
+    from app.bot.exams import OFF_WEEKS
+    return e.status == "bekor" or (e.status == "otkazilmadi" and bool(e.moved_note)) or (
+        e.status != "otdi" and e.week in OFF_WEEKS)
+
+
 def items_for(st: Staff, c: Ctx) -> list[C.Item]:
     if st.id in c.leave:
         return []
@@ -142,7 +149,7 @@ def items_for(st: Staff, c: Ctx) -> list[C.Item]:
         chk = [(g, x) for g, x in hw if g.id in c.hw_prev]
         if chk:
             out.append(C.Item("hwc", sum(1 for _, x in chk if x and x.id in c.hw_checked), len(chk)))
-    ex = [e for e in c.exams if _cond(e, c) == st.id and not (e.status == "otkazilmadi" and e.moved_note)]
+    ex = [e for e in c.exams if _cond(e, c) == st.id and not _exam_off(e)]
     if ex:
         out.append(C.Item("exam", sum(1 for e in ex if e.status == "otdi"), len(ex)))
     mt = [m for m in c.mj if m.category == "ustoz" and m.to_staff_id == st.id]
@@ -212,7 +219,7 @@ def report_for(st: Staff, c: Ctx) -> tuple[list[str], list[str], list[str]]:
                 else:
                     bad.append(f"✍️ {g.name} — oldingi vazifa tekshirilmagan")
     for e in c.exams:
-        if _cond(e, c) == st.id and not (e.status == "otkazilmadi" and e.moved_note):
+        if _cond(e, c) == st.id and not _exam_off(e):
             g = c.gall.get(e.group_id)
             (ok if e.status == "otdi" else bad).append(
                 f"🧪 {g.name if g else '?'} — nazorat " + ("o'tkazildi" if e.status == "otdi" else "natijasi kiritilmagan"))

@@ -23,9 +23,10 @@ router = Router()
 TZ = ZoneInfo(settings.timezone)
 KINDS = {"internet": "🌐 Internet test (ball)", "yozma": "✍️ Yozma ish", "test": "📝 Test (to'g'ri javoblar soni)"}
 KIND_SHORT = {"internet": "internet test", "yozma": "yozma ish", "test": "test"}
-STATUS = {"reja": "⏳ rejada", "otdi": "✅ o'tkazildi", "otkazilmadi": "❌ o'tkazilmadi", "bekor": "➖ bekor (ruxsat)"}
+STATUS = {"reja": "⏳ rejada", "otdi": "✅ o'tkazildi", "otkazilmadi": "❌ o'tkazilmadi", "bekor": "➖ bekor qilindi"}
 WD = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"]
 MISSED_POINTS = -2
+OFF_WEEKS = {date(2026, 12, 21)}      # rahbar offline nazoratlarni bekor qilgan haftalar (dushanbasi): jarima yo'q
 APPEAL_HOURS, APPEAL_MAX = 48, 3
 
 
@@ -92,6 +93,8 @@ async def _family_targets(s, g: Group, on: date, students_first: bool = False) -
 # ---------- rejalashtirish ----------
 async def plan_week(mon: date, notify: Bot | None = None, from_day: date | None = None) -> int:
     created = []
+    if mon in OFF_WEEKS:
+        return 0
     async with Session() as s:
         for g in (await s.execute(select(Group).where(Group.active))).scalars():
             exists = (await s.execute(select(Exam.id).where(Exam.group_id == g.id, Exam.week == mon,
@@ -171,6 +174,9 @@ async def missed_job(bot: Bot) -> None:
         for ex in rows:
             g = await s.get(Group, ex.group_id)
             st = await s.get(Staff, ex.conductor_id) if ex.conductor_id else None
+            if ex.week in OFF_WEEKS:                # hafta nazoratlari bekor — jarima ham, hisobot ham yo'q
+                ex.status = "bekor"
+                continue
             ex.status = "otkazilmadi"
             if st and not await on_leave(s, st.id, ex.date):
                 from app import payroll as PRL
@@ -361,7 +367,7 @@ async def exam_card(eid: int) -> tuple[str, IM]:
             rows.append([IB(text="📝 O'quvchilar javoblari", callback_data=f"exa:{eid}"),
                          IB(text="🔍 Savollar tahlili", callback_data=f"exq:{eid}")])
         rows.append([IB(text="✏️ Natijani tuzatish", callback_data=f"exf:{eid}")])
-    elif ex.status != "bekor":
+    elif ex.status != "bekor" or ex.week in OFF_WEEKS:      # bekor haftada ham o'tkazilgan bo'lsa natija kiritiladi
         rows.append([IB(text="✅ Natijalarni kiritish", callback_data=f"exr:{eid}")])
         if ex.status == "reja":
             rows.append([IB(text="📅 Kunni o'zgartirish", callback_data=f"exd:{eid}")])
