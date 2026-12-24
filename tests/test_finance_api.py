@@ -451,3 +451,46 @@ async def test_manual_full_amount_teacher_share_not_inflated(cli):
         await S.set_month_amount(s, tea, e, 2026, 12, 350000)
         await s.commit()
         assert (await PR.teacher_share(s, tea, a, b))[0] == 175000
+
+
+async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
+    """300 000 − 100 000 chegirma: dars narxi 200 000 dan; «faqat hozirgacha kelgani» qolgan darslarsiz qotiriladi."""
+    from types import SimpleNamespace as NS
+    from app import services as S
+    from app.bot import att_history as AH
+    from app.db.models import Attendance, Lesson
+    for mod in (PM, AH):
+        monkeypatch.setattr(mod, "today", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 24))
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        (await s.get(Group, e.group_id)).days = "toq"                              # dekabrda 13 dars: 2, 4, 7 … 30
+        e.price_override, e.discount_kind, e.discount_amount = 300000, "markaz", 100000
+        for d, mk in ((4, "k"), (7, "k"), (9, "k"), (11, "k"), (14, "y"), (16, "y"), (18, "y")):
+            les = Lesson(group_id=e.group_id, date=date(2026, 12, d)); s.add(les); await s.flush()
+            s.add(Attendance(lesson_id=les.id, enrollment_id=e.id, mark=mk))
+        await s.commit(); eid = e.id
+    assert (await _p(cli, "/o/api/fin/attpay", 32, eid=eid, on=True))["ok"]
+    p = await _part(cli)
+    assert p["by_att"] == [4, 13, 3] and p["payable"] == 108000 and p["net"] == 200000 and p["fee"] == 300000
+    text, kb = await AH.view_month(32, eid, "2026-12")
+    text = text.replace("\u00a0", " ")
+    assert "15 385" in text and "23 077" not in text and "chegirma bilan oylik 200 000" in text and "62 000" in text
+    assert kb.inline_keyboard[0][0].callback_data == f"ahn:{eid}"
+
+    class CB:
+        def __init__(self, data, tg):
+            self.data, self.from_user, self.alerts, self.out = data, NS(id=tg), [], []
+            self.message = NS(edit_text=self._edit)
+        async def _edit(self, t, **kw): self.out.append((t, kw.get("reply_markup")))
+        async def answer(self, t=None, **kw): self.alerts.append(t)
+    c = CB(f"ahn:{eid}", 31); await AH.att_pay_now(c, cli.bot)
+    assert c.alerts == ["Faqat rahbar."]
+    c = CB(f"ahn:{eid}", 32); await AH.att_pay_now(c, cli.bot)
+    p = await _part(cli)
+    assert p["payable"] == 62000 and p["manual"]
+    back = c.out[0][1].inline_keyboard[0][0].callback_data
+    assert back == f"ahp:{eid}:2026-12:0"
+    await AH.att_pay_toggle(CB(back, 32))
+    assert (await _part(cli))["payable"] == 200000

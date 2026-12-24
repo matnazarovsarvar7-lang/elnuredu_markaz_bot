@@ -127,20 +127,29 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
     head.append(f"\n<b>{month_title(month)}</b>" + (" 🔒 oy yopilgan — tuzatish mumkin: o'qituvchi/admin bonusiga farq keyingi oyga qo'shiladi" if closed else "")
                 + (f" · davomat {ms['att']}%" if ms["att"] is not None else ""))
     head += [lesson_line(les, a) for les, a in reversed(mrows)] or ["Bu oyda dars yo'q."]
+    now_sum = 0                                               # faqat hozirgacha kelgan darslar uchun (qolganlarsiz)
     if ms_pay is not None:
         if att_on and ms_pay.by_att:
             a_, n_, f_ = ms_pay.by_att
+            net = S.net_amount(enr, fee_full)                 # dars narxi chegirma ayirilgan oylikdan
             head.append(f"\n💵 <b>Bu oy to'lovi: faqat kelgan kunlari uchun</b> — {a_} ta kelgan"
                         + (f" + {f_} ta qolgan" if f_ else "") + f" dars × "
-                        f"{S.fmt_som(round(fee_full / n_)) if n_ else '—'} = <b>{S.fmt_som(ms_pay.payable)}</b> "
-                        f"(to'liq oy {S.fmt_som(fee_full)})" + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else "")
+                        f"{S.fmt_som(round(net / n_)) if n_ else '—'} = <b>{S.fmt_som(ms_pay.payable)}</b> "
+                        + (f"(chegirma bilan oylik {S.fmt_som(net)}, chegirmasiz {S.fmt_som(fee_full)})" if net != fee_full
+                           else f"(to'liq oy {S.fmt_som(fee_full)})") + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else "")
                         + ("\n<i>Qolgan darslarga kelmasa — summa o'zi kamayadi.</i>" if f_ else ""))
+            if f_ and a_:
+                now_sum = S.net_amount(enr, fee_full, a_, n_)
+                head.append(f"Hozirgacha kelgan {a_} ta dars uchun: <b>{S.fmt_som(now_sum)}</b>")
         elif ms_pay.forgiven:
             head.append("\n💵 Bu oy to'lovdan kechilgan — 0 so'm.")
         else:
             head.append(f"\n💵 Bu oy to'lovi: {S.fmt_som(ms_pay.payable)}" + (" (qo'lda belgilangan)" if ms_pay.manual else "") + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else ""))
-    kb = [[IB(text="↩️ Odatdagi hisobga qaytarish" if att_on else "💵 Faqat kelgan kunlari uchun hisoblash",
-              callback_data=f"ahp:{eid}:{month}:{0 if att_on else 1}")]]
+    special = att_on or bool(ms_pay and ms_pay.manual)
+    kb = [[IB(text="↩️ Odatdagi hisobga qaytarish" if special else "💵 Faqat kelgan kunlari uchun hisoblash",
+              callback_data=f"ahp:{eid}:{month}:{0 if special else 1}")]]
+    if now_sum and month == ym(today()):
+        kb.insert(0, [IB(text=f"✅ Faqat hozirgacha kelgani: {S.fmt_som(now_sum)}", callback_data=f"ahn:{eid}")])
     for les, a in reversed(mrows):
         if not les.cancelled:
             kb.append([IB(text=f"{_locked(closed)}✏️ {les.date:%d.%m} · {MARK_NAME.get(a.mark if a else None, 'belgilanmagan')}",
@@ -386,6 +395,32 @@ async def set_grade(c: CallbackQuery, bot: Bot) -> None:
 async def set_reason(c: CallbackQuery, bot: Bot) -> None:
     _, eid, lid, k = c.data.split(":")
     await _after(c, bot, int(eid), int(lid), reason=k)
+
+
+@router.callback_query(F.data.startswith("ahn:"))
+async def att_pay_now(c: CallbackQuery, bot: Bot) -> None:
+    """Shu oy summasini hozirgacha kelgan darslar bo'yicha qotirish: qolgan darslar qo'shilmaydi — rahbar."""
+    from app.bot.fee_edit import edit_month_amount
+    eid, t = int(c.data.split(":")[1]), today()
+    async with Session() as s:
+        if not await _boss(s, c.from_user.id):
+            await c.answer("Faqat rahbar.", show_alert=True)
+            return
+        enr = (await s.execute(select(Enrollment).where(Enrollment.id == eid)
+                               .options(selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+        by = (await S.month_status(s, enr, t.year, t.month)).by_att
+        amount = S.net_amount(enr, await S.enrollment_fee(s, enr, t.year, t.month), by[0], by[1]) if by else 0
+    if not amount:
+        await c.answer("Hisob o'zgargan. Tarixni qaytadan oching.", show_alert=True)
+        return
+    r = await edit_month_amount(bot, c.from_user.id, eid, amount)
+    if r.get("err"):
+        await c.answer(r["err"][:190], show_alert=True)
+        return
+    await c.answer(f"Saqlandi: {S.fmt_som(amount)}")
+    v = await view_month(c.from_user.id, eid, ym(t))
+    if not isinstance(v, str):
+        await c.message.edit_text(v[0], reply_markup=v[1])
 
 
 @router.callback_query(F.data.startswith("ahp:"))

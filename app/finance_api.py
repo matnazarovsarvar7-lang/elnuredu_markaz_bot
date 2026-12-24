@@ -141,6 +141,7 @@ async def student(req: web.Request) -> web.Response:
             join_info[e.id] = {"join": f"{e.join_date:%d.%m.%Y}", "join_iso": e.join_date.isoformat(),
                                "mid": mid, "fee": await S.enrollment_fee(s, e, t.year, t.month),
                                "by_att": list(p.by_att) if p.by_att else None, "manual": p.manual,
+                               "net": S.net_amount(e, await S.enrollment_fee(s, e, t.year, t.month)),
                                "can_edit": e.discount_kind not in ("ijtimoiy", "qarindosh")}
         await s.commit()
         return web.json_response({

@@ -478,6 +478,12 @@ def discount_pct(enr: Enrollment, fee: int) -> float:
     return enr.discount_percent or 0
 
 
+def net_amount(enr: Enrollment, fee: int, part: int = 1, total: int = 1) -> int:
+    """Chegirma ayirilgan summa: butun oy (fee) yoki uning ulushi (part/total — masalan kelgan darslar / oydagi darslar)."""
+    net = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(fee)
+    return net if part == total else round_to(net * part / total)      # ulush chegirmali narxdan, bir marta yaxlitlanadi
+
+
 def discount_label(enr: Enrollment) -> str:
     if enr.discount_kind == "none":
         return ""
@@ -577,7 +583,7 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         keep, _ = _frozen_share(enr, year, month, periods, until)
         if keep and att + ab:                          # davomat umuman olinmagan bo'lsa — o'tilgan darslar bo'yicha qoladi
             gross = min(gross, round_to(gross * min(att, keep) / keep))
-    by_att = None
+    by_att, cap = None, None
     if gross and await att_pay_on(s, enr.id, year, month):
         # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar
         from app.logic.calendar import lesson_dates
@@ -595,9 +601,13 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             future = sum(1 for d in days if d >= td and d >= enr.join_date and d not in marked
                          and not any(p.start <= d <= p.end for p in periods))
         if n_all:
-            gross = min(gross, round_to(fee * (att + future) / n_all))
+            cap = net_amount(enr, fee, att + future, n_all)
+            if round_to(fee * (att + future) / n_all) > gross:
+                cap = None                                    # muzlatish/ketish hisobi bundan ham kam — o'sha qoladi
+            else:
+                gross = round_to(fee * (att + future) / n_all)
             by_att = (att, n_all, future)
-    payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross)
+    payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross) if cap is None else cap
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
     base = payable
     waived, wn = False, None

@@ -143,7 +143,9 @@ async def open_edit(c: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(FeeEdit.amount)
     await state.update_data(eid=e.id)
     text = (f"✏️ <b>{e.student.full_name}</b> · {e.group.name}\n{t:%m.%Y} uchun hisoblangan: <b>{S.fmt_som(ms.payable)}</b>\n"
-            f"To'liq oylik: {S.fmt_som(fee)}" + (f"\nTo'langan: {S.fmt_som(ms.paid)}" if ms.paid else "")
+            f"To'liq oylik: {S.fmt_som(fee)}"
+            + (f" · chegirma bilan {S.fmt_som(S.net_amount(e, fee))}" if S.net_amount(e, fee) != fee else "")
+            + (f"\nTo'langan: {S.fmt_som(ms.paid)}" if ms.paid else "")
             + (f"\nSabab: {why}" if why else "")
             + "\n\nShu oy uchun to'g'ri summani yozing yoki tugmani bosing. <i>Bu to'lov emas, faqat shu oy hisobi.</i>")
     rows = []
