@@ -65,6 +65,8 @@ async def month_rows(s, month: str, now_local: datetime | None = None) -> dict:
             from calendar import monthrange
             cur = PR.current_month(now_local) == month
             prorate = min(1.0, now_local.day / monthrange(y, m)[1]) if cur else 1.0
+            if cur and f"{now_local:%Y-%m}" < month:
+                prorate = 0.0           # oldingi oy erta yopilgan, bu oy hali boshlanmagan — oklad yig'ilmagan
             cutoff = min(end, now_local.replace(tzinfo=None) - PR.UTC_SHIFT) if cur else end
             gross, lines = await PR.earned(s, st, start, cutoff, prorate)
             row = dict(staff=st, lines=lines, gross=gross, avans=avans, bonus=0, penalty=0,

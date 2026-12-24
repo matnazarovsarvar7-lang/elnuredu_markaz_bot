@@ -269,11 +269,12 @@ async def holiday_on(s: AsyncSession, d: date) -> str | None:
     return holiday_cached(d)
 
 
-async def attendance_roster(s: AsyncSession, group_id: int, on: date) -> tuple[list[Enrollment], set[int]]:
+async def attendance_roster(s: AsyncSession, group_id: int, on: date, holiday_ok: bool = False) -> tuple[list[Enrollment], set[int]]:
     """Davomat uchun: faol, qo'shilgan o'quvchilar — MUZLATILGANLAR HAM (qaytib kelsa o'qituvchi belgilay olsin).
-    -> (ro'yxat, shu kuni alohida muzlatilganlar id si). Butun guruh to'xtatilgan bo'lsa — bo'sh."""
+    -> (ro'yxat, shu kuni alohida muzlatilganlar id si). Butun guruh to'xtatilgan bo'lsa — bo'sh.
+    holiday_ok — markaz dam olish kunida ham ro'yxat qaytadi (guruhning o'zi to'xtatilgan bo'lsa — baribir bo'sh)."""
     from app.db.models import Freeze
-    if await group_paused(s, group_id, on):
+    if await (group_frozen if holiday_ok else group_paused)(s, group_id, on):
         return [], set()
     q = (select(Enrollment).join(Student)
          .where(Enrollment.group_id == group_id, Enrollment.active, Enrollment.join_date <= on,
@@ -288,6 +289,12 @@ async def attendance_roster(s: AsyncSession, group_id: int, on: date) -> tuple[l
 async def group_roster(s: AsyncSession, group_id: int, on: date) -> list[Enrollment]:
     """Shu kuni darsga kelishi kerak bo'lganlar: faol, qo'shilgan, muzlatilmagan (guruh to'xtatilmagan)."""
     rows, frozen = await attendance_roster(s, group_id, on)
+    return [e for e in rows if e.id not in frozen]
+
+
+async def group_members(s: AsyncSession, group_id: int, on: date) -> list[Enrollment]:
+    """Guruh a'zolari — dam olish kunida ham (dars yo'q, lekin onlayn test, xabar va o'quvchilar soni uchun kerak)."""
+    rows, frozen = await attendance_roster(s, group_id, on, holiday_ok=True)
     return [e for e in rows if e.id not in frozen]
 
 
@@ -412,6 +419,7 @@ class MonthStatus:
     by_att: tuple[int, int, int] | None = None   # «faqat kelgan kunlari uchun»: (kelgan, oydagi darslar, hali o'tilmagan darslar)
     forgiven: bool = False      # rahbar/moliya qarori: shu oy to'lovdan kechilgan (0 so'm)
     manual: bool = False        # shu oy summasi qo'lda belgilangan (set_month_amount)
+    hol_days: int = 0           # by_att[2] ichidan dam olish kuniga tushgan darslar
 
     @property
     def debt(self) -> int:
@@ -454,9 +462,12 @@ async def is_frozen(s: AsyncSession, enr: Enrollment, d: date) -> bool:
 
 async def group_paused(s: AsyncSession, group_id: int, d: date) -> bool:
     """Shu kuni guruhda dars yo'qmi: butun guruh to'xtatilgan yoki markaz dam olish kuni."""
+    return await holiday_on(s, d) is not None or await group_frozen(s, group_id, d)
+
+
+async def group_frozen(s: AsyncSession, group_id: int, d: date) -> bool:
+    """Butun guruh to'xtatilganmi (dam olish kuni hisobga olinmaydi)."""
     from app.db.models import Freeze
-    if await holiday_on(s, d) is not None:
-        return True
     return (await s.execute(select(Freeze.id).where(Freeze.group_id == group_id, Freeze.start <= d,
                                                     Freeze.end >= d))).first() is not None
 
@@ -583,7 +594,7 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         keep, _ = _frozen_share(enr, year, month, periods, until)
         if keep and att + ab:                          # davomat umuman olinmagan bo'lsa — o'tilgan darslar bo'yicha qoladi
             gross = min(gross, round_to(gross * min(att, keep) / keep))
-    by_att, cap = None, None
+    by_att, cap, hol_days = None, None, 0
     if gross and await att_pay_on(s, enr.id, year, month):
         # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar
         from app.logic.calendar import lesson_dates
@@ -592,14 +603,18 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         att, _ = await attendance_in_month(s, enr.id, year, month)
         # hali o'tilmagan darslar (bugundan keyin yoki bugun, davomati belgilanmagan): o'quvchi faol bo'lsa — ular ham
         # hisoblanadi (keladi deb). Kelmagani belgilangach — o'zi ayriladi.
+        # Dam olish kunlari (tatil) to'lovni o'zgartirmaydi: tatilga tushgan darslar sanasi o'tgach ham hisobda qoladi.
         future = 0
-        if enr.active and not until:
+        if not until and (enr.active or (enr.left_date and enr.left_date > date(year, month, 1))):
             marked = set((await s.execute(select(Lesson.date).join(Attendance, Attendance.lesson_id == Lesson.id).where(
                 Attendance.enrollment_id == enr.id, Attendance.mark.is_not(None),
                 Lesson.date >= date(year, month, 1)))).scalars())
             td = today()
-            future = sum(1 for d in days if d >= td and d >= enr.join_date and d not in marked
-                         and not any(p.start <= d <= p.end for p in periods))
+            await load_holidays(s)
+            left = [d for d in days if d >= enr.join_date and d not in marked
+                    and not any(p.start <= d <= p.end for p in periods)]
+            hol_days = sum(1 for d in left if holiday_cached(d) is not None)
+            future = hol_days + sum(1 for d in left if holiday_cached(d) is None and d >= td and enr.active)
         if n_all:
             cap = net_amount(enr, fee, att + future, n_all)
             if round_to(fee * (att + future) / n_all) > gross:
@@ -618,7 +633,7 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         now_in = (await last_mark_in_month(s, enr.id, year, month)) in ("k", "l")
         if noshow_waived(att, ab, (year, month) < (td.year, td.month), left, now_in):
             payable, waived, wn = 0, True, (att, ab)
-    return MonthStatus(enr, gross, payable, paid, waived, wn, base, by_att)
+    return MonthStatus(enr, gross, payable, paid, waived, wn, base, by_att, hol_days=hol_days)
 
 
 def fee_mode_key(eid: int, year: int, month: int) -> str:
@@ -895,10 +910,23 @@ async def are_siblings(s: AsyncSession, a: int, b: int) -> bool:
     return bool(pa & pb)
 
 
+async def _shift_late_confirm(s: AsyncSession, pay: Payment) -> None:
+    """To'lov oy yopilishidan oldin yuborilgan, lekin keyin tasdiqlangan: yopilgan oylikka kirmagan — tasdiq vaqti bilan
+    keyingi oy oyligiga o'tadi (aks holda ustoz ulushi ikkala oyda ham hisoblanmay qolardi)."""
+    from datetime import datetime
+    from app import payroll as PR
+    if pay.created_at is None:
+        return
+    month = PR.current_month(pay.created_at + PR.UTC_SHIFT)
+    if await s.get(Setting, f"closed_{month}"):
+        pay.created_at = datetime.utcnow()
+
+
 async def confirm_payment(s: AsyncSession, pay: Payment, by: Staff) -> int:
     enr = await s.get(Enrollment, pay.enrollment_id, options=[selectinload(Enrollment.group),
                                                              selectinload(Enrollment.student)])
     pay.status, pay.confirmed_by = "tasdiq", by.id
+    await _shift_late_confirm(s, pay)
     await s.flush()
     got = await apply_payment_coins(s, pay, enr)
     await audit(s, by, "karta_tasdiq", payment_id=pay.id)

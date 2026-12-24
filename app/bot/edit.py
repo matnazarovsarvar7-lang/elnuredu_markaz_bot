@@ -64,7 +64,7 @@ async def groups_list(m: Message) -> None:
 async def _group_card(gid: int) -> tuple[str, IM]:
     async with Session() as s:
         g = await s.get(Group, gid, options=[selectinload(Group.teacher)])
-        n = len(await S.group_roster(s, gid, __import__("datetime").date.today()))
+        n = len(await S.group_members(s, gid, __import__("datetime").date.today()))
     t = f"{g.start_time:%H:%M}–{g.end_time:%H:%M}" if g.start_time and g.end_time else "kiritilmagan"
     async with Session() as s:
         asst = await s.get(Staff, g.assistant_id) if g.assistant_id else None
@@ -1350,7 +1350,7 @@ async def groups_for_list(c: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     async with Session() as s:
         gs = (await s.execute(select(Group).where(Group.active).order_by(Group.name))).scalars().all()
-        counts = {g.id: len(await S.group_roster(s, g.id, __import__("datetime").date.today())) for g in gs}
+        counts = {g.id: len(await S.group_members(s, g.id, __import__("datetime").date.today())) for g in gs}
     await c.answer()
     await c.message.answer("Qaysi guruh?", reply_markup=IM(inline_keyboard=[
         [IB(text=f"{g.name} ({counts[g.id]})", callback_data=f"gls:{g.id}")] for g in gs]))

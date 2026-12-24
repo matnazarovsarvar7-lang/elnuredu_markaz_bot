@@ -344,7 +344,7 @@ async def _ask_group(msg: Message, state: FSMContext) -> None:
         for g in gs:
             if g.id in skip:
                 continue
-            n = len(await S.group_roster(s, g.id, t))
+            n = len(await S.group_members(s, g.id, t))
             full = g.capacity and n >= g.capacity
             when = f" {g.start_time:%H:%M}" if g.start_time else ""
             rows.append([IB(text=f"{'🔴 ' if full else ''}{g.name} · {DAYS[g.days]}{when} · {n} ta",
@@ -400,7 +400,7 @@ async def gadd_start(c: CallbackQuery, state: FSMContext) -> None:
 async def gadd_search(m: Message, state: FSMContext) -> None:
     d = await state.get_data()
     async with Session() as s:
-        inside = {e.student_id for e in await S.group_roster(s, d["gadd"], today())}
+        inside = {e.student_id for e in await S.group_members(s, d["gadd"], today())}
         found = [x for x in await S.search_students(s, m.text, 15) if x.id not in inside][:12]
     if not found:
         await m.answer("Topilmadi (yoki allaqachon shu guruhda). Boshqacha yozing:")

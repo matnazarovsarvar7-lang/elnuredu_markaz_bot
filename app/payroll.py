@@ -22,31 +22,43 @@ DEDUCT_CAP = 0.10
 # ---------------- davrlar ----------------
 # Oylik sanasi (rahbar tanlaydi). Setting «payroll_day»: {"items": [{"from": "2026-12", "day": 25}]} — «from» oyidan
 # boshlab oy shu sananing oxirida (23:59) yopiladi: shu sanagacha tushgan to'lovlar shu oy oyligiga, keyingi kundan
-# boshlab — keyingi oyga. Qoida yo'q oylarda — eski tartib: oyning so'nggi kuni 14:00 (yakshanba bo'lsa — shanba).
+# boshlab — keyingi oyga. «hour» berilsa ({"from": "2026-12", "day": 28, "hour": 13}) — shu kuni aynan shu soatda yopiladi:
+# undan keyin tushgan to'lovlar keyingi oyga. Qoida yo'q oylarda — eski tartib: oyning so'nggi kuni 14:00 (yakshanba bo'lsa — shanba).
 PAYDAY_KEY = "payroll_day"
-_PAYDAY: list[tuple[str, int]] = []
+_PAYDAY: list[tuple] = []               # (oydan, kun) yoki (oydan, kun, soat)
+
+
+def _payday(month: str) -> tuple[int | None, int | None]:
+    day = hour = None
+    for frm, d, *h in sorted(_PAYDAY, key=lambda x: x[0]):
+        if frm <= month:
+            day, hour = d, (h[0] if h else None)
+    return day, hour
 
 
 def payday_rule(month: str) -> int | None:
     """Shu oy uchun tanlangan oylik sanasi (None — eski tartib, oy oxiri)."""
-    day = None
-    for frm, d in sorted(_PAYDAY):
-        if frm <= month:
-            day = d
-    return day
+    return _payday(month)[0]
+
+
+def payday_hour(month: str) -> int | None:
+    """Oylik sanasida oy yopiladigan soat (None — kun oxiri)."""
+    return _payday(month)[1]
 
 
 async def load_payday(s) -> list[dict]:
     row = await s.get(Setting, PAYDAY_KEY)
     items = list((row.value or {}).get("items", [])) if row else []
-    _PAYDAY[:] = [(str(x["from"]), int(x["day"])) for x in items]
+    _PAYDAY[:] = [(str(x["from"]), int(x["day"]), x.get("hour")) for x in items]
     return items
 
 
 def close_moment(year: int, month: int) -> datetime:
     """Oy yopiladigan payt (mahalliy vaqt)."""
     last = monthrange(year, month)[1]
-    day = payday_rule(f"{year}-{month:02d}")
+    day, hour = _payday(f"{year}-{month:02d}")
+    if day and hour is not None:
+        return datetime(year, month, min(day, last), hour)
     if day:
         return datetime(year, month, min(day, last), 23, 59, 59)
     d = date(year, month, last)

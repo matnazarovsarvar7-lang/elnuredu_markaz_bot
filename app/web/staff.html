@@ -993,7 +993,7 @@ function vBpay() {
     <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(r.net)}</b></div><div class="row"><span class="mut">Berilgan / qoldi</span><span class="badge ${r.left === 0 && r.net > 0 ? 'g' : ''}">${som(r.paid)} / ${som(r.left)}</span></div>
     ${BPY.closed && r.pr && r.left > 0 ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'naqd')">Naqd berish</button><button class="btn" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'karta')">Kartadan</button></div>` : ''}</section>`).join('');
   return vBg() + tabs + `<section class="hero e-hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 var(--e-serif)">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div>${BPY.period ? `<div class="mut" style="font-size:12px;margin-top:4px">Davr: ${esc(BPY.period)}</div>` : ''}</section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
-    <div class="priv">${ic('shield')}<span>Oylik oy yopilgach (so‘nggi kun 14:00) beriladi. Katta summada PIN so‘raladi.</span></div>`;
+    <div class="priv">${ic('shield')}<span>Oylik oy yopilgach beriladi. Katta summada PIN so‘raladi.</span></div>`;
 }
 
 
@@ -1033,7 +1033,7 @@ function vMy() {
     <div class="row"><span class="mut">Holati</span><span class="badge ${sl.paid ? 'g' : ''}">${sl.paid ? 'Berilgan' : sl.asked ? 'So‘rov kutmoqda' : 'Berilmagan'}</span></div>
     ${sl.can_ask ? `<button class="btn" style="margin-top:10px;background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" ${d} onclick="mySalaryAsk()">Oylikni so‘rash</button>` : ''}</section>` : '';
   const hist = MY.history.length ? `<section class="card"><div class="k">Oldingi oylar</div>${MY.history.map((h) => `<div class="row"><span>${esc(h.month)}</span><b>${som(h.net)}</b></div>`).join('')}</section>` : '';
-  return `${note}<section class="hero e-hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 var(--e-serif)">${som(MY.taken)}</div><div class="mut">Oylik oyning so‘nggi kuni 14:00 da chiqadi.</div></section>
+  return `${note}<section class="hero e-hero"><div class="hk">Shu oy olingan avans · ${esc(MY.month)}</div><div style="font:600 32px/1 var(--e-serif)">${som(MY.taken)}</div><div class="mut">Oylik ${esc(MY.close || 'oy yopilgach')} chiqadi.</div></section>
     <section class="card"><div class="k">Avanslarim</div>${avs || '<div class="sub">Hali avans olinmagan</div>'}</section>${form}${slip}${hist}
     ${MY.grace && MY.grace.on ? `<div class="priv" style="margin-top:14px"><span>🎁 <b>${esc(MY.grace.until)} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig‘iladi.</span></div>` : ''}
     <section class="card"><div class="k">Bonus ballarim · shu oy</div><div class="sub">Ballar ishingizga qarab yig‘iladi. «Jarimasiz oy» kabi bonuslar oy yakunida qo‘shiladi.</div>${MY.points.map((p) => `<div class="row"><span style="font-size:14px">${esc(p.role)}</span><b>${p.pts} ball</b></div>${p.why.map((w) => `<div class="sub" style="padding-left:12px">${esc(w)}</div>`).join('')}`).join('') || '<div class="sub">—</div>'}</section>

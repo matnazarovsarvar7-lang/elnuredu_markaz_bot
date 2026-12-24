@@ -79,7 +79,7 @@ def fmt_day(d: date) -> str:
 async def _family_targets(s, g: Group, on: date, students_first: bool = False) -> list[int]:
     """Guruhdagi o'quvchi va ota-onalar (students_first: o'quvchi botda bo'lsa faqat unga)."""
     out: dict[int, None] = {}
-    for e in await S.group_roster(s, g.id, on):
+    for e in await S.group_members(s, g.id, on):
         stu = await s.get(Student, e.student_id)
         if students_first and stu.tg_id:
             out[stu.tg_id] = None

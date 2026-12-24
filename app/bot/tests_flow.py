@@ -96,7 +96,7 @@ async def _taken(s, exam_id: int) -> tuple[bool, set[int]]:
 
 
 async def _exam_roster(s, ex: Exam | None, gid: int) -> list[Enrollment]:
-    return await S.group_roster(s, gid, ex.date if ex else now().date())
+    return await S.group_members(s, gid, ex.date if ex else now().date())
 
 
 async def _open_exams(s, gid: int) -> list[tuple[Exam, int, int]]:
@@ -953,7 +953,7 @@ async def _paper_roster(s, tid: int) -> list:
     t = await s.get(Test, tid)
     ex = await s.get(Exam, t.exam_id) if t.exam_id else None
     day = ex.date if ex else now().date()
-    roster = await S.group_roster(s, t.group_id, day)
+    roster = await S.group_members(s, t.group_id, day)
     if t.students is not None:
         only = set(t.students)
         roster = [e for e in roster if e.id in only]

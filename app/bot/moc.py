@@ -709,7 +709,7 @@ async def _confirm(msg: Message, state: FSMContext) -> None:
         names, n_st = [], 0
         for gid in w.get("gids", []):
             g = await s.get(Group, gid)
-            r = await S.group_roster(s, gid, date.fromisoformat(w["date"]))
+            r = await S.group_members(s, gid, date.fromisoformat(w["date"]))
             names.append(f"{g.name} ({len(r)})")
             n_st += len(r)
     total = n_st + len(w.get("ext", [])) + w.get("blanks", 0)
@@ -774,7 +774,7 @@ async def _make_seats(s, moc: Moc, gids: list[int], ext: list[tuple], blanks: in
     n0 = len((await s.execute(select(MocSeat.id).where(MocSeat.moc_id == moc.id))).all())
     seats, k = [], n0
     for gid in gids:
-        for e in await S.group_roster(s, gid, moc.date):
+        for e in await S.group_members(s, gid, moc.date):
             if e.student_id in have:
                 continue
             have.add(e.student_id)

@@ -218,7 +218,7 @@ async def candidates(s, t: Test) -> list[dict]:
     """Guruhda bor, lekin bu testda varag'i yo'q o'quvchilar (keyin qo'shilganlar, yangi kelganlar)."""
     have = {p.enrollment_id for p in (await s.execute(select(TestPaper).where(TestPaper.test_id == t.id))).scalars()}
     out = []
-    for e in await S.group_roster(s, t.group_id, now().date()):
+    for e in await S.group_members(s, t.group_id, now().date()):
         if e.id not in have:
             out.append({"eid": e.id, "name": e.student.full_name})
     return sorted(out, key=lambda x: x["name"])

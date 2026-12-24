@@ -239,6 +239,8 @@ async def main() -> None:
     await announce_scanner(bot)
     await announce_menu_v2(bot)
     await announce_menu_v3(bot)
+    from app.bot.holidays import apply_dec28
+    await apply_dec28(bot)
     from app import agent_api
     await agent_api.start(bot)          # printer dasturi uchun API (faqat ichki port, tashqariga Caddy orqali)
     await dp.start_polling(bot)

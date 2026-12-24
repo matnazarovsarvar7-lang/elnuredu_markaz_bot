@@ -325,3 +325,135 @@ async def test_absent_note_goes_to_right_student(env):
     await HD.absent_note_save(m2, st)
     async with sess() as s:
         assert (await s.get(Attendance, aid2)).absence_note == "Kasal"
+
+
+# ---------------- 28-dekabr 13:00 va yangi yil ta'tili ----------------
+def test_close_at_hour(monkeypatch):
+    monkeypatch.setattr(PR, "_PAYDAY", [("2026-12", 28, 13), ("2027-01", 0, None)])
+    assert PR.close_moment(2026, 12) == datetime(2026, 12, 28, 13)
+    assert PR.close_label(2026, 12) == "28.12 soat 13:00 da"
+    assert PR.current_month(datetime(2026, 12, 28, 13, 0)) == "2026-12"
+    assert PR.current_month(datetime(2026, 12, 28, 13, 0, 1)) == "2027-01"
+    assert PR.close_moment(2027, 1) == datetime(2027, 1, 30, 14)                     # yanvar — oldingi tartib (31 — yakshanba)
+    assert PR.points_cut("2026-12") == date(2026, 12, 26)
+    assert HB.parse_day_hour("28 13:00") == (28, 13) and HB.parse_day_hour("25") == (25, None)
+    assert HB.parse_day_hour("28 13:30") is None and HB.parse_day_hour("5") is None
+
+
+async def test_payroll_job_closes_right_after_13(env, monkeypatch):
+    from app.bot import golive, salary as SAL
+    monkeypatch.setattr(HB, "now_local", lambda: datetime(2026, 12, 24, 12))
+    await HB.set_payday(32, 28, 13)
+    done = []
+
+    async def fake(bot, month): done.append(month)
+    async def no(s): return False
+    monkeypatch.setattr(SAL, "close_and_report", fake)
+    monkeypatch.setattr(golive, "is_test", no)
+    monkeypatch.setattr(SAL, "now", lambda: datetime(2026, 12, 28, 12, 1))
+    await SAL.payroll_job(None)
+    assert done == []
+    monkeypatch.setattr(SAL, "now", lambda: datetime(2026, 12, 28, 13, 1))
+    await SAL.payroll_job(None)
+    assert done == ["2026-12"]
+
+
+@pytest.mark.parametrize("before,jan", [([], datetime(2027, 1, 30, 14)),
+                                        ([{"from": "2026-12", "day": 28}], datetime(2027, 1, 28, 23, 59, 59))])
+async def test_apply_dec28_once(env, monkeypatch, before, jan):
+    sess, ids = env
+    from types import SimpleNamespace as NS
+    from app.db.models import Setting
+    monkeypatch.setattr(HB, "now_local", lambda: datetime(2026, 12, 24, 12))
+    monkeypatch.setattr(HB, "today", lambda: date(2026, 12, 24))
+    if before:
+        async with sess() as s:
+            s.add(Setting(key=PR.PAYDAY_KEY, value={"items": before})); await s.commit()
+    bot = Bot()
+    assert await HB.apply_dec28(bot)
+    assert PR.close_moment(2026, 12) == datetime(2026, 12, 28, 13) and PR.close_moment(2027, 1) == jan
+    assert [c for c, _ in bot.sent] == [32] and "1 ta nazorat" in bot.sent[0][1]
+    assert not await HB.apply_dec28(bot) and len(bot.sent) == 1                      # faqat bir marta
+    async with sess() as s:
+        assert not await S.load_holidays(s)                                          # tugma bosilmaguncha tatil yo'q
+
+    class Msg:
+        async def edit_text(self, t, **kw): self.t = t
+        async def answer(self, t, **kw): self.t = t
+
+    class CB:
+        def __init__(self): self.from_user, self.message = NS(id=32), Msg()
+        async def answer(self, t=None, **kw): pass
+    await HB.hol_ny(CB(), bot)
+    async with sess() as s:
+        assert await S.group_paused(s, ids["g"], date(2026, 12, 28)) and await S.group_paused(s, ids["g"], date(2027, 1, 3))
+        assert not await S.group_paused(s, ids["g"], date(2027, 1, 4))
+
+
+async def test_holiday_replaces_inner_range(env):
+    sess, _ = env
+    await HB.add_holiday(None, 32, date(2026, 12, 31), date(2027, 1, 1), "")
+    assert not (await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")).get("err")
+    async with sess() as s:
+        assert len(await S.load_holidays(s)) == 1
+
+
+async def test_online_test_and_family_notice_in_holiday(env, monkeypatch):
+    sess, ids = env
+    from app.bot import tests_flow as TF
+    from app.db.models import Parent, StudentParent, Test
+    async with sess() as s:
+        e = await s.get(Enrollment, ids["e"])
+        p = Parent(full_name="Ota", phone="+998900001111", tg_id=77); s.add(p); await s.flush()
+        s.add(StudentParent(student_id=e.student_id, parent_id=p.id)); await s.commit()
+    bot = Bot()
+    await HB.add_holiday(bot, 32, date(2026, 12, 28), date(2027, 1, 3), "")
+    assert any(c == 77 and "nazorat bekor" in t for c, t in bot.sent)                # ota-onaga ham boradi
+    monkeypatch.setattr(TF, "now", lambda: datetime(2026, 12, 29, 10))
+    monkeypatch.setattr(TF, "_bg", lambda coro: coro.close())
+    r = await TF.request_test(bot, 34, ids["g"], None, None, "Takrorlash mavzusi", 20, [], None, "online")
+    assert r.get("tid"), r
+    async with sess() as s:
+        assert [e.id for e in await TF._paper_roster(s, r["tid"])] == [ids["e"]]
+        assert await S.group_roster(s, ids["g"], date(2026, 12, 29)) == []            # davomat so'ralmaydi
+
+
+async def test_att_pay_unchanged_through_holiday(env, monkeypatch):
+    sess, ids = env
+    from sqlalchemy.orm import selectinload
+    from app.db.models import Attendance, Lesson
+
+    async def st():
+        async with sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.id == ids["e"]).options(
+                selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+            return await S.month_status(s, e, 2026, 12)
+    async with sess() as s:
+        for d in range(21, 27):
+            les = Lesson(group_id=ids["g"], date=date(2026, 12, d)); s.add(les); await s.flush()
+            s.add(Attendance(lesson_id=les.id, enrollment_id=ids["e"], mark="k"))
+        await S.set_att_pay(s, None, await s.get(Enrollment, ids["e"]), 2026, 12, True)
+        await s.commit()
+    monkeypatch.setattr(S, "today", lambda: date(2026, 12, 27))
+    before = await st()
+    await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")
+    for d in (date(2026, 12, 27), date(2026, 12, 30), date(2027, 1, 4)):
+        monkeypatch.setattr(S, "today", lambda d=d: d)
+        x = await st()
+        assert x.payable == before.payable > 0 and x.hol_days == 4
+
+
+async def test_payment_confirmed_after_close_goes_next_month(env):
+    sess, ids = env
+    from app.db.models import Payment, Setting
+    async with sess() as s:
+        s.add(Setting(key=PR.PAYDAY_KEY, value={"items": [{"from": "2026-12", "day": 28, "hour": 13}]}))
+        await PR.load_payday(s)
+        p = Payment(enrollment_id=ids["e"], month="2026-12", amount=1000, method="karta", status="kutilmoqda",
+                    paid_date=date(2026, 12, 28), created_at=datetime(2026, 12, 28, 7, 50))
+        s.add(p); await s.flush()
+        await S._shift_late_confirm(s, p)
+        assert p.created_at == datetime(2026, 12, 28, 7, 50)                          # oy hali yopilmagan
+        s.add(Setting(key="closed_2026-12", value={})); await s.flush()
+        await S._shift_late_confirm(s, p)
+        assert p.created_at != datetime(2026, 12, 28, 7, 50) and p.month == "2026-12"

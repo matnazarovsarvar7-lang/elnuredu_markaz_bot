@@ -72,7 +72,7 @@ async def pay_view(s, st: Staff, n: datetime) -> dict:
             p_, why_ = await PR.kpi_points(s, st, r, month, running=True)
             pts.append({"role": S.ROLE_TITLES.get(r, r), "pts": p_, "why": why_})
     return {"points": pts, "grace": PR.grace_info(n.date() if hasattr(n, "date") else n),
-            "month": month, "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
+            "month": month, "close": PR.close_label(*map(int, month.split("-"))), "avans": [{"id": a.id, "amount": a.amount, "st": a.status, "stl": AV_ST.get(a.status, a.status),
                                        "date": f"{a.created_at:%d.%m}"} for a in avs],
             "taken": taken, "can_avans": can > 0, "slip": slip,
             "history": [{"month": p.month, "net": p.net} for p in prs[1:]]}
@@ -90,12 +90,12 @@ async def my_salary(m: Message) -> None:
         pts_lines = []
         for r in (st.roles or "").split(","):
             if r and r != "rahbar":
-                p, why = await PR.kpi_points(s, st, r, f"{n:%Y-%m}", running=True)
+                p, why = await PR.kpi_points(s, st, r, v["month"], running=True)
                 pts_lines.append(f"{S.ROLE_TITLES.get(r, r)}: <b>{p}</b> ball" + (f" ({'; '.join(why)})" if why else ""))
         monthly = await PR._pref_monthly(s, st.id)
     out = [f"💰 <b>Oyligim · {v['month']}</b>", "",
            *([f"🎁 <b>{v['grace']['until']} gacha jarima ballari hisoblanmaydi</b> — faqat bonus ballari yig'iladi."] if v["grace"]["on"] else []), "",
-           "Oylik hisobi oyning <b>so'nggi kuni 14:00</b> da chiqadi — shunda to'liq ko'rasiz. Oy davomida ishlagan summa ko'rsatilmaydi."]
+           "Oylik hisobi <b>" + PR.close_label(*map(int, v["month"].split("-"))) + "</b> chiqadi — shunda to'liq ko'rasiz. Oy davomida ishlagan summa ko'rsatilmaydi."]
     out += ["", "<b>💸 Shu oy olgan avanslarim</b>"]
     out += [f"• {a['date']} — {S.fmt_som(a['amount'])} · {a['stl']}" for a in v["avans"]] or ["• hali avans olinmagan"]
     if v["avans"]:
@@ -233,7 +233,7 @@ async def request_salary(bot: Bot, tg: int) -> dict:
             return {"err": "Oylik so'rovi xodimlar uchun."}
         pr = (await s.execute(select(Payroll).where(Payroll.staff_id == st.id).order_by(Payroll.month.desc()).limit(1))).scalar_one_or_none()
         if not pr or pr.net <= 0:
-            return {"err": "Oylik hisobi oy so'nggi kuni 14:00 da yopilgach chiqadi. Hozircha so'rov yuborib bo'lmaydi."}
+            return {"err": "Oylik hisobi oy yopilgach chiqadi. Hozircha so'rov yuborib bo'lmaydi."}
         if await PR.payouts(s, st.id, pr.month, "oylik") or (await s.execute(select(Payout.id).where(
                 Payout.staff_id == st.id, Payout.month == pr.month, Payout.kind == "oylik"))).first():
             return {"err": f"{pr.month} oyligi allaqachon berilgan."}

@@ -133,11 +133,11 @@ async def view_month(tg: int, eid: int, month: str | None = None) -> tuple[str, 
             a_, n_, f_ = ms_pay.by_att
             net = S.net_amount(enr, fee_full)                 # dars narxi chegirma ayirilgan oylikdan
             head.append(f"\n💵 <b>Bu oy to'lovi: faqat kelgan kunlari uchun</b> — {a_} ta kelgan"
-                        + (f" + {f_} ta qolgan" if f_ else "") + f" dars × "
+                        + (f" + {f_} ta qolgan" + (f" (shundan {ms_pay.hol_days} tasi tatilda)" if ms_pay.hol_days else "") if f_ else "") + f" dars × "
                         f"{S.fmt_som(round(net / n_)) if n_ else '—'} = <b>{S.fmt_som(ms_pay.payable)}</b> "
                         + (f"(chegirma bilan oylik {S.fmt_som(net)}, chegirmasiz {S.fmt_som(fee_full)})" if net != fee_full
                            else f"(to'liq oy {S.fmt_som(fee_full)})") + (f" · to'langan {S.fmt_som(ms_pay.paid)}" if ms_pay.paid else "")
-                        + ("\n<i>Qolgan darslarga kelmasa — summa o'zi kamayadi.</i>" if f_ else ""))
+                        + ("\n<i>Qolgan darslarga kelmasa — summa o'zi kamayadi.</i>" if f_ > ms_pay.hol_days else ""))
             if f_ and a_:
                 now_sum = S.net_amount(enr, fee_full, a_, n_)
                 head.append(f"Hozirgacha kelgan {a_} ta dars uchun: <b>{S.fmt_som(now_sum)}</b>")
