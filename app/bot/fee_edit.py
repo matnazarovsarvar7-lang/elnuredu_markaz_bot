@@ -51,6 +51,9 @@ async def why_partial(s, e: Enrollment, y: int, m: int) -> str:
     if (e.join_date.year, e.join_date.month) == (y, m) and e.join_date.day > FULL_FEE_LAST_JOIN_DAY:
         out.append(f"📅 {e.join_date:%d.%m} da qo'shilgan")
     d1, d2 = date(y, m, 1), date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+    hol = (await S.month_status(s, e, y, m)).hol_days
+    if hol:
+        out.append(f"🏖 tatildagi {hol} ta darssiz")
     for f in await S.freezes_for(s, e, only_fee=True):
         if f.start <= d2 and f.end >= d1:
             out.append(f"❄️ {'guruh to‘xtatilgan' if f.group_id else 'muzlatilgan'} {f.start:%d.%m}–{f.end:%d.%m}")

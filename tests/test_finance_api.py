@@ -533,3 +533,41 @@ async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
     text = text.replace("\u00a0", " ")
     assert "15 385" in text and "23 077" not in text and "chegirma bilan oylik 200 000" in text
     assert not any((b.callback_data or "").startswith("ahn:") for row in kb.inline_keyboard for b in row)
+
+
+async def test_mid_month_joiner_debtor_without_holiday_lessons(cli, monkeypatch):
+    """Oy o'rtasida qo'shilgan: qarzdorga tatil darslari sanalmaydi, to'lab bo'lganniki o'zgarmaydi, to'lagach qarz qaytmaydi."""
+    from app import services as S
+    from app.bot import holidays as HB
+    monkeypatch.setattr(PM, "today", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(F, "_today", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(S, "_HOL", [])
+    async with cli.sess() as s:
+        for e in (await s.execute(select(Enrollment))).scalars():
+            e.join_date, e.price_override = date(2026, 12, 15), 350000
+            (await s.get(Group, e.group_id)).days = "juft"                         # 14 darsdan 8 tasi; tatilsiz 12 dan 6 tasi
+        await s.commit()
+
+    async def part(i):
+        return (await _p(cli, "/o/api/fin/student", 32, sid=cli.ids[i]))["parts"][0]
+
+    async def pay(i, amount):                                                      # API 60 soniyada takror to'lovni rad etadi
+        async with cli.sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[i]))).scalar_one()
+            s.add(Payment(enrollment_id=e.id, month="2026-12", amount=amount, method="naqd", status="tasdiq",
+                          paid_date=date(2026, 12, 24)))
+            await s.commit()
+    assert (await part(0))["payable"] == 200000
+    await pay(0, 200000)                                                          # Ali to'lab bo'ldi
+    await pay(1, 100000)                                                          # Bobur qisman to'ladi — qarzdor
+    await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")
+    a, b = await part(0), await part(1)
+    assert a["payable"] == 200000 and a["debt"] == 0 and a["state"] == "paid"
+    assert b["payable"] == 175000 and b["debt"] == 75000 and b["hol"] == 2
+    await pay(1, 75000)
+    b = await part(1)
+    assert b["debt"] == 0 and b["payable"] == 175000 and b["state"] == "paid"
+    async with cli.sess() as s:                                                    # to'liq oylik to'laydiganga ta'sir qilmaydi
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[1]))).scalar_one()
+        e.join_date = date(2026, 12, 3); await s.commit()
+    assert (await part(1))["payable"] == 350000

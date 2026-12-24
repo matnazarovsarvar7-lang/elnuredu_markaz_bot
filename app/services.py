@@ -264,6 +264,14 @@ async def load_holidays(s: AsyncSession) -> list[dict]:
     return items
 
 
+async def month_holidays(s: AsyncSession, year: int, month: int) -> frozenset[date]:
+    """Shu oydagi dam olish kunlari (tatil) sanalari."""
+    import calendar
+    await load_holidays(s)
+    days = (date(year, month, d) for d in range(1, calendar.monthrange(year, month)[1] + 1))
+    return frozenset(d for d in days if holiday_cached(d) is not None)
+
+
 async def holiday_on(s: AsyncSession, d: date) -> str | None:
     await load_holidays(s)
     return holiday_cached(d)
@@ -419,7 +427,7 @@ class MonthStatus:
     by_att: tuple[int, int, int] | None = None   # «faqat kelgan kunlari uchun»: (kelgan, oydagi darslar, hali o'tilmagan darslar)
     forgiven: bool = False      # rahbar/moliya qarori: shu oy to'lovdan kechilgan (0 so'm)
     manual: bool = False        # shu oy summasi qo'lda belgilangan (set_month_amount)
-    hol_days: int = 0           # by_att rejimida: dam olish kuniga tushgani uchun hisobga KIRMAGAN darslar
+    hol_days: int = 0           # dam olish kuniga tushgani uchun hisobga KIRMAGAN darslar (by_att yoki oy o'rtasida qo'shilgan qarzdor)
 
     @property
     def debt(self) -> int:
@@ -472,11 +480,12 @@ async def group_frozen(s: AsyncSession, group_id: int, d: date) -> bool:
                                                     Freeze.end >= d))).first() is not None
 
 
-def _frozen_share(enr: Enrollment, year: int, month: int, periods: list, until: date | None = None) -> tuple[int, int]:
+def _frozen_share(enr: Enrollment, year: int, month: int, periods: list, until: date | None = None,
+                  no_lesson: frozenset[date] = frozenset()) -> tuple[int, int]:
     """(hisobga kiradigan darslar, oydagi darslar) — qo'shilgan sanadan, muzlatilganlarsiz, ketgan sanagacha."""
     from app.logic.calendar import lesson_dates
     start = enr.join_date.day if (year, month) == (enr.join_date.year, enr.join_date.month) else 1
-    days = lesson_dates(year, month, enr.group.days, from_day=start)
+    days = lesson_dates(year, month, enr.group.days, from_day=start, no_lesson=no_lesson)
     count = [d for d in days if not any(p.start <= d <= p.end for p in periods) and (until is None or d <= until)]
     return len(count), len(days)
 
@@ -568,6 +577,16 @@ async def _cap_transfer(s: AsyncSession, enr: Enrollment, fee: int, gross: int, 
     return min(gross, round_to(fee * max(0.0, 1 - used)))
 
 
+async def _join_month_due(s: AsyncSession, enr: Enrollment, fee: int, year: int, month: int, periods: list,
+                          off: frozenset[date]) -> int:
+    """Oy o'rtasida qo'shilgan o'quvchining shu oy hisobi tatil kunlarisiz: oylik × qolgan darslar ÷ oydagi darslar
+    (tatildagilari ikkala sonda ham yo'q). Chegirmagacha."""
+    from app.logic.money import first_month_due
+    gross = await _cap_transfer(s, enr, fee, first_month_due(fee, enr.join_date, enr.group.days, no_lesson=off), year, month)
+    keep, total = _frozen_share(enr, year, month, periods, no_lesson=off)
+    return round_to(gross * keep / total) if total and keep < total else gross
+
+
 async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) -> MonthStatus:
     fee = await enrollment_fee(s, enr, year, month)
     mode = await fee_mode(s, enr.id, year, month)
@@ -622,6 +641,15 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             by_att = (att, n_all, future)
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross) if cap is None else cap
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
+    if payable > paid and by_att is None and not until and (year, month) == (enr.join_date.year, enr.join_date.month):
+        # oy o'rtasida qo'shilgan QARZDOR: tatil darslari sanalmaydi (dekabr 27-gacha). To'liq to'lab bo'lganlarning
+        # summasi o'zgarmaydi. Yangi summa eskisidan faqat kam bo'ladi, shuning uchun uni to'lagach qarz qaytib chiqmaydi.
+        off = await month_holidays(s, year, month)
+        g2 = await _join_month_due(s, enr, fee, year, month, periods, off) if off else gross
+        p2 = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(g2)
+        if p2 < payable:
+            gross, payable = g2, p2
+            hol_days = sum(1 for d in off if d >= enr.join_date and is_lesson_day(d, enr.group.days))
     base = payable
     waived, wn = False, None
     if payable and not paid and (year, month) >= NOSHOW_FROM and by_att is None:

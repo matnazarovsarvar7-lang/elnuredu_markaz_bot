@@ -515,7 +515,8 @@ async def _confirm(msg: Message, state: FSMContext, join: date) -> None:
         else:
             name, tier = d["name"], tier_of_grade(d["grade"])
         fee = (await S.get_tier_prices(s, join.year, join.month))[tier]
-    first = first_month_due(fee, join, g.days)
+        off = await S.month_holidays(s, join.year, join.month)
+    first = min(first_month_due(fee, join, g.days), first_month_due(fee, join, g.days, no_lesson=off))   # tatil darslarisiz
     deadline = new_student_deadline(max(join, t), g.days)
     lines = ["<b>Tekshiring:</b>", f"O'quvchi: {name}"]
     if not d.get("sid"):

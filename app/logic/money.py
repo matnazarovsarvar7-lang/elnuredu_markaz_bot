@@ -26,12 +26,12 @@ def round_to(amount: float, step: int = 1000) -> int:
     return int((amount + step / 2) // step * step)
 
 
-def first_month_due(fee: int, join: date, pattern: str, step: int = 1000) -> int:
-    """Qo'shilgan oy uchun to'lov: 1–5-sanada to'liq, keyin qolgan darslar ulushi."""
+def first_month_due(fee: int, join: date, pattern: str, step: int = 1000, no_lesson: frozenset[date] = frozenset()) -> int:
+    """Qo'shilgan oy uchun to'lov: 1–5-sanada to'liq, keyin qolgan darslar ulushi (no_lesson — sanalmaydigan tatil kunlari)."""
     if join.day <= FULL_FEE_LAST_JOIN_DAY:
         return fee
-    total = lessons_in_month(join.year, join.month, pattern)
-    left = lessons_in_month(join.year, join.month, pattern, from_day=join.day)
+    total = lessons_in_month(join.year, join.month, pattern, no_lesson=no_lesson)
+    left = lessons_in_month(join.year, join.month, pattern, from_day=join.day, no_lesson=no_lesson)
     if total == 0 or left >= total:
         return fee
     return round_to(fee * left / total, step)
