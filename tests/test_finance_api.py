@@ -453,9 +453,64 @@ async def test_manual_full_amount_teacher_share_not_inflated(cli):
         assert (await PR.teacher_share(s, tea, a, b))[0] == 175000
 
 
+async def test_attended_only_active_frozen_left_and_holiday(cli, monkeypatch):
+    """Faol: kelgan + tatildan tashqari qolgan darslar. Muzlatilgan (qaror kutilsa ham) va chiqqan: faqat kelgani."""
+    from app import services as S
+    from app.bot import att_history as AH
+    from app.bot import holidays as HB
+    from app.db.models import Attendance, Freeze, Lesson
+    from sqlalchemy.orm import selectinload
+    day = [date(2026, 12, 24)]
+    for mod, nm in ((PM, "today"), (AH, "today"), (S, "today"), (F, "_today")):
+        monkeypatch.setattr(mod, nm, lambda: day[0])
+    monkeypatch.setattr(S, "_HOL", [])
+    async with cli.sess() as s:
+        e = (await s.execute(select(Enrollment).where(Enrollment.student_id == cli.ids[0]))).scalar_one()
+        gid, eid = e.group_id, e.id
+        (await s.get(Group, gid)).days = "juft"                                    # dekabrda 14 dars: 1, 3, 5 … 26, 29, 31
+        e.price_override = 200000
+        for d in (1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24):
+            les = Lesson(group_id=gid, date=date(2026, 12, d)); s.add(les); await s.flush()
+            s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark="k" if d in (5, 12, 22, 24) else "y"))
+        await S.set_att_pay(s, None, e, 2026, 12, True)
+        await s.commit()
+
+    async def ms():
+        async with cli.sess() as s:
+            e = (await s.execute(select(Enrollment).where(Enrollment.id == eid).options(
+                selectinload(Enrollment.group), selectinload(Enrollment.student)))).scalar_one()
+            return await S.month_status(s, e, 2026, 12)
+    assert (await ms()).by_att == (4, 14, 3)                                       # tatil yoqilmagan: 26, 29, 31
+    await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "Yangi yil")
+    x = await ms()
+    assert x.by_att == (4, 14, 1) and x.payable == 71000 and x.hol_days == 2       # 200 000 ÷ 14 × 5
+    assert "Tatilga tushgan 2 ta dars" in (await AH.view_month(32, eid, "2026-12"))[0]
+    async with cli.sess() as s:                                                    # 26-da keldi: tatil ichida ham, keyin ham 71 000
+        les = Lesson(group_id=gid, date=date(2026, 12, 26)); s.add(les); await s.flush()
+        s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark="k")); await s.commit(); lid = les.id
+    for d in (date(2026, 12, 26), date(2026, 12, 30), date(2027, 1, 5)):
+        day[0] = d
+        assert (await ms()).payable == 71000
+    day[0] = date(2026, 12, 24)
+    async with cli.sess() as s:                                                    # 26-da kelmadi: o'zi kamayadi
+        a = (await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one()
+        a.mark = "y"; await s.commit()
+    assert (await ms()).payable == 57000
+    async with cli.sess() as s:                                                    # belgi yo'q, avtomatik muzlatilgan (qaror kutilmoqda)
+        await s.delete((await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one())
+        fr = Freeze(enrollment_id=eid, start=date(2026, 12, 25), end=date(2027, 1, 25), reason="x", recalc="kutilmoqda")
+        s.add(fr); await s.commit(); fid = fr.id
+    x = await ms()
+    assert x.by_att == (4, 14, 0) and x.payable == 57000
+    async with cli.sess() as s:                                                    # guruhdan chiqqan
+        await s.delete(await s.get(Freeze, fid))
+        e = await s.get(Enrollment, eid); e.active, e.left_date = False, date(2026, 12, 24); await s.commit()
+    x = await ms()
+    assert x.by_att == (4, 14, 0) and x.payable == 57000
+
+
 async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
-    """300 000 − 100 000 chegirma: dars narxi 200 000 dan; «faqat hozirgacha kelgani» qolgan darslarsiz qotiriladi."""
-    from types import SimpleNamespace as NS
+    """300 000 − 100 000 chegirma: dars narxi 200 000 dan; faol o'quvchida qolgan darslar ham kiradi."""
     from app import services as S
     from app.bot import att_history as AH
     from app.db.models import Attendance, Lesson
@@ -476,21 +531,5 @@ async def test_attended_only_uses_discounted_fee(cli, monkeypatch):
     assert p["by_att"] == [4, 13, 3] and p["payable"] == 108000 and p["net"] == 200000 and p["fee"] == 300000
     text, kb = await AH.view_month(32, eid, "2026-12")
     text = text.replace("\u00a0", " ")
-    assert "15 385" in text and "23 077" not in text and "chegirma bilan oylik 200 000" in text and "62 000" in text
-    assert kb.inline_keyboard[0][0].callback_data == f"ahn:{eid}"
-
-    class CB:
-        def __init__(self, data, tg):
-            self.data, self.from_user, self.alerts, self.out = data, NS(id=tg), [], []
-            self.message = NS(edit_text=self._edit)
-        async def _edit(self, t, **kw): self.out.append((t, kw.get("reply_markup")))
-        async def answer(self, t=None, **kw): self.alerts.append(t)
-    c = CB(f"ahn:{eid}", 31); await AH.att_pay_now(c, cli.bot)
-    assert c.alerts == ["Faqat rahbar."]
-    c = CB(f"ahn:{eid}", 32); await AH.att_pay_now(c, cli.bot)
-    p = await _part(cli)
-    assert p["payable"] == 62000 and p["manual"]
-    back = c.out[0][1].inline_keyboard[0][0].callback_data
-    assert back == f"ahp:{eid}:2026-12:0"
-    await AH.att_pay_toggle(CB(back, 32))
-    assert (await _part(cli))["payable"] == 200000
+    assert "15 385" in text and "23 077" not in text and "chegirma bilan oylik 200 000" in text
+    assert not any((b.callback_data or "").startswith("ahn:") for row in kb.inline_keyboard for b in row)

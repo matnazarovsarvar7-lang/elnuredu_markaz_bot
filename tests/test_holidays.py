@@ -418,7 +418,7 @@ async def test_online_test_and_family_notice_in_holiday(env, monkeypatch):
         assert await S.group_roster(s, ids["g"], date(2026, 12, 29)) == []            # davomat so'ralmaydi
 
 
-async def test_att_pay_unchanged_through_holiday(env, monkeypatch):
+async def test_att_pay_skips_holiday_lessons(env, monkeypatch):
     sess, ids = env
     from sqlalchemy.orm import selectinload
     from app.db.models import Attendance, Lesson
@@ -440,7 +440,7 @@ async def test_att_pay_unchanged_through_holiday(env, monkeypatch):
     for d in (date(2026, 12, 27), date(2026, 12, 30), date(2027, 1, 4)):
         monkeypatch.setattr(S, "today", lambda d=d: d)
         x = await st()
-        assert x.payable == before.payable > 0 and x.hol_days == 4
+        assert x.hol_days == 4 and x.by_att == (6, 27, 0) and 0 < x.payable < before.payable   # tatil darslari kirmaydi, keyin o'zgarmaydi
 
 
 async def test_payment_confirmed_after_close_goes_next_month(env):

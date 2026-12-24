@@ -419,7 +419,7 @@ class MonthStatus:
     by_att: tuple[int, int, int] | None = None   # «faqat kelgan kunlari uchun»: (kelgan, oydagi darslar, hali o'tilmagan darslar)
     forgiven: bool = False      # rahbar/moliya qarori: shu oy to'lovdan kechilgan (0 so'm)
     manual: bool = False        # shu oy summasi qo'lda belgilangan (set_month_amount)
-    hol_days: int = 0           # by_att[2] ichidan dam olish kuniga tushgan darslar
+    hol_days: int = 0           # by_att rejimida: dam olish kuniga tushgani uchun hisobga KIRMAGAN darslar
 
     @property
     def debt(self) -> int:
@@ -602,19 +602,21 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
         n_all = len(days)
         att, _ = await attendance_in_month(s, enr.id, year, month)
         # hali o'tilmagan darslar (bugundan keyin yoki bugun, davomati belgilanmagan): o'quvchi faol bo'lsa — ular ham
-        # hisoblanadi (keladi deb). Kelmagani belgilangach — o'zi ayriladi.
-        # Dam olish kunlari (tatil) to'lovni o'zgartirmaydi: tatilga tushgan darslar sanasi o'tgach ham hisobda qoladi.
+        # hisoblanadi (keladi deb). Kelmagani belgilangach — o'zi ayriladi. Muzlatilgan (qarori kutilayotgan yoki rad etilgan
+        # bo'lsa ham) yoki guruhdan chiqqan o'quvchida — faqat kelgan darslari.
+        # Dam olish kunlariga (tatil) tushgan darslar bu rejimda hisobga kirmaydi; dars narxi o'zgarmaydi (oydagi hamma darsga bo'linadi).
         future = 0
-        if not until and (enr.active or (enr.left_date and enr.left_date > date(year, month, 1))):
+        if enr.active and not until:
             marked = set((await s.execute(select(Lesson.date).join(Attendance, Attendance.lesson_id == Lesson.id).where(
                 Attendance.enrollment_id == enr.id, Attendance.mark.is_not(None),
                 Lesson.date >= date(year, month, 1)))).scalars())
             td = today()
             await load_holidays(s)
+            frozen = await freezes_for(s, enr)
             left = [d for d in days if d >= enr.join_date and d not in marked
-                    and not any(p.start <= d <= p.end for p in periods)]
+                    and not any(p.start <= d <= p.end for p in frozen)]
             hol_days = sum(1 for d in left if holiday_cached(d) is not None)
-            future = hol_days + sum(1 for d in left if holiday_cached(d) is None and d >= td and enr.active)
+            future = sum(1 for d in left if holiday_cached(d) is None and d >= td)
         if n_all:
             cap = net_amount(enr, fee, att + future, n_all)
             if round_to(fee * (att + future) / n_all) > gross:
