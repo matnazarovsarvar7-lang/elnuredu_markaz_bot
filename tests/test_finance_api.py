@@ -483,30 +483,30 @@ async def test_attended_only_active_frozen_left_and_holiday(cli, monkeypatch):
     assert (await ms()).by_att == (4, 14, 3)                                       # tatil yoqilmagan: 26, 29, 31
     await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "Yangi yil")
     x = await ms()
-    assert x.by_att == (4, 14, 1) and x.payable == 71000 and x.hol_days == 2       # 200 000 ÷ 14 × 5
+    assert x.by_att == (4, 12, 1) and x.payable == 83000 and x.hol_days == 2       # 200 000 ÷ 12 × 5
     assert "Tatilga tushgan 2 ta dars" in (await AH.view_month(32, eid, "2026-12"))[0]
-    async with cli.sess() as s:                                                    # 26-da keldi: tatil ichida ham, keyin ham 71 000
+    async with cli.sess() as s:                                                    # 26-da keldi: tatil ichida ham, keyin ham 83 000
         les = Lesson(group_id=gid, date=date(2026, 12, 26)); s.add(les); await s.flush()
         s.add(Attendance(lesson_id=les.id, enrollment_id=eid, mark="k")); await s.commit(); lid = les.id
     for d in (date(2026, 12, 26), date(2026, 12, 30), date(2027, 1, 5)):
         day[0] = d
-        assert (await ms()).payable == 71000
+        assert (await ms()).payable == 83000
     day[0] = date(2026, 12, 24)
     async with cli.sess() as s:                                                    # 26-da kelmadi: o'zi kamayadi
         a = (await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one()
         a.mark = "y"; await s.commit()
-    assert (await ms()).payable == 57000
+    assert (await ms()).payable == 67000
     async with cli.sess() as s:                                                    # belgi yo'q, avtomatik muzlatilgan (qaror kutilmoqda)
         await s.delete((await s.execute(select(Attendance).where(Attendance.lesson_id == lid))).scalar_one())
         fr = Freeze(enrollment_id=eid, start=date(2026, 12, 25), end=date(2027, 1, 25), reason="x", recalc="kutilmoqda")
         s.add(fr); await s.commit(); fid = fr.id
     x = await ms()
-    assert x.by_att == (4, 14, 0) and x.payable == 57000
+    assert x.by_att == (4, 12, 0) and x.payable == 67000
     async with cli.sess() as s:                                                    # guruhdan chiqqan
         await s.delete(await s.get(Freeze, fid))
         e = await s.get(Enrollment, eid); e.active, e.left_date = False, date(2026, 12, 24); await s.commit()
     x = await ms()
-    assert x.by_att == (4, 14, 0) and x.payable == 57000
+    assert x.by_att == (4, 12, 0) and x.payable == 67000
 
 
 async def test_attended_only_uses_discounted_fee(cli, monkeypatch):

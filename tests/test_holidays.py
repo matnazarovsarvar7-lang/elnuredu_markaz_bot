@@ -435,12 +435,12 @@ async def test_att_pay_skips_holiday_lessons(env, monkeypatch):
         await S.set_att_pay(s, None, await s.get(Enrollment, ids["e"]), 2026, 12, True)
         await s.commit()
     monkeypatch.setattr(S, "today", lambda: date(2026, 12, 27))
-    before = await st()
+    assert (await st()).by_att[1] == 27
     await HB.add_holiday(None, 32, date(2026, 12, 28), date(2027, 1, 3), "")
     for d in (date(2026, 12, 27), date(2026, 12, 30), date(2027, 1, 4)):
         monkeypatch.setattr(S, "today", lambda d=d: d)
         x = await st()
-        assert x.hol_days == 4 and x.by_att == (6, 27, 0) and 0 < x.payable < before.payable   # tatil darslari kirmaydi, keyin o'zgarmaydi
+        assert x.hol_days == 4 and x.by_att == (6, 23, 0) and x.payable > 0                   # tatil darslari bo'luvchida ham yo'q, keyin o'zgarmaydi
 
 
 async def test_payment_confirmed_after_close_goes_next_month(env):

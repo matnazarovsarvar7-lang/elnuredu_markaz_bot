@@ -596,33 +596,29 @@ async def month_status(s: AsyncSession, enr: Enrollment, year: int, month: int) 
             gross = min(gross, round_to(gross * min(att, keep) / keep))
     by_att, cap, hol_days = None, None, 0
     if gross and await att_pay_on(s, enr.id, year, month):
-        # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar
+        # rahbar/moliya qarori: shu oy faqat kelgan (keldi/kechikdi) darslari uchun — dars narxi = oylik ÷ oydagi darslar.
+        # Dam olish kunlariga (tatil) tushgan darslar umuman sanalmaydi: na kelgan/qolganlarda, na bo'luvchida
+        # (14 darsning 2 tasi tatilda bo'lsa, oylik 12 ga bo'linadi).
         from app.logic.calendar import lesson_dates
-        days = lesson_dates(year, month, enr.group.days)
-        n_all = len(days)
+        await load_holidays(s)
+        marked = set((await s.execute(select(Lesson.date).join(Attendance, Attendance.lesson_id == Lesson.id).where(
+            Attendance.enrollment_id == enr.id, Attendance.mark.is_not(None), Lesson.date >= date(year, month, 1)))).scalars())
+        every = lesson_dates(year, month, enr.group.days)
+        days = [d for d in every if d in marked or holiday_cached(d) is None]
+        n_all, hol_days = len(days), len(every) - len(days)
         att, _ = await attendance_in_month(s, enr.id, year, month)
         # hali o'tilmagan darslar (bugundan keyin yoki bugun, davomati belgilanmagan): o'quvchi faol bo'lsa — ular ham
         # hisoblanadi (keladi deb). Kelmagani belgilangach — o'zi ayriladi. Muzlatilgan (qarori kutilayotgan yoki rad etilgan
         # bo'lsa ham) yoki guruhdan chiqqan o'quvchida — faqat kelgan darslari.
-        # Dam olish kunlariga (tatil) tushgan darslar bu rejimda hisobga kirmaydi; dars narxi o'zgarmaydi (oydagi hamma darsga bo'linadi).
         future = 0
         if enr.active and not until:
-            marked = set((await s.execute(select(Lesson.date).join(Attendance, Attendance.lesson_id == Lesson.id).where(
-                Attendance.enrollment_id == enr.id, Attendance.mark.is_not(None),
-                Lesson.date >= date(year, month, 1)))).scalars())
             td = today()
-            await load_holidays(s)
             frozen = await freezes_for(s, enr)
-            left = [d for d in days if d >= enr.join_date and d not in marked
-                    and not any(p.start <= d <= p.end for p in frozen)]
-            hol_days = sum(1 for d in left if holiday_cached(d) is not None)
-            future = sum(1 for d in left if holiday_cached(d) is None and d >= td)
+            future = sum(1 for d in days if d >= td and d >= enr.join_date and d not in marked
+                         and not any(p.start <= d <= p.end for p in frozen))
         if n_all:
-            cap = net_amount(enr, fee, att + future, n_all)
-            if round_to(fee * (att + future) / n_all) > gross:
-                cap = None                                    # muzlatish/ketish hisobi bundan ham kam — o'sha qoladi
-            else:
-                gross = round_to(fee * (att + future) / n_all)
+            part = min(att + future, n_all)                   # to'liq oylikdan oshmaydi
+            gross, cap = round_to(fee * part / n_all), net_amount(enr, fee, part, n_all)
             by_att = (att, n_all, future)
     payable = Discount(enr.discount_kind, discount_pct(enr, fee)).payable(gross) if cap is None else cap
     paid = await paid_for_month(s, enr.id, f"{year:04d}-{month:02d}")
