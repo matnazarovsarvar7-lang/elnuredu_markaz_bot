@@ -1,6 +1,7 @@
 """Mini App'dan chek/rasm yuklash (to'lov cheki, xarajat cheki).
 
-POST /o/api/up — tanasi fayl baytlari, sarlavhalar: X-Init (Telegram initData), Content-Type (image/jpeg|png|webp, application/pdf)
+POST /o/api/up — tanasi fayl baytlari, sarlavhalar: X-Init (Telegram initData), Content-Type (image/jpeg|png|webp, application/pdf),
+ixtiyoriy X-Name (encodeURIComponent bilan) — PDF qabul qiluvchiga shu nom bilan boradi, bo'lmasa «chek.pdf».
 Javob: {"ok": true, "token": "...", "name": "..."}.
 
 Fayl botga yuboriladi (foydalanuvchining o'z chatiga, ovozsiz), Telegram file_id va file_unique_id olinadi,
@@ -9,8 +10,10 @@ Bot chekni botdagidek saqlaydi (file_unique_id — takroriy chekni aniqlash uchu
 """
 from __future__ import annotations
 
+import re
 import secrets
 import time
+from urllib.parse import unquote
 
 from aiohttp import web
 from aiogram.types import BufferedInputFile
@@ -35,6 +38,13 @@ def _kind(data: bytes) -> str | None:
     if data[:4] == b"%PDF":
         return "pdf"
     return None
+
+
+def _name(raw: str, kind: str) -> str:
+    """Fayl nomi: yo'l va boshqaruv belgilarisiz, uzunligi cheklangan, kengaytmasi haqiqiy turga mos."""
+    s = re.sub(r'[\x00-\x1f\x7f"<>|:*?]', "", unquote(raw or "")).replace("\\", "/").rsplit("/", 1)[-1]
+    s = re.sub(r"\.(pdf|jpe?g|png|webp|heic)$", "", s.strip(), flags=re.I).strip(". ")[:80]
+    return f"{s or 'chek'}.{kind}"
 
 
 def _gc() -> None:
@@ -85,7 +95,8 @@ async def upload(req: web.Request) -> web.Response:
     hits.append(now)
     _hits[tg] = hits
     bot = req.app["bot"]
-    f = BufferedInputFile(data, filename=f"chek.{kind}")
+    name = _name(req.headers.get("X-Name", ""), kind)
+    f = BufferedInputFile(data, filename=name)
     try:
         if kind == "pdf":
             m = await bot.send_document(tg, f, disable_notification=True)
@@ -102,7 +113,7 @@ async def upload(req: web.Request) -> web.Response:
     _gc()
     token = secrets.token_urlsafe(18)
     _tokens[token] = {"tg": tg, "fid": fid, "uid": uid, "exp": now + TTL}
-    return web.json_response({"ok": True, "token": token, "name": f"chek.{kind}"})
+    return web.json_response({"ok": True, "token": token, "name": name})
 
 
 def add_routes(app: web.Application) -> None:

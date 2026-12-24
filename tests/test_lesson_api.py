@@ -170,3 +170,54 @@ async def test_homework_with_files(cli):
         les = (await s.execute(select(Lesson).where(Lesson.group_id == g1, Lesson.date == date(2026, 12, 1)))).scalar_one()
         assert les.homework_files == [["photo", "PHOTO1"], ["doc", "DOC1"]]
     assert any(c == 77 for c, _ in cli.bot.sent)
+
+
+async def test_homework_html_chars_and_retry_after(cli, monkeypatch):
+    """«x < 5» HTML xabarni buzmaydi; Telegram «kuting» desa — qayta yuboriladi, hech kim tushib qolmaydi."""
+    from aiogram.exceptions import TelegramRetryAfter
+    g1, _ = cli.g
+    await _att(cli, g1, "k")
+    monkeypatch.setattr(HW.asyncio, "sleep", _nosleep)
+    orig, hits = cli.bot.send_message, []
+
+    async def flaky(chat_id, text, **kw):
+        hits.append(chat_id)
+        if len(hits) == 1:
+            raise TelegramRetryAfter(method=None, message="Too Many Requests", retry_after=1)
+        await orig(chat_id, text, **kw)
+    monkeypatch.setattr(cli.bot, "send_message", flaky)
+    r = await _p(cli, "/o/api/st/hw/send", 11, g=g1, text="x < 5 & y > 2")
+    assert r["ok"] and r["sent"] == 1 and not r["pending"] and len(hits) == 2
+    assert any("x &lt; 5 &amp; y &gt; 2" in t for _, t in cli.bot.sent)
+
+
+async def _nosleep(*_):
+    return None
+
+
+async def test_part_homework_slow_goes_background(cli, monkeypatch):
+    """Yuborish cho'zilsa Mini App kutib qolmaydi: javob darhol, natija o'qituvchiga botda keladi."""
+    import asyncio
+    g1, _ = cli.g
+    await _att(cli, g1, "k")
+    gate = asyncio.Event()
+
+    async def slow(bot, lid, corrected=False, part=None):
+        await gate.wait()
+        return 26, 1
+    monkeypatch.setattr(HW, "deliver", slow)
+    monkeypatch.setattr(HW, "API_WAIT", 0.05)
+    st = await _p(cli, "/o/api/st/les/state", 11, g=g1)
+    r = await _p(cli, "/o/api/st/hw/part", 11, g=g1, students=[st["roster"][0]["e"]], text="Alohida")
+    assert r["ok"] and r["pending"] and r["n"] == 1
+    gate.set()
+    await asyncio.gather(*HW._BG)
+    assert any(c == 11 and "26 ta qabul qiluvchi" in t for c, t in cli.bot.sent)
+
+
+def test_upload_name():
+    from app.upload_api import _name
+    assert _name("Ifodaning_qiymatini%20topish.pdf", "pdf") == "Ifodaning_qiymatini topish.pdf"
+    assert _name("", "pdf") == "chek.pdf"
+    assert _name("..%2F..%2Fa%0D%0Ab.exe", "pdf") == "ab.exe.pdf"
+    assert _name("%D0%9C%D0%B0%D0%B2%D0%B7%D1%83.PDF", "pdf") == "Мавзу.pdf"

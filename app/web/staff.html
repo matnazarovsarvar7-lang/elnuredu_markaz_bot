@@ -29,6 +29,8 @@
 .h2{font:600 20px/1.2 var(--e-serif);color:var(--navy)}
 .sub{font-size:13px;color:var(--muted)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.row.file span{min-width:0;overflow-wrap:anywhere}
+.row.file .chip{flex:none}
 .row+.row{border-top:1px solid var(--soft)}
 .priv{margin-top:14px;display:flex;gap:10px;padding:12px;border-radius:14px;background:var(--e-soft);color:var(--e-ink);font:500 12px/1.45 var(--e-font)}
 .btn{min-height:48px;border-radius:14px;border:1.5px solid var(--e-primary);background:var(--e-primary);color:var(--e-primary-ink);font:600 15px var(--e-font);width:100%;cursor:pointer}
@@ -110,12 +112,24 @@ const NEXTH = {done: 'part', part: 'none', none: 'done'};
 const HK = {done: ['Bajardi', 'g'], part: ['Qisman', ''], none: ['Bajarmadi', 'r']};
 function tglH(e) { if (LES.busy) return; const r = LES.check.rows.find((x) => x.e === e); r.m = NEXTH[r.m]; render(); }
 function saveCheck() { const marks = {}; LES.check.rows.forEach((x) => { marks[x.e] = x.m; }); lesRun('/o/api/st/hw/check', {marks}, () => 'Vazifa tekshiruvi saqlandi ✅', 'Vazifa tekshiruvi saqlansinmi?'); }
-function hwTxt() { const e = document.getElementById('hwt'); if (e) LES.text = e.value; }
+function hwTxt() { const e = document.getElementById('hwt'), p = document.getElementById('pht'); if (e) LES.text = e.value; if (p) LES.ptText = p.value; }
+function fileRows(fs, del, d) { return (fs || []).map((f, i) => `<div class="row file"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" ${d} onclick="${del}(${i})">Olib tashlash</button></div>`).join(''); }
+async function addFile(list, f) {   // PDF turi ba'zi telefonlarda bo'sh keladi — nomidan ham aniqlanadi
+  const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+  if (pdf && f.size > 20 * 1024 * 1024) { LES.msg = `«${f.name}» 20 MB dan katta. PDF ni kichikroq qilib yoki bo‘lib yuboring.`; return; }
+  try { list.push({name: f.name || 'fayl', blob: pdf ? new Blob([f], {type: 'application/pdf'}) : await shrink(f)}); } catch (e) { LES.msg = `«${f.name || 'fayl'}» o‘qilmadi. Boshqa rasm yoki PDF tanlang.`; }
+}
+async function upFile(f) {
+  const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg', 'X-Name': encodeURIComponent(f.name || '')}, body: f.blob})
+    .then((x) => x.json()).catch(() => ({ok: false, error: 'yuklanmadi. Internetni tekshirib, qayta urining.'}));
+  if (!up.ok) throw new Error(`«${f.name}»: ` + (up.error || 'yuklab bo‘lmadi'));
+  return up.token;
+}
 async function hwFile(inp) {
-  hwTxt(); const fs = Array.from(inp.files || []); LES.files = LES.files || [];
+  hwTxt(); LES.msg = ''; const fs = Array.from(inp.files || []); LES.files = LES.files || [];
   for (const f of fs) {
     if (LES.files.length >= 5) { LES.msg = 'Ko‘pi bilan 5 ta fayl'; break; }
-    try { LES.files.push({blob: f.type === 'application/pdf' ? f : await shrink(f), name: f.name || 'fayl'}); } catch (e) { LES.msg = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm yoki PDF tanlang.'; }
+    await addFile(LES.files, f);
   }
   render();
 }
@@ -129,23 +143,23 @@ function sendHw() {
     try {
       const tokens = [];
       for (const f of fs) {
-        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
-        if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi'); tokens.push(up.token);
+        LES.msg = `Fayl yuklanmoqda: ${tokens.length + 1}/${fs.length}…`; render(); tokens.push(await upFile(f));
       }
+      LES.msg = 'Yuborilmoqda…'; render();
       const r = await api('/o/api/st/hw/send', {g: LES.g, text: v, tokens});
       if (!r.ok) throw new Error(r.error || 'Xatolik');
-      LES.msg = `Uy vazifasi yuborildi: ${r.sent} ta qabul qiluvchi.` + (r.missing ? ` Botga ulanmagan o‘quvchilar: ${r.missing} ta.` : ''); await openLesKeep();
+      LES.msg = r.pending ? 'Vazifa saqlandi ✅ Xabarlar yuborilmoqda, tugagach botda natijasi keladi. Qayta yubormang.' : `Uy vazifasi yuborildi: ${r.sent} ta qabul qiluvchi.` + (r.missing ? ` Botga ulanmagan o‘quvchilar: ${r.missing} ta.` : ''); await openLesKeep(); window.scrollTo(0, 0);
     } catch (e) { LES.busy = false; LES.msg = String(e.message || e).slice(0, 160); render(); }
   });
 }
 function ptToggle() { hwTxt(); LES.ptOpen = !LES.ptOpen; LES.ptSel = LES.ptSel || []; render(); }
 function tglPt(e) { if (LES.busy) return; ptTxt(); const s = LES.ptSel || (LES.ptSel = []); const i = s.indexOf(e); if (i < 0) s.push(e); else s.splice(i, 1); render(); }
-function ptTxt() { const e = document.getElementById('pht'); if (e) LES.ptText = e.value; }
+function ptTxt() { hwTxt(); }
 async function ptFile(inp) {
-  ptTxt(); const fs = Array.from(inp.files || []); LES.ptFiles = LES.ptFiles || [];
+  ptTxt(); LES.msg = ''; const fs = Array.from(inp.files || []); LES.ptFiles = LES.ptFiles || [];
   for (const f of fs) {
     if (LES.ptFiles.length >= 5) { LES.msg = 'Ko‘pi bilan 5 ta fayl'; break; }
-    try { LES.ptFiles.push({blob: f.type === 'application/pdf' ? f : await shrink(f), name: f.name || 'fayl'}); } catch (e) { LES.msg = 'Rasmni o‘qib bo‘lmadi. Boshqa rasm yoki PDF tanlang.'; }
+    await addFile(LES.ptFiles, f);
   }
   render();
 }
@@ -159,12 +173,12 @@ function sendPt() {
     try {
       const tokens = [];
       for (const f of fs) {
-        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
-        if (!up.ok) throw new Error(up.error || 'Yuklab bo‘lmadi'); tokens.push(up.token);
+        LES.msg = `Fayl yuklanmoqda: ${tokens.length + 1}/${fs.length}…`; render(); tokens.push(await upFile(f));
       }
+      LES.msg = 'Yuborilmoqda…'; render();
       const r = await api('/o/api/st/hw/part', {g: LES.g, students: sel, text: v, tokens});
       if (!r.ok) throw new Error(r.error || 'Xatolik');
-      LES.msg = `${r.n} ta o‘quvchiga alohida vazifa yuborildi (${r.sent} ta qabul qiluvchi).` + (r.rest ? ` Qolgan ${r.rest} o‘quvchiga umumiy vazifa yozing.` : ''); await openLesKeep();
+      LES.msg = (r.pending ? `${r.n} ta o‘quvchiga vazifa saqlandi ✅ Xabarlar yuborilmoqda, tugagach botda natijasi keladi.` : `${r.n} ta o‘quvchiga alohida vazifa yuborildi (${r.sent} ta qabul qiluvchi).`) + (r.rest ? ` Qolgan ${r.rest} o‘quvchiga umumiy vazifa yozing.` : ''); await openLesKeep(); window.scrollTo(0, 0);
     } catch (e) { LES.busy = false; LES.msg = String(e.message || e).slice(0, 160); render(); }
   });
 }
@@ -176,9 +190,10 @@ function ptHtml(d) {
   return parts + `<div class="k">Kichik guruh: kimga?</div><div class="sub">Belgilanmaganlar umumiy vazifani oladi.</div>
     ${LES.roster.map((x) => `<div class="row" onclick="tglPt(${x.e})" style="cursor:pointer"><span>${esc(x.name)}</span><span class="badge ${sel.includes(x.e) ? '' : 'n'}">${sel.includes(x.e) ? '✓ Tanlandi' : 'Tanlash'}</span></div>`).join('')}
     <textarea id="pht" maxlength="900" rows="3" placeholder="Shu o‘quvchilar uchun vazifa" style="width:100%;border-radius:12px;border:1px solid var(--soft);padding:12px;font:16px var(--e-font);background:var(--e-card);color:var(--e-ink)">${esc(LES.ptText || '')}</textarea>
-    ${(LES.ptFiles || []).map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" ${d} onclick="ptDel(${i})">Olib tashlash</button></div>`).join('')}
+    ${fileRows(LES.ptFiles, 'ptDel', d)}
     <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="ptFile(this)"></label>
     <button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" ${d} onclick="sendPt()">Tanlanganlarga yuborish (${sel.length})</button>
+    ${LES.msg ? `<div class="priv"><span>${esc(LES.msg)}</span></div>` : ''}
     <button class="chip" ${d} onclick="ptToggle()" style="align-self:flex-start">Yopish</button>`;
 }
 const NOHW = {nazorat: 'Nazorat ishi', takror: 'Takrorlash darsi', bayram: 'Bayram/ta’til', boshqa: 'Boshqa sabab'};
@@ -199,7 +214,7 @@ function vLes() {
     ${blocked ? '<div class="sub">Avval oldingi vazifani tekshiring.</div>' : `<textarea id="hwt" maxlength="900" rows="4" placeholder="Masalan: 45-bet, 3–7-misollar" style="width:100%;border-radius:12px;border:1px solid var(--soft);padding:12px;font:16px var(--e-font);background:var(--e-card);color:var(--e-ink)">${esc(LES.text)}</textarea>
     <button class="btn" style="${gold}" ${d} onclick="sendHw()">${h.given ? 'Vazifani qayta yuborish' : 'Vazifani yuborish'}</button>
     ${h.given || h.none ? '' : `<div class="sub">Vazifa yo‘qmi?</div><div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(NOHW).map(([k, v]) => `<button class="chip" ${d} onclick="noHw('${k}')">${v}</button>`).join('')}</div>`}
-    ${(LES.files || []).map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" ${d} onclick="hwDel(${i})">Olib tashlash</button></div>`).join('')}
+    ${fileRows(LES.files, 'hwDel', d)}
     <label class="btn" style="display:flex;align-items:center;justify-content:center;background:transparent;color:var(--navy);cursor:pointer">📷 Rasm yoki PDF biriktirish<input type="file" multiple accept="image/*,application/pdf" style="display:none" onchange="hwFile(this)"></label>
     ${ptHtml(d)}`}</section>`;
   const sel = LES.sel || [];
@@ -1200,8 +1215,7 @@ async function tsSend() {
     try {
       const tokens = [];
       for (const f of R.files) {
-        const up = await fetch('/o/api/up', {method: 'POST', headers: {'X-Init': tg.initData, 'Content-Type': f.blob.type || 'image/jpeg'}, body: f.blob}).then((x) => x.json());
-        if (!up.ok) throw new Error(`«${f.name}»: ` + (up.error || 'Faylni yuklab bo‘lmadi')); tokens.push(up.token);
+        tokens.push(await upFile(f));
       }
       const r = await api('/o/api/st/t/request', {gid: R.gid, eid: R.eid || null, students, topic: R.topic, n: +R.n, fmt: R.fmt, tokens, planned: R.eid ? null : (R.planned || null)});
       if (!r.ok) throw new Error(r.error || 'Xatolik');
@@ -1296,7 +1310,7 @@ function vTst() {
     const esel = ro ? `<select onchange="tsExam(this.value)" style="${inp}"><option value="">Nazoratsiz (sanani o‘zim yozaman)</option>${ro.exams.map((e) => `<option value="${e.eid}" ${R.eid === e.eid ? 'selected' : ''}>${esc(e.label)} · testi bor: ${e.taken}/${e.total}</option>`).join('')}</select>` : '';
     const nPick = ro ? (R.pick ? R.pick.size : ro.students.filter((x) => !x.taken).length) : 0;
     const stu = ro && ro.students.length ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><div class="k" style="margin:0">Kimga${ro.whole ? ' (butun guruhga test so‘ralgan)' : ''} · ${nPick}/${ro.students.length}</div><div style="display:flex;gap:6px"><button class="chip" onclick="tsAll(true)">Hammasi</button><button class="chip" onclick="tsAll(false)">Hech kim</button></div></div>${ro.students.map((x) => `<label class="row" style="${x.taken ? 'opacity:.5' : ''}"><span>${esc(x.name)}${x.taken ? ' · testi bor' : ''}</span><input type="checkbox" ${x.taken ? 'disabled' : (!R.pick || R.pick.has(x.id) ? 'checked' : '')} onchange="tsPick(${x.id}, this.checked)"></label>`).join('')}` : '';
-    const fl = R.files.map((f, i) => `<div class="row"><span style="font-size:14px">📎 ${esc(f.name)}</span><button class="chip" onclick="tsRm(${i})">Olib tashlash</button></div>`).join('');
+    const fl = fileRows(R.files, 'tsRm', '');
     return `${note}${bk}<section class="card"><div class="k">Test so‘rash</div>${gsel}${esel}${stu}
       <input value="${esc(R.topic)}" oninput="TSR.topic=this.value" placeholder="Mavzu (masalan: Kvadrat tenglamalar)" style="${inp}">
       <input value="${R.n}" inputmode="numeric" oninput="TSR.n=this.value.replace(/\\D/g,'')" placeholder="Savollar soni (5–60)" style="${inp}">

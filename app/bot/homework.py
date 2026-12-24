@@ -1,10 +1,14 @@
 """Uy vazifasi: o'qituvchi yuboradi → o'quvchi va ota-onaga boradi; eslatmalar."""
 from __future__ import annotations
 
+import asyncio
+import logging
 from datetime import date, datetime, timedelta
+from html import escape
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
@@ -19,6 +23,7 @@ from app.logic.calendar import is_lesson_day, nth_lesson_on_or_after
 from app import services as S
 
 router = Router()
+log = logging.getLogger(__name__)
 TZ = ZoneInfo(settings.timezone)
 DEADLINE_HOUR = 20
 NO_HW = {"nazorat": "Nazorat ishi o'tkazildi", "takror": "Takrorlash darsi", "bayram": "Bayram yoki ta'til oldi",
@@ -31,6 +36,21 @@ def now() -> datetime:
 
 class Hw(StatesGroup):
     text = State()
+
+
+def _e(text: str | None) -> str:
+    """O'qituvchi yozgan matn HTML xabar ichida: «x < 5» kabi belgilar Telegram'da xato bermasin."""
+    return escape(text or "", quote=False)
+
+
+async def _tg(call):
+    """Telegram «sekinroq» (429) desa — kutib qayta yuboradi, qabul qiluvchi tushib qolmasin. call — argumentsiz funksiya."""
+    for _ in range(3):
+        try:
+            return await call()
+        except TelegramRetryAfter as ex:
+            await asyncio.sleep(ex.retry_after + 1)
+    return await call()
 
 
 def files_of(fid: str | None, kind: str | None, files: list | None = None) -> list[list[str]]:
@@ -60,15 +80,15 @@ async def send_hw(bot: Bot, chat: int, text: str, files: list[list[str]]) -> boo
             k, f = files[0]
             cap = text if len(text) <= 1024 else None
             if k == "photo":
-                await bot.send_photo(chat, f, caption=cap)
+                await _tg(lambda: bot.send_photo(chat, f, caption=cap))
             elif k == "video":
-                await bot.send_video(chat, f, caption=cap)
+                await _tg(lambda: bot.send_video(chat, f, caption=cap))
             else:
-                await bot.send_document(chat, f, caption=cap)
+                await _tg(lambda: bot.send_document(chat, f, caption=cap))
             if cap is None:
-                await bot.send_message(chat, text)
+                await _tg(lambda: bot.send_message(chat, text))
             return True
-        await bot.send_message(chat, text + (f"\n\n📎 {len(files)} ta rasm/fayl ⬇️" if files else ""))
+        await _tg(lambda: bot.send_message(chat, text + (f"\n\n📎 {len(files)} ta rasm/fayl ⬇️" if files else "")))
         media = [x for x in files if x[0] in ("photo", "video")]
         docs = [x for x in files if x[0] not in ("photo", "video")]
         for group in (media, docs):
@@ -76,16 +96,18 @@ async def send_hw(bot: Bot, chat: int, text: str, files: list[list[str]]) -> boo
                 chunk = group[i:i + 10]
                 if len(chunk) == 1:
                     k, f = chunk[0]
-                    await (bot.send_photo(chat, f) if k == "photo" else bot.send_video(chat, f) if k == "video"
-                           else bot.send_document(chat, f))
+                    await _tg(lambda: bot.send_photo(chat, f) if k == "photo" else bot.send_video(chat, f)
+                              if k == "video" else bot.send_document(chat, f))
                     continue
-                await bot.send_media_group(chat, [
+                await _tg(lambda: bot.send_media_group(chat, [
                     InputMediaPhoto(media=f) if k == "photo" else InputMediaVideo(media=f) if k == "video"
-                    else InputMediaDocument(media=f) for k, f in chunk])
+                    else InputMediaDocument(media=f) for k, f in chunk]))
         return True
     except Exception as ex:
         if "forbidden" in str(ex).lower() or "blocked" in str(ex).lower():
             await mark_blocked(bot, chat)
+        else:
+            log.warning("uy vazifasi yuborilmadi: %s: %s", type(ex).__name__, ex)
         return False
 
 
@@ -124,14 +146,14 @@ async def lesson_status_text(lid: int) -> tuple[str, bool]:
         taken = _part_ids(les)
         rest = len([e for e in roster if e.id not in taken])
         lines = [f"<b>{g.name}</b> · {les.date:%d.%m}", "👥 Kichik guruhlarga alohida vazifa:"]
-        lines += [f"• {p.get('title')}: {len(p['students'])} o'quvchi — {(p.get('text') or '(faylda)')[:60]}" for p in parts]
+        lines += [f"• {p.get('title')}: {len(p['students'])} o'quvchi — {_e((p.get('text') or '(faylda)')[:60])}" for p in parts]
         if les.homework_text or les.homework_file_id:
-            lines.append(f"• Qolganlar ({rest}): {(les.homework_text or '(faylda)')[:60]} ✅")
+            lines.append(f"• Qolganlar ({rest}): {_e((les.homework_text or '(faylda)')[:60])} ✅")
         elif rest:
             lines.append(f"⚠️ Qolgan {rest} o'quvchiga vazifa berilmagan — «✍️ Uy vazifasini yozish» (qolganlar uchun).")
         return "\n".join(lines), bool(les.homework_text or les.homework_file_id or not rest)
     if les.homework_text or les.homework_file_id:
-        return (f"<b>{g.name}</b> · {les.date:%d.%m}\n📚 Uy vazifasi yuborilgan ✅\n\n{les.homework_text or '(faylda)'}",
+        return (f"<b>{g.name}</b> · {les.date:%d.%m}\n📚 Uy vazifasi yuborilgan ✅\n\n{_e(les.homework_text) or '(faylda)'}",
                 True)
     if les.no_homework_reason:
         return f"<b>{g.name}</b> · {les.date:%d.%m}\n🚫 Vazifa berilmadi: {les.no_homework_reason}", True
@@ -182,7 +204,6 @@ def _preview_kb() -> IM:
 
 
 async def _show_preview(uid: int, m: Message, state: FSMContext, token: int) -> None:
-    import asyncio
     await asyncio.sleep(WAIT)
     b = BUF.get(uid)
     if not b or b["token"] != token:
@@ -197,14 +218,13 @@ async def _show_preview(uid: int, m: Message, state: FSMContext, token: int) -> 
     ph = sum(1 for k, _ in b["files"] if k == "photo")
     what = (f"\n📎 {n} ta fayl biriktirilgan" + (f" ({ph} ta rasm)" if ph and ph != n else "") if n else "")
     tip = ("\n\n<i>Yana rasm/fayl yoki matn yuborsangiz — shu vazifaga qo'shiladi.</i>" if n < MAX_FILES else "")
-    sent = await m.answer(f"<b>Tekshiring:</b>\n\n{b['text'] or '(matnsiz, faqat fayl)'}{what}{tip}",
+    sent = await m.answer(f"<b>Tekshiring:</b>\n\n{_e(b['text']) or '(matnsiz, faqat fayl)'}{what}{tip}",
                           reply_markup=_preview_kb())
     b["msg"] = sent.message_id
 
 
 @router.message(Hw.text)
 async def hw_got(m: Message, state: FSMContext) -> None:
-    import asyncio
     text = (m.text or m.caption or "").strip()
     fid = kind = None
     if m.photo:
@@ -272,7 +292,38 @@ async def hw_send(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
                                  if missing else ""))
 
 
-async def send_homework(bot: Bot, tg: int, lid: int, text: str | None, files: list | None = None) -> dict:
+API_WAIT = 12   # Mini App javobni 20 soniya kutadi: yuborish cho'zilsa, davomi fonda ketadi
+_BG: set = set()
+
+
+async def _report(bot: Bot, tg: int, task: asyncio.Task) -> None:
+    """Fonda tugagan yuborish natijasi — vazifa bergan o'qituvchiga."""
+    try:
+        sent, missing = await task
+        text = f"✅ Uy vazifasi yuborib bo'lindi: {sent} ta qabul qiluvchi." + (
+            f"\n⚠️ Botga ulanmagan o'quvchilar: {missing} ta." if missing else "")
+    except Exception:
+        log.exception("uy vazifasini fonda yuborish")
+        text = "⚠️ Uy vazifasi saqlandi, lekin hammaga yuborib bo'lmadi. Rahbarga xabar bering."
+    await send(bot, tg, text)
+
+
+async def _deliver_wait(bot: Bot, tg: int, lid: int, wait: float | None, **kw) -> tuple[int, int, bool]:
+    """deliver, lekin `wait` soniyadan ortiq kutmaydi: (yuborildi, ulanmagan, fonda davom etyaptimi)."""
+    if wait is None:
+        return *(await deliver(bot, lid, **kw)), False
+    task = asyncio.create_task(deliver(bot, lid, **kw))
+    done, _ = await asyncio.wait({task}, timeout=wait)
+    if done:
+        return *task.result(), False
+    rep = asyncio.create_task(_report(bot, tg, task))
+    _BG.add(rep)
+    rep.add_done_callback(_BG.discard)
+    return 0, 0, True
+
+
+async def send_homework(bot: Bot, tg: int, lid: int, text: str | None, files: list | None = None,
+                        wait: float | None = None) -> dict:
     """Yangi uy vazifasini saqlaydi va o'quvchi/ota-onalarga yuboradi (bot ham, Mini App ham shuni chaqiradi)."""
     files = files or []
     async with Session() as s:
@@ -288,8 +339,8 @@ async def send_homework(bot: Bot, tg: int, lid: int, text: str | None, files: li
         les.homework_at, les.homework_by = now().replace(tzinfo=None), who.staff.id
         await S.audit(s, who.staff, "uy_vazifa", group=g.name, date=les.date.isoformat())
         await s.commit()
-    sent, missing = await deliver(bot, lid, corrected=resend)
-    return {"ok": True, "sent": sent, "missing": missing}
+    sent, missing, pending = await _deliver_wait(bot, tg, lid, wait, corrected=resend)
+    return {"ok": True, "sent": sent, "missing": missing, "pending": pending}
 
 
 async def set_no_homework(tg: int, lid: int, code: str) -> dict:
@@ -343,7 +394,7 @@ async def deliver(bot: Bot, lid: int, corrected: bool = False, part: int | None 
         nxt = next_lesson(g, les.date)
     head = "✏️ <b>Uy vazifasi (tuzatildi)</b>" if corrected else "📚 <b>Uy vazifasi</b>"
     when = f" soat {g.start_time:%H:%M}" if g.start_time else ""
-    text = (f"{head}\n{g.name} · {les.date:%d.%m}" + (f" · {title}" if title else "") + f"\n\n{text_ or ''}\n\n"
+    text = (f"{head}\n{g.name} · {les.date:%d.%m}" + (f" · {title}" if title else "") + f"\n\n{_e(text_)}\n\n"
             f"Keyingi dars: {nxt:%d.%m}{when}")
     sent = 0
     for t in targets:
@@ -415,7 +466,8 @@ async def part_go(c: CallbackQuery, state: FSMContext) -> None:
                               "(rasm yoki fayl ham bo'ladi, izohiga matn yozing):")
 
 
-async def send_part_homework(bot: Bot, tg: int, lid: int, students: list[int], text: str | None, files: list | None) -> dict:
+async def send_part_homework(bot: Bot, tg: int, lid: int, students: list[int], text: str | None, files: list | None,
+                             wait: float | None = None) -> dict:
     """Kichik guruh vazifasi (bot ham, Mini App ham shuni chaqiradi)."""
     async with Session() as s:
         who = await S.who_by_tg(s, tg)
@@ -443,8 +495,9 @@ async def send_part_homework(bot: Bot, tg: int, lid: int, students: list[int], t
         idx = len(parts) - 1
         rest = len([e for e in await S.group_roster(s, g.id, les.date) if e.id not in _part_ids(les)])
         main_given = bool(les.homework_text or les.homework_file_id or les.homework_files)
-    sent, missing = await deliver(bot, lid, part=idx)
-    return {"ok": True, "idx": idx, "n": len(students), "sent": sent, "missing": missing, "rest": rest, "main_given": main_given}
+    sent, missing, pending = await _deliver_wait(bot, tg, lid, wait, part=idx)
+    return {"ok": True, "idx": idx, "n": len(students), "sent": sent, "missing": missing, "rest": rest,
+            "main_given": main_given, "pending": pending}
 
 
 async def _send_part(c: CallbackQuery, bot: Bot, d: dict) -> None:
@@ -502,7 +555,7 @@ async def hw_view(m: Message, bot: Bot) -> None:
             await m.answer(f"{title} · {les.date:%d.%m}\nVazifa hali kiritilmagan.")
         else:
             text_, files, part = hw
-            cap = f"{title} · {les.date:%d.%m}" + (f" · {part}" if part else "") + f"\n\n{text_ or ''}"
+            cap = f"{title} · {les.date:%d.%m}" + (f" · {part}" if part else "") + f"\n\n{_e(text_)}"
             if files:
                 await send_hw(bot, m.chat.id, cap, files)
             else:
@@ -572,7 +625,7 @@ async def tomorrow_reminder(bot: Bot) -> None:
                 if not hw:
                     continue
                 text = (f"⏰ Ertaga{when} — «{g.name}» darsi.\nUy vazifasi ({les.date:%d.%m}):\n\n"
-                        f"{hw[0] or '(faylda — «📚 Uy vazifasi» tugmasini bosing)'}")
+                        f"{_e(hw[0]) or '(faylda — «📚 Uy vazifasi» tugmasini bosing)'}")
                 stu = await s.get(Student, e.student_id)
                 if stu.tg_id:
                     jobs.append((stu.tg_id, text))
@@ -729,7 +782,7 @@ async def hwz_send(m: Message, state: FSMContext, bot: Bot) -> None:
         await s.commit()
         lid = les.id
     msg = (f"💬 <b>Uy vazifasiga izoh</b>\n{g.name} · {les.date:%d.%m}" + (f" · {title}" if title else "")
-           + f"\n\n{text}")
+           + f"\n\n{_e(text)}")
     sent = 0
     for t in targets:
         sent += bool(await send(bot, t, msg))
