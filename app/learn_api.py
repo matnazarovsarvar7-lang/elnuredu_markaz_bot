@@ -451,7 +451,7 @@ async def run_result(req, d, ses) -> dict:
 
 def add_routes(app: web.Application) -> None:
     P = lambda path, fn, need=False, rate=None: app.router.add_post("/s/api/" + path, WA.guard(fn, need, rate))   # noqa: E731
-    app.router.add_get("/s/pdf/{code:[a-z0-9]{2}-[0-9]{2}}", pdf)
+    app.router.add_get("/s/pdf/{code:[a-z0-9]{2}-[0-9]{2,3}}", pdf)
     P("me", me)
     P("topic", topic)
     P("step", step, True)

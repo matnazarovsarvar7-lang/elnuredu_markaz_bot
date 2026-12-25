@@ -193,7 +193,7 @@ async def got_doc(m: Message, bot: Bot) -> None:
 
 async def _media(m: Message, kind: str, fid: str, name: str, have: dict) -> None:
     cap = LF.norm(f"{m.caption or ''} {name}").lower()
-    hit = re.search(r"(?<![a-z0-9])(m1|m2|fz|bi)[-_ ]?(\d{2})(?!\d)", cap)
+    hit = re.search(r"(?<![a-z0-9])(m1|m2|fz|bi)[-_ ]?(\d{2,3})(?!\d)", cap)
     code = f"{hit.group(1)}-{hit.group(2)}" if hit else ""
     if code not in have:
         await m.reply("Qaysi mavzu? Izohiga kodini yozib qayta yuboring, masalan: <code>m1-01</code>")

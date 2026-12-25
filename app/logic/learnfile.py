@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 from app.logic.learn import TRACKS
 
-CODE = re.compile(r"^(m1|m2|fz|bi)-\d{2}$")
+CODE = re.compile(r"^(m1|m2|fz|bi)-\d{2,3}$")
 KEYS = {"MAVZU": ("nomi", "maqsad", "video"), "DARS": ("sarlavha", "matn", "formula", "izoh", "chizma"),
         "MISOL": ("shart", "savol", "qadam", "tekshiruv"),
         "SAVOL": ("id", "variant", "manba", "mavzu", "qiyinlik", "kichik", "savol", "chizma", "javob", "yechim", "namuna"),
@@ -344,7 +344,7 @@ def read(name: str, data: bytes) -> Pack:
                 for k, v in q.site.items():
                     p.site[k] = p.site[k] + v if isinstance(v, list) and k in p.site else v
             elif low.endswith(".pdf"):
-                m = re.match(r"^((?:m1|m2|fz|bi)-\d{2})(?!\d)", low)
+                m = re.match(r"^((?:m1|m2|fz|bi)-\d{2,3})(?!\d)", low)
                 b = z.read(i) if m else b""
                 if not m:
                     p.errors.append(f"{base}: PDF nomi mavzu kodi bilan boshlansin (m1-01.pdf)")
