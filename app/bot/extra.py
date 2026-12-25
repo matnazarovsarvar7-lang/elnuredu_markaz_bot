@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeybo
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.bot.style import xabar
 from app.bot.notify import send
 from app.config import settings
 from app.db.models import (Attendance, CoinTx, Enrollment, ExamResult, Exam, Group, Lesson, Product, Setting, Staff,
@@ -93,7 +94,7 @@ async def mc_save(m: Message, state: FSMContext, bot: Bot) -> None:
             fam = await S.parent_tg_ids(s, stu.id)
             await m.answer(f"✅ {stu.full_name}: {d['amount']:+d} coin ({reason}).")
             for t in fam:
-                await send(bot, t, f"🪙 {stu.full_name}: {d['amount']:+d} coin — {reason}")
+                await send(bot, t, xabar("🪙", "Coin", stu.full_name, f"{d['amount']:+d} coin", [f"Sabab: {reason}"]))
             return
         bosses = [x.tg_id for x in await S.staff_with_role(s, "rahbar") if x.tg_id]
         name = who.staff.full_name
@@ -125,7 +126,7 @@ async def mc_decide(c: CallbackQuery, bot: Bot) -> None:
             await S.add_coins(s, stu, v["amount"], "qolda", v["reason"], giver)
             await S.audit(s, who.staff, "qolda_coin", student=stu.full_name, amount=v["amount"], approved=True)
             fam = await S.parent_tg_ids(s, stu.id)
-            txt = f"🪙 {stu.full_name}: {v['amount']:+d} coin — {v['reason']}"
+            txt = xabar("🪙", "Coin", stu.full_name, f"{v['amount']:+d} coin", [f"Sabab: {v['reason']}"])
         await s.commit()
     await c.message.edit_text(c.message.html_text + ("\n\n✅ Tasdiqlandi" if kind == "mcy" else "\n\n❌ Rad etildi"))
     for t in fam:
@@ -264,8 +265,7 @@ async def _approve(bot: Bot, lid: int, by: int) -> None:
         info = (g.name, les.date, les.cancel_reason, t.tg_id if t else None, n)
     gname, d, why, ttg, n = info
     for x in fam:
-        await send(bot, x, f"❌ «{gname}» guruhida {d:%d.%m} kungi dars bo'lmaydi ({why}). O'rniga qo'shimcha dars "
-                           "kuni alohida xabar qilinadi.")
+        await send(bot, x, xabar("📅", "Dars bo'lmaydi", gname, f"{d:%d.%m}", [f"Sabab: {why}"], "O'rniga qo'shimcha dars kuni alohida xabar qilinadi."))
     if ttg:
         await send(bot, ttg, f"✅ «{gname}» {d:%d.%m} darsi bekor qilindi. 14 kun ichida o'rniga dars belgilang: "
                              "📋 Bugungi darslar → «📅 qo'shimcha dars»." + ("\n⚠️ Bu oy 1 tadan ortiq bekor — −2 ball." if n > 1 else ""))
@@ -337,7 +337,7 @@ async def set_makeup(bot: Bot, tg: int, lid: int, day: date, tm: str | None) -> 
         gname, old = g.name, les.date
     when = f" soat {tm}" if tm else ""
     for x in fam:
-        await send(bot, x, f"📅 «{gname}»: {old:%d.%m} kungi dars o'rniga qo'shimcha dars — <b>{day:%d.%m}{when}</b>.")
+        await send(bot, x, xabar("📅", "Qo'shimcha dars", gname, f"{day:%d.%m}{when}", note=f"{old:%d.%m} kungi dars o'rniga."))
     return {"ok": True, "group": gname, "old": old, "when": when}
 
 

@@ -341,10 +341,11 @@ function vNur() {
   if (x.loading) return head + ELNUR.skel(2);
   const friends = x.friends.length ? x.friends.map((f) => `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft)"><b style="font-size:14px">${esc(f.name)}</b><span class="badge ${frSt[f.state][1]}">${frSt[f.state][0]}</span></div>`).join('')
     : '<div class="sub">Hali do‘st taklif qilmagansiz.</div>';
-  const hist = x.history.length ? x.history.map((h) => `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div><b style="font-size:14px">${esc(h.reason)}</b><div style="font-size:12px;color:var(--muted)">${esc(h.date)}</div></div><b style="color:var(--green)">+${h.amount}</b></div>`).join('')
+  const hist = x.history.length ? x.history.map((h) => `<div class="row" style="padding:12px 0;border-top:1px solid var(--soft);gap:10px"><div><b style="font-size:14px">${esc(h.reason)}</b><div style="font-size:12px;color:var(--muted)">${esc(h.date)}</div></div><b style="color:var(--${h.amount < 0 ? 'muted' : 'green'})">${h.amount < 0 ? '−' + -h.amount : '+' + h.amount}</b></div>`).join('')
     : '<div class="sub">Hali Nur yo‘q.</div>';
   return head + `<section class="hero e-hero"><div class="k">Balans</div><div class="big">${num(x.balance)} <span>Nur</span></div>
       <div class="foot"><div>Do‘st birinchi imtihonini tugatsa, ikkalangizga <b>+${x.bonus}</b> Nur</div></div></section>
+    ${x.rate && x.pct ? `<section class="card"><div class="k">Chegirma</div><div class="sub">1 Nur = ${x.rate} so‘m. Pullik onlayn imtihon narxining ${x.pct}% gacha qismini Nur bilan qoplaysiz. Tugmasi to‘lov xabarida chiqadi.</div></section>` : ''}
     <section class="card"><div class="k">Taklif havolasi</div>
       ${x.link ? `<div style="margin-top:8px;padding:12px;border-radius:14px;background:var(--soft);font-size:13px;word-break:break-all">${esc(x.link)}</div>
       <button class="btn d" style="margin-top:12px" onclick="nurShare()">Telegramda yuborish</button>

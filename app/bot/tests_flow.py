@@ -13,6 +13,7 @@ from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButto
                            InlineKeyboardMarkup as IM, InputMediaPhoto, Message)
 from sqlalchemy import delete, select
 
+from app.bot.style import xabar
 from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
@@ -1666,9 +1667,8 @@ async def finish_exam(bot: Bot, tg: int, tid: int, force: bool = False, skip_uns
                 n_double = p.answers.count("*")
                 topic = next((x.topic for x in ts if x.id == p.test_id), "")
                 skipped = p.via == "missed"
-                text = (f"📝 <b>Nazorat natijasi</b> · {g.name} · {ex.date:%d.%m}" + (" · oylik" if ex.monthly else "") +
-                        (f"\nMavzu: {topic}" if len(ts) > 1 and topic else "") +
-                        f"\n{stu.full_name}: <b>{p.correct} / {n}</b> ({pp}%)"
+                text = (xabar("📝", "Nazorat natijasi", f"{stu.full_name} · {g.name} · {ex.date:%d.%m}" + (" · oylik" if ex.monthly else ""),
+                             f"{p.correct} / {n} ({pp}%)", [f"Mavzu: {topic}" if len(ts) > 1 and topic else ""])
                         + ("\n📵 Onlayn testga kirilmagani uchun 0 ball qo'yildi." if skipped else "")
                         + (f"\n📊 Umumiy natija: <b>{r.percent:.0f}%</b>" if len(graded) > 1 else "")
                         + (f"\n🎉 +{r.coins_given} coin" if r.coins_given else "")

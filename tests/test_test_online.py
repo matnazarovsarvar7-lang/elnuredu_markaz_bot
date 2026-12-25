@@ -195,7 +195,7 @@ async def test_noshow_gets_zero_and_reopen_clears(env):
     assert items["items"][0]["state"] == "missed" and items["items"][0]["correct"] == 0
     assert (await TO.begin(3002, pb))["err"]
     bot.sent.clear(); await TO.finalize_job(bot)
-    assert any("topshirmadi" in x for _, x in bot.sent)                  # ota-onaga 0 haqida xabar
+    assert any("topshirilmadi" in x for _, x in bot.sent)                  # ota-onaga 0 haqida xabar
     # finish_exam: 0 ball bilan yakunlanadi (ogohlantirishsiz)
     r = await TF.finish_exam(bot, 3, ids["t"])
     assert r.get("ok"), r

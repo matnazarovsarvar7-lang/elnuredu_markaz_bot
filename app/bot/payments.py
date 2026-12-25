@@ -15,6 +15,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy.orm import selectinload
 
+from app.bot.style import xabar, fam_kb
 from app.bot import keyboards as K
 from app.bot.notify import send, send_photo
 from app.config import settings
@@ -554,11 +555,10 @@ async def _next_series(state: FSMContext, d: dict) -> None:
 async def _send_receipt(bot: Bot, tg_ids: list[int], name: str, amount: int, method: str, month: str,
                         items: list[tuple[str, int]], left: int, coins: int) -> None:
     rest = "To'liq to'langan ✅" if left == 0 else f"Qolgan qarz: {S.fmt_som(left)}"
-    text = (f"🧾 <b>{settings.center_name}</b> — to'lov qabul qilindi\n{name}\n"
-            f"Summa: {S.fmt_som(amount)} ({METHOD[method]}){_breakdown(items)}\nOy: {month}\n{rest}"
-            + (f"\nCoin: +{coins}" if coins else ""))
+    text = xabar("🧾", "To'lov qabul qilindi", name, S.fmt_som(amount),
+                [f"Usul: {METHOD[method]}{_breakdown(items)}", f"Oy: {month}", rest, f"Coin: +{coins}" if coins else ""], settings.center_name)
     for t in tg_ids:
-        await send(bot, t, text)
+        await send(bot, t, text, reply_markup=fam_kb("pay"))
 
 
 def _pending_caption(name: str, amount: int, paid: date, items: list[tuple[str, int]]) -> str:
@@ -822,8 +822,7 @@ async def decide_payment(bot: Bot, actor_tg: int, pid: int, ok: bool) -> dict:
         await _send_receipt(bot, parents, name, total, method, month, items, left, coins)
     else:
         for tg_ in parents:
-            await send(bot, tg_, f"❌ {name}: {S.fmt_som(total)} lik o'tkazma tasdiqlanmadi. "
-                                 "Iltimos, markaz bilan bog'laning.")
+            await send(bot, tg_, xabar("❌", "O'tkazma tasdiqlanmadi", name, S.fmt_som(total), note="Iltimos, markaz bilan bog'laning."))
     if enterer_tg:
         await send(bot, enterer_tg, (f"✅ Karta to'lovi tasdiqlandi: {name} · {S.fmt_som(total)} — hisobga olindi."
                                      if ok else

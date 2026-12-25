@@ -97,7 +97,7 @@ async def _forget_nur(s, tg: int) -> int:
     if inv:
         inv.value = {"list": [x for x in (inv.value or {}).get("list", []) if x != tg]}
     for x in (await s.execute(select(NurTx).where(NurTx.kind == "invite_by", NurTx.ref == str(tg)))).scalars():
-        x.ref, x.reason = "0", "Do'stingiz imtihonni tugatdi"
+        x.ref, x.reason = f"x{x.id}", "Do'stingiz imtihonni tugatdi"
     await s.flush()
     n = (await s.execute(delete(Setting).where(Setting.key.in_([f"nur_ref:{tg}", f"nur_inv:{tg}"])))).rowcount or 0
     return n + ((await s.execute(delete(NurTx).where(NurTx.tg_id == tg))).rowcount or 0)

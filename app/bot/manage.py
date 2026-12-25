@@ -71,7 +71,7 @@ async def settings_menu(m: Message, state: FSMContext) -> None:
         [IB(text="🏅 Sertifikatlar", callback_data="set:cert")],
         [IB(text="👥 Xodimlar murabbiyi (reja va natija)", callback_data="set:coach")],
         [IB(text="🏫 Markaz haqida (bot va sayt)", callback_data="mrk:menu")],
-        [IB(text="🎯 Faol fanlar", callback_data="fnl:menu")],
+        [IB(text="🎯 Faol fanlar", callback_data="fnl:menu"), IB(text="💎 Nur va chegirma", callback_data="nurc:menu")],
     ])
     await m.answer("🛠 <b>Sozlamalar</b>\nHar bir o'zgarish kiritilgan paytdan kuchga kiradi va tarixga yoziladi.",
                    reply_markup=kb)

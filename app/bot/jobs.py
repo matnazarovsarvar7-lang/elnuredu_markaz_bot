@@ -9,6 +9,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.bot.style import xabar, fam_kb
 from app.bot.notify import send
 from app.config import settings
 from app.db.models import Attendance, Group, Lesson, Payment, Staff
@@ -43,11 +44,10 @@ async def debt_reminders(bot: Bot) -> None:
             lines = "\n".join(f"• {p.enrollment.group.name}: {S.fmt_som(p.debt)}" for p in parts)
             total = sum(p.debt for p in parts)
             for tg in await S.parent_tg_ids(s, sd.student.id):
-                jobs.append((tg, f"🔔 Eslatma: {sd.student.full_name}\n{t:%m.%Y} uchun to'lanmagan:\n{lines}\n"
-                                 f"<b>Jami: {S.fmt_som(total)}</b>\n"
-                                 "To'lov qilgan bo'lsangiz, chekni botga yuboring."))
+                jobs.append((tg, xabar("🔔", f"To'lov eslatmasi · {t:%m.%Y}", sd.student.full_name, f"To'lanmagan: {S.fmt_som(total)}", [lines],
+                                      "To'lov qilgan bo'lsangiz, chekni botga yuboring.")))
     for tg, text in jobs:
-        await send(bot, tg, text)
+        await send(bot, tg, text, reply_markup=fam_kb("pay", "💳 Kabinetda ko'rish"))
 
 
 async def attendance_watch(bot: Bot) -> None:
@@ -214,6 +214,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     sch.add_job(late_penalties, "cron", hour=20, minute=5, args=[bot])
     from app.bot.achieve import alumni_job
     sch.add_job(alumni_job, "cron", month=8, day=5, hour=10, minute=0, args=[bot])
+    from app.bot.nur import refund_job
+    sch.add_job(refund_job, "cron", hour=3, minute=40, args=[bot])
     from app.bot.revise import revise_job
     sch.add_job(revise_job, "cron", hour=17, minute=20, args=[bot])
     from app.bot.extra import makeup_job, survey_job, weekly_report, stock_reminder

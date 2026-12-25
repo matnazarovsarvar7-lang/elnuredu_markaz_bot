@@ -14,6 +14,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeybo
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.bot.style import xabar
 from app.bot.notify import send
 from app.config import settings
 from app.db.models import (Attendance, Enrollment, Exam, ExamResult, Expense, Group, Lead, Lesson, Payment,
@@ -173,8 +174,7 @@ async def fix_attendance(bot: Bot, tg: int, lid: int, draft: dict[int, str], all
                 att.homework, att.grade = None, None
                 absent_ids.append(att.id)
             for t in await S.parent_tg_ids(s, enr.student_id):
-                family.append((t, f"✏️ <b>Davomat tuzatildi</b>\n{g.name} · {les.date:%d.%m}\n"
-                                  f"{enr.student.full_name}: <b>{MARK_NAME[m]}</b>"))
+                family.append((t, xabar("✏️", "Davomat tuzatildi", f"{enr.student.full_name} · {g.name} · {les.date:%d.%m}", MARK_NAME[m].capitalize())))
         await S.audit(s, st, "davomat_tuzatish", lesson_id=lid, group=g.name, date=f"{les.date}",
                       changes={names[e]: f"{olds[e]}->{m}" for e, m in changed.items()})
         await s.commit()
@@ -440,9 +440,8 @@ async def apply_void(s, k: str, obj, st, reason: str) -> tuple[str, list[tuple[i
             await S.add_coins(s, e.student, -coins, "tolov", "To'lov bekor qilindi", st)
         total = sum(r.amount for r in rows)
         for tg in await S.parent_tg_ids(s, e.student_id):
-            family.append((tg, f"↩️ <b>To'lov bekor qilindi</b>\n{e.student.full_name}: {S.fmt_som(total)} "
-                               f"({obj.paid_date:%d.%m})\nSabab: {reason}\nHisobingiz yangilandi."
-                               + (f" Coin: −{coins}." if coins else "")))
+            family.append((tg, xabar("↩️", "To'lov bekor qilindi", e.student.full_name, S.fmt_som(total), [f"To'lov sanasi: {obj.paid_date:%d.%m}", f"Sabab: {reason}",
+                                    f"Coin: −{coins}" if coins else ""], "Hisobingiz yangilandi.")))
     elif k == "x":
         s.add(Expense(date=obj.date, category=obj.category, amount=-obj.amount, note=f"Bekor qilindi: #{obj.id}",
                       method=obj.method, source=obj.source, status="tasdiq", by_id=st.id, approved_by=st.id,
@@ -677,7 +676,7 @@ async def exam_fix_save(m: Message, state: FSMContext, bot: Bot) -> None:
     res = f"{val:g}/{ex.max_score:g} ({pct:.0f}%)" if val is not None else "qatnashmadi"
     await m.answer(f"✅ {name}: {res}. Coin qayta hisoblandi.")
     for t in fam:
-        await send(bot, t, f"✏️ <b>Nazorat natijasi tuzatildi</b>\n{g.name} · {ex.date:%d.%m}\n{name}: <b>{res}</b>")
+        await send(bot, t, xabar("✏️", "Nazorat natijasi tuzatildi", f"{name} · {g.name} · {ex.date:%d.%m}", res))
 
 
 @router.callback_query(F.data.startswith("exc:"))

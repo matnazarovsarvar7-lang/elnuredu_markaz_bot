@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
+from app.bot.style import xabar
 from app import services as S
 from app.bot import tests_flow as TF
 from app.db.models import Enrollment, Group, Staff, Student, Test, TestPaper, TestQuestion
@@ -590,8 +591,7 @@ async def remind_job(bot) -> None:
             for sid in todo:
                 stu = await s.get(Student, sid)
                 for tgt in dict.fromkeys(await S.parent_tg_ids(s, sid)):
-                    msgs.append((tgt, f"⏰ {stu.full_name}: «{t.topic[:40]}» onlayn testi {end:%d.%m %H:%M} da yopiladi. "
-                                      "Hali topshirilmagan."))
+                    msgs.append((tgt, xabar("⏰", "Onlayn test yopilmoqda", f"{stu.full_name} · {t.topic[:40]}", f"{end:%d.%m %H:%M} gacha", note="Hali topshirilmagan.")))
             await s.commit()
             for tgt, text in msgs:
                 await send(bot, tgt, text)
@@ -620,13 +620,12 @@ async def _notify_results(bot, tid: int) -> None:
             tp = await paper_topics(s, p)
             n = len(p.key)
             if p.via == "missed":
-                text = (f"🌐 <b>Onlayn test yopildi</b> · {t.topic[:50]}\n⛔ {stu.full_name} testni muddatida topshirmadi — "
-                        "natija <b>0</b> ball. Sabab bo'lsa, ustozga xabar bering.")
+                text = (xabar("🌐", "Onlayn test yopildi", f"{stu.full_name} · {t.topic[:50]}", "0 ball", ["Test muddatida topshirilmadi."],
+                             "Sabab bo'lsa, ustozga xabar bering."))
                 for tgt in dict.fromkeys(await S.parent_tg_ids(s, stu.id)):
                     msgs.append((tgt, text, False))
                 continue
-            text = (f"🌐 <b>Onlayn test yopildi</b> · {t.topic[:50]}\n{stu.full_name}: <b>{p.correct} / {n}</b> "
-                    f"({round(100 * p.correct / n)}%)")
+            text = (xabar("🌐", "Onlayn test natijasi", f"{stu.full_name} · {t.topic[:50]}", f"{p.correct} / {n} ({round(100 * p.correct / n)}%)"))
             if tp["strong"]:
                 text += "\n💪 Kuchli: " + ", ".join(tp["strong"][:4])
             if tp["weak"]:

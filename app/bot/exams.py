@@ -11,6 +11,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import select
 
+from app.bot.style import xabar
 from app.bot import keyboards as K
 from app.bot.notify import send
 from app.config import settings
@@ -124,8 +125,7 @@ async def plan_week(mon: date, notify: Bot | None = None, from_day: date | None 
                 if ex.slot != 1:
                     continue
                 days_txt = " va ".join(by_group[g.id])
-                text = (f"📝 <b>Bu hafta nazorat</b> · {g.name}\n{days_txt}\n"
-                        "O'tgan hafta o'tilgan mavzular bo'yicha. Tayyorlanib keling!")
+                text = (xabar("📝", "Bu hafta nazorat", g.name, days_txt, note="O'tgan hafta o'tilgan mavzular bo'yicha. Tayyorlanib keling!"))
                 for t in await _family_targets(s, g, ex.date):
                     msgs.append((t, text))
                 st = await s.get(Staff, ex.conductor_id) if ex.conductor_id else None
@@ -156,7 +156,7 @@ async def exam_reminder_job(bot: Bot) -> None:
         for ex in (await s.execute(select(Exam).where(Exam.date == tm, Exam.status == "reja"))).scalars():
             g = await s.get(Group, ex.group_id)
             for t in await _family_targets(s, g, tm, students_first=True):
-                msgs.append((t, f"⏰ Ertaga «{g.name}» darsida nazorat. O'tgan hafta mavzularini takrorlab keling."))
+                msgs.append((t, xabar("⏰", "Ertaga nazorat", g.name, note="O'tgan hafta mavzularini takrorlab keling.")))
             st = await s.get(Staff, ex.conductor_id) if ex.conductor_id else None
             if st and st.tg_id:
                 msgs.append((st.tg_id, f"⏰ Ertaga «{g.name}» guruhida nazorat o'tkazasiz."))
@@ -773,9 +773,8 @@ async def res_save(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
             if val is None:
                 continue
             took += 1
-            text = (f"📝 <b>Nazorat natijasi</b> · {g.name} · {ex.date:%d.%m}\n{stu.full_name}: "
-                    f"<b>{val:g} / {d['max']:g}</b> ({r.percent:.0f}%)"
-                    + (f"\n🎉 +{r.coins_given} coin" if r.coins_given else ""))
+            text = (xabar("📝", "Nazorat natijasi", f"{stu.full_name} · {g.name} · {ex.date:%d.%m}", f"{val:g} / {d['max']:g} ({r.percent:.0f}%)",
+                         [f"🎉 +{r.coins_given} coin" if r.coins_given else ""]))
             for t in await S.parent_tg_ids(s, stu.id):
                 msgs.append((t, text, r.id))
         await S.audit(s, who.staff, "nazorat", group=g.name, date=ex.date.isoformat(), kind=d["kind"])

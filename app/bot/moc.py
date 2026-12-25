@@ -23,8 +23,9 @@ from sqlalchemy import select
 from app import services as S
 from app.bot import keyboards as K
 from app.bot.notify import send
+from app import seat_pay as SP
 from app.config import settings
-from app.db.models import (Enrollment, Exam, ExamResult, Group, Moc, MocSeat, PrintJob, Service, ServiceSale, Setting,
+from app.db.models import (Enrollment, Exam, ExamResult, Group, Moc, MocSeat, PrintJob, Service, Setting,
                            Staff, Student)
 from app.db.session import Session
 from app.logic import moc as M
@@ -904,7 +905,7 @@ async def card(msg: Message, mid: int, tg: int, edit: bool = False) -> None:
     need_baho = [z for z in seats if baho and not z.absent and (z.answers or not z.blank)
                  and any(n not in (z.baho or {}) for n in baho)]
     ext = payers(moc, seats)
-    unpaid = [z for z in ext if moc.price and z.paid < moc.price]
+    unpaid = [z for z in ext if not SP.is_paid(moc, z)]
     if moc.kind == "tashqi":
         from app.bot.moc_ext import ext_card
         return await ext_card(msg, moc, sp, seats, st, unpaid, ext, edit)
@@ -1367,7 +1368,7 @@ async def people(c: CallbackQuery) -> None:
         if z.result:
             extra = f" — {M.fmt_total(sp, z.result)}" + (f" {z.result.get('level')}" if z.result.get("level") else "")
         lines.append(f"{st} {z.code} {z.name or '(bo`sh varaq)'} · {z.variant or '?'}{extra}"
-                     + (" 📱" if z.tg_id else "") + (" 💵" if moc.price and z.paid >= moc.price else ""))
+                     + (" 📱" if z.tg_id else "") + (" 💵" if moc.price and SP.is_paid(moc, z) else ""))
     await c.answer()
     await _long(c.message, "\n".join(lines), IM(inline_keyboard=[[IB(text="⬅️ Karta", callback_data=f"mqc:{mid}")]]))
 
@@ -1419,7 +1420,7 @@ async def _pay_view(msg: Message, mid: int) -> None:
     async with Session() as s:
         moc = await s.get(Moc, mid)
         ext = payers(moc, await _seats(s, mid))
-    unpaid = [z for z in ext if z.paid < moc.price]
+    unpaid = [z for z in ext if not SP.is_paid(moc, z)]
     text = (f"💵 <b>{moc.title}</b> — narx {S.fmt_som(moc.price)}\nTo'ladi: {len(ext) - len(unpaid)}/{len(ext)} · "
             f"{S.fmt_som(sum(z.paid for z in ext))}" + ("\n\nTo'lamaganlar:" if unpaid else "\n\nHammasi to'ladi ✅"))
     await msg.answer(text, reply_markup=IM(inline_keyboard=[
@@ -1437,14 +1438,11 @@ async def pay(c: CallbackQuery) -> None:
             return await c.answer("Faqat admin / moliya.", show_alert=True)
         z = await s.get(MocSeat, int(sid))
         moc = await s.get(Moc, z.moc_id)
-        if z.paid >= moc.price:
+        if SP.is_paid(moc, z):
             return await c.answer("Allaqachon to'lagan.", show_alert=True)
-        sv = await moc_service(s)
-        s.add(ServiceSale(service_id=sv.id, qty=1, amount=moc.price, profit=moc.price, method=method, by_id=st.id))
-        z.paid, z.pay_method = moc.price, method
-        await S.audit(s, st, "moc_tolov", seat=z.id, amount=moc.price, method=method)
+        amount = await SP.record(s, moc, z, method, st, "moc_tolov")
         await s.commit()
-    await c.answer(f"✅ {S.fmt_som(moc.price)} qabul qilindi")
+    await c.answer(f"✅ {S.fmt_som(amount)} qabul qilindi")
     await _pay_view(c.message, z.moc_id)
 
 
@@ -1477,6 +1475,8 @@ async def cancel_yes(c: CallbackQuery) -> None:
         if not moc or moc.status == "yakun" or not st or _role(st) not in MAKERS:
             return await c.answer("Bekor qilib bo'lmaydi.", show_alert=True)
         moc.status = "bekor"
+        from app.logic.nur import refund_unused
+        await refund_unused(s, moc)                        # chegirmaga ishlatilgan Nur egasiga qaytadi
         await S.audit(s, st, "moc_bekor", id=moc.id)
         await s.commit()
     await c.answer("Bekor qilindi")

@@ -430,18 +430,25 @@
   },
   "nur": {
    "ok": true,
-   "balance": 50,
+   "balance": 30,
    "bonus": 30,
    "cap": 10,
    "link": "https://t.me/bot?start=x",
    "friends": [],
    "history": [
     {
+     "reason": "Chegirma: MOC №14",
+     "date": "20.12",
+     "amount": -20
+    },
+    {
      "reason": "Xush kelibsiz",
      "date": "01.12",
      "amount": 50
     }
-   ]
+   ],
+   "rate": 100,
+   "pct": 20
   }
  },
  "views": {
@@ -453,6 +460,7 @@
   "goal": "startGoal(true)",
   "att": "go('att')",
   "center": "openCen()",
-  "profil": "HS=true;go('profile')"
+  "profil": "HS=true;go('profile')",
+  "nur": "go('home');openNur()"
  }
 }

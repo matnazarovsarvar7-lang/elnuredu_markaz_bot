@@ -178,6 +178,8 @@ async def main() -> None:
     if new_topics:
         from app.bot.learn_load import tell_boss
         await tell_boss(bot, new_topics)
+    from app.bot.style import Colors
+    bot.session.middleware(Colors())                   # tasdiqlash yashil, rad etish qizil
     dp = Dispatcher()
     from app.bot.notify import menu_reset_middleware
     dp.message.outer_middleware(menu_reset_middleware)

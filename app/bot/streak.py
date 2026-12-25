@@ -12,6 +12,7 @@ from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.bot.style import xabar
 from app import services as S
 from app.bot.notify import send
 from app.config import settings
@@ -117,5 +118,5 @@ async def _check_one(bot: Bot, eid: int) -> None:
     if teacher and teacher.tg_id:
         await send(bot, teacher.tg_id, f"❄️ {name} «{gname}» — 3 dars ketma-ket kelmagani uchun muzlatildi.")
     for t in fam:
-        await send(bot, t, f"❄️ {name} «{gname}» guruhidan 3 dars ketma-ket qatnashmagani uchun o'rni vaqtincha "
-                           "muzlatildi. Qaytmoqchi bo'lsangiz markaz bilan bog'laning.")
+        await send(bot, t, xabar("❄️", "O'rin vaqtincha muzlatildi", f"{name} · {gname}", lines=["Sabab: 3 dars ketma-ket kelmadi."],
+                                note="Qaytmoqchi bo'lsangiz, markaz bilan bog'laning."))

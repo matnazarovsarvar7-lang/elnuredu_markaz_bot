@@ -14,6 +14,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
 from sqlalchemy import select
 
+from app.bot.style import xabar
 from app.bot import keyboards as K
 from app.bot.notify import send, mark_blocked
 from app.config import settings
@@ -624,8 +625,8 @@ async def tomorrow_reminder(bot: Bot) -> None:
                 hw = hw_for(les, e.id)
                 if not hw:
                     continue
-                text = (f"⏰ Ertaga{when} — «{g.name}» darsi.\nUy vazifasi ({les.date:%d.%m}):\n\n"
-                        f"{_e(hw[0]) or '(faylda — «📚 Uy vazifasi» tugmasini bosing)'}")
+                text = (xabar("⏰", "Ertaga dars bor", f"{g.name}{when}",
+                             lines=[f"<b>Uy vazifasi</b> ({les.date:%d.%m})", _e(hw[0]) or "(faylda, «📚 Uy vazifasi» tugmasini bosing)"]))
                 stu = await s.get(Student, e.student_id)
                 if stu.tg_id:
                     jobs.append((stu.tg_id, text))
@@ -703,7 +704,7 @@ async def grade_save(c: CallbackQuery, bot: Bot) -> None:
         for sid, gr in changed:
             stu = await s.get(Student, sid)
             for t in await S.parent_tg_ids(s, sid):
-                notes.append((t, f"⭐ {stu.full_name} · {g.name} · {les.date:%d.%m}\nBaho: <b>{S.GRADE_NAMES[gr]}</b>"))
+                notes.append((t, xabar("⭐", "Darsdagi baho", f"{stu.full_name} · {g.name} · {les.date:%d.%m}", S.GRADE_NAMES[gr])))
     n = sum(1 for v in draft.values() if v)
     await c.message.edit_text(f"Baholar saqlandi: {n} ta o'quvchi." + (" «A'lo» uchun coin yozildi." if
                               any(v == "alo" for v in draft.values()) else ""))

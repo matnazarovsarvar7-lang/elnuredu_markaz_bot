@@ -73,6 +73,7 @@ const som = (n) => new Intl.NumberFormat('uz-UZ').format(n || 0).replace(/,/g, '
 const ICO = {dots: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="4" y="9" width="16" height="11" rx="2"/><circle cx="16" cy="14.5" r="1.2"/>', doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1z"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 const ic = (n) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
+let TABBED = false;
 let D = null, kid = 0, tab = 'home';
 const ny = () => { const b = ELNUR.nyBadge(); return b ? `<div>${b}</div>` : ''; };
 const MK = {k: ['Keldi', 'g'], l: ['Kechikdi', ''], y: ['Kelmadi', 'r']};
@@ -80,7 +81,7 @@ async function load() {
   if (!tg || !tg.initData) return fail('Telegram orqali oching', 'Botdagi «Kabinet» tugmasini bosing.');
   const r = await fetch('/o/api/fam/home', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({init: tg.initData}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}).then((x) => x.json()).catch(() => ({ok: false, retry: true, error: 'Server javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.'}));
   if (!r.ok) return fail('Ochilmadi', r.error || 'Xatolik', r.retry);
-  D = r; if (P.get('tab') === 'test') tab = 'test'; render(); loadOt();
+  D = r; if (['test', 'pay', 'att', 'hw'].includes(P.get('tab')) && !TABBED) { tab = P.get('tab'); TABBED = true; } render(); loadOt();
 }
 function fail(t, m, retry) {
   document.getElementById('nav').classList.add('hidden');

@@ -1,20 +1,20 @@
 """Nur (7A bosqich): tashqi qatnashchilar uchun do'st taklifi bonusi.
 
 Do'st havola orqali kirib, birinchi online MOC natijasi e'lon qilingach, ikkalasiga bonus yoziladi (bir marta).
-Balans har doim `nur_tx` yozuvlari yig'indisi. Sarflash (chegirma) bu bosqichda yo'q.
-Sozlama: Setting `nur_cfg` {"invite_bonus", "monthly_cap"}.
+Balans har doim `nur_tx` yozuvlari yig'indisi. Sarflash: pullik onlayn imtihonga chegirma (`spend`/`unspend`). `rate` (1 Nur necha so'm) va `max_pct` (narxning ko'pi bilan
+necha foizi) ni rahbar kiritadi; biri 0 bo'lsa chegirma o'chiq. Sozlama: Setting `nur_cfg`.
 """
 from __future__ import annotations
 
 import copy
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.db.models import Moc, MocSeat, NurTx, Setting
 
-DEFAULT = {"invite_bonus": 30, "monthly_cap": 10}
-LIMITS = {"invite_bonus": (0, 1000), "monthly_cap": (0, 100)}
+DEFAULT = {"invite_bonus": 30, "monthly_cap": 10, "rate": 0, "max_pct": 0}
+LIMITS = {"invite_bonus": (0, 1000), "monthly_cap": (0, 100), "rate": (0, 100000), "max_pct": (0, 90)}
 
 
 def clamp(key: str, v) -> int | None:
@@ -38,6 +38,53 @@ async def cfg(s) -> dict:
 
 async def balance(s, tg: int) -> int:
     return (await s.execute(select(func.coalesce(func.sum(NurTx.amount), 0)).where(NurTx.tg_id == tg))).scalar() or 0
+
+
+def quote(c: dict, bal: int, price: int) -> dict | None:
+    """Shu narxga qancha Nur ishlatsa bo'ladi: {n, som}; chegirma o'chiq yoki Nur yetmasa None."""
+    if c["rate"] <= 0 or c["max_pct"] <= 0 or price <= 0:
+        return None
+    n = min(bal, price * c["max_pct"] // 100 // c["rate"])
+    return {"n": n, "som": n * c["rate"]} if n > 0 else None
+
+
+async def offer(s, tg: int, moc: Moc, z: MocSeat) -> dict | None:
+    o = z.online or {}
+    if o.get("nur") or o.get("receipt") or z.paid or moc.status != "tayyor":
+        return None
+    return quote(await cfg(s), await balance(s, tg), moc.price or 0)
+
+
+async def spend(s, tg: int, moc: Moc, z: MocSeat) -> dict | None:
+    """Chegirmani qo'llaydi. Ikki marta bosilsa, ikkinchisini uq_nur_once to'xtatadi."""
+    q = await offer(s, tg, moc, z)
+    if not q:
+        return None
+    s.add(NurTx(tg_id=tg, amount=-q["n"], kind="spend", ref=str(z.id), reason=f"Chegirma: {moc.title}"[:200]))
+    z.online = {**(z.online or {}), "nur": q}
+    await s.flush()
+    return q
+
+
+async def unspend(s, z: MocSeat) -> bool:
+    """Chegirma bekor: Nur egasiga qaytadi."""
+    o = dict(z.online or {})
+    if not o.pop("nur", None):
+        return False
+    z.online = o
+    await s.execute(delete(NurTx).where(NurTx.kind == "spend", NurTx.ref == str(z.id)))
+    return True
+
+
+async def refund_unused(s, moc: Moc) -> int:
+    """Imtihon bekor bo'lsa hammaga, yakunlansa faqat to'lamaganlarga Nur qaytadi."""
+    if moc.status not in ("bekor", "yakun"):
+        return 0
+    n = 0
+    for z in (await s.execute(select(MocSeat).where(MocSeat.moc_id == moc.id))).scalars():
+        if (z.online or {}).get("nur") and (moc.status == "bekor" or not z.paid):
+            n += await unspend(s, z)
+    return n
 
 
 def mask(name: str | None) -> str:
@@ -127,12 +174,14 @@ async def overview(s, tg: int, uname: str) -> dict:
         done = (await s.execute(select(NurTx.id).where(NurTx.tg_id == f, NurTx.kind == "invite_to"))).first()
         st = "bonus" if paid else "cap" if done else "reg" if seat else "joined"
         friends.append({"name": mask(seat.name) if seat else "Do'st", "state": st})
-    return {"balance": await balance(s, tg), "bonus": c["invite_bonus"], "cap": c["monthly_cap"], "link": ref_link(uname, tg),
+    return {"balance": await balance(s, tg), "bonus": c["invite_bonus"], "cap": c["monthly_cap"],
+            "rate": c["rate"] if c["max_pct"] else 0, "pct": c["max_pct"] if c["rate"] else 0, "link": ref_link(uname, tg),
             "history": [{"amount": h.amount, "reason": h.reason, "date": f"{h.created_at:%d.%m.%Y}"} for h in hist],
             "friends": friends}
 
 
 async def totals(s) -> dict:
     issued = (await s.execute(select(func.coalesce(func.sum(NurTx.amount), 0)).where(NurTx.amount > 0))).scalar() or 0
-    return {"issued": issued, "balance": (await s.execute(select(func.coalesce(func.sum(NurTx.amount), 0)))).scalar() or 0,
+    spent = (await s.execute(select(func.coalesce(func.sum(NurTx.amount), 0)).where(NurTx.kind == "spend"))).scalar() or 0
+    return {"issued": issued, "spent": -spent, "balance": (await s.execute(select(func.coalesce(func.sum(NurTx.amount), 0)))).scalar() or 0,
             "n": (await s.execute(select(func.count(func.distinct(NurTx.tg_id))))).scalar() or 0}

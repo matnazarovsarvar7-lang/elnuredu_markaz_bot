@@ -29,8 +29,9 @@ from sqlalchemy import select
 from app import services as S
 from app.bot import keyboards as K
 from app.bot.notify import send
+from app import seat_pay as SP
 from app.config import settings
-from app.db.models import Moc, MocSeat, ServiceSale, Setting, Staff
+from app.db.models import Moc, MocSeat, Setting, Staff
 from app.db.session import Session
 from app.logic import moc as M
 
@@ -341,7 +342,7 @@ async def online_card(msg: Message, moc: Moc, sp: M.Spec, seats: list[MocSeat], 
     uname = await MB._bot_username(msg.bot)
     c = cfg(moc)
     reg = [z for z in seats if z.tg_id]
-    paid = [z for z in reg if not moc.price or z.paid >= moc.price]
+    paid = [z for z in reg if SP.is_paid(moc, z)]
     started = [z for z in reg if zinfo(z).get("started")]
     done = [z for z in reg if zinfo(z).get("submitted")]
     stage = c.get("stage") or ("yakun" if moc.status == "yakun" else "")
@@ -669,19 +670,24 @@ async def status_view(msg: Message, moc: Moc, z: MocSeat) -> None:
     if o.get("submitted"):
         return await msg.answer(head + f"\n✅ Javoblaringiz qabul qilingan. Natija, kalit va tahlil "
                                        f"<b>{end:%d.%m %H:%M}</b> dan so'ng shu yerga keladi.")
-    if moc.price and z.paid < moc.price:
+    if not SP.is_paid(moc, z):
         async with Session() as s:
             card = await s.get(Setting, "online_card")
         if o.get("receipt"):
             return await msg.answer(head + "\n⏳ Chekingiz tekshirilmoqda — tasdiqlangach xabar beramiz.")
-        z_o = {**o, "await_receipt": True}
         async with Session() as s:
             zz = await s.get(MocSeat, z.id)
-            zz.online = z_o
+            zz.online = {**zinfo(zz), "await_receipt": True}
             await s.commit()
-        return await msg.answer(head + f"\n💳 <b>To'lov: {S.fmt_som(moc.price)}</b>\nKarta: <code>"
+            from app.logic import nur as N
+            off, can = SP.discount(zz), await N.offer(s, zz.tg_id, moc, zz)
+        kb = ([[IB(text=f"💎 {can['n']} Nur bilan {S.fmt_som(can['som'])} chegirma", callback_data=f"nurp:{z.id}")]] if can else
+              [[IB(text="Chegirmani bekor qilish", callback_data=f"nurq:{z.id}")]] if off else None)
+        return await msg.answer(head + f"\n💳 <b>To'lov: {S.fmt_som(SP.due(moc, zz))}</b>"
+                                       + (f" ({S.fmt_som(moc.price)}, {off['n']} Nur chegirmasi {S.fmt_som(off['som'])})" if off else "") + "\nKarta: <code>"
                                        f"{(card.value or {}).get('text', '—') if card else '—'}</code>\n\n"
-                                       "To'lovdan so'ng <b>chek rasmini (skrinshot) shu yerga yuboring</b>.")
+                                       "To'lovdan so'ng <b>chek rasmini (skrinshot) shu yerga yuboring</b>.",
+                                reply_markup=IM(inline_keyboard=kb) if kb else None)
     t = now()
     if t < st:
         return await msg.answer(head + f"\n⏳ Test <b>{st:%d.%m %H:%M}</b> da ochiladi — o'sha paytda bot o'zi "
@@ -748,7 +754,8 @@ async def media(m: Message, bot: Bot, state: FSMContext) -> None:
             await s.commit()
     if kind == "receipt":
         await m.answer("✅ Chek qabul qilindi — tekshirilgach testni boshlash tugmasi keladi.")
-        cap = (f"💳 <b>Online MOC to'lovi</b>\n{moc.title}\n{z.name} · {z.phone}\nSumma: {S.fmt_som(moc.price)}")
+        cap = (f"💳 <b>Online MOC to'lovi</b>\n{moc.title}\n{z.name} · {z.phone}\nSumma: {S.fmt_som(SP.due(moc, z))}"
+               + (f"\nNarx {S.fmt_som(moc.price)}, Nur chegirmasi {S.fmt_som(SP.discount(z)['som'])}" if SP.discount(z) else ""))
         kb = IM(inline_keyboard=[[IB(text="✅ Tasdiqlash", callback_data=f"onpay:{z.id}:1"),
                                   IB(text="❌ Rad etish", callback_data=f"onpay:{z.id}:0")]])
         for t in to:
@@ -782,7 +789,6 @@ async def photos_done(c: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("onpay:"))
 async def pay_decide(c: CallbackQuery, bot: Bot) -> None:
-    from app.bot.moc import moc_service
     _, zid, ok = c.data.split(":")
     async with Session() as s:
         st = await _staff(s, c.from_user.id)
@@ -791,13 +797,10 @@ async def pay_decide(c: CallbackQuery, bot: Bot) -> None:
         z = await s.get(MocSeat, int(zid))
         moc = await s.get(Moc, z.moc_id)
         o = zinfo(z)
-        if z.paid >= moc.price:
+        if SP.is_paid(moc, z):
             return await c.answer("Allaqachon tasdiqlangan.", show_alert=True)
         if ok == "1":
-            sv = await moc_service(s)
-            s.add(ServiceSale(service_id=sv.id, qty=1, amount=moc.price, profit=moc.price, method="karta", by_id=st.id))
-            z.paid, z.pay_method = moc.price, "karta"
-            await S.audit(s, st, "online_tolov", seat=z.id, amount=moc.price)
+            await SP.record(s, moc, z, "karta", st, "online_tolov")
         else:
             o.pop("receipt", None)
             o["await_receipt"] = True
@@ -860,7 +863,7 @@ async def tick(bot: Bot) -> None:
             await _set_cfg(moc.id, opened=True)
             async with Session() as s:
                 seats = [z for z in (await s.execute(select(MocSeat).where(MocSeat.moc_id == moc.id))).scalars()
-                         if z.tg_id and (not moc.price or z.paid >= moc.price) and not zinfo(z).get("started")]
+                         if z.tg_id and SP.is_paid(moc, z) and not zinfo(z).get("started")]
             for z in seats:
                 await send(bot, z.tg_id, f"🔔 <b>{moc.title}</b> boshlandi!\n\n" + rules_text(moc),
                            reply_markup=start_kb(moc))

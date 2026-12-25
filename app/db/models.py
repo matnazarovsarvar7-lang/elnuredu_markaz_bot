@@ -197,8 +197,8 @@ class NurTx(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
     amount: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(20))      # invite_by (taklif qiluvchi) | invite_to (taklif qilingan do'st)
-    ref: Mapped[str] = mapped_column(String(40))       # do'stning tg_id si
+    kind: Mapped[str] = mapped_column(String(20))      # invite_by (taklif qiluvchi) | invite_to (taklif qilingan do'st) | spend (chegirma, manfiy)
+    ref: Mapped[str] = mapped_column(String(40))       # do'stning tg_id si; spend — imtihon o'rni
     reason: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
