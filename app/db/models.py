@@ -868,15 +868,27 @@ class LearnQuestion(Base):
     """Savollar banki. Javob kaliti sahifaga oldindan yuborilmaydi."""
     __tablename__ = "learn_questions"
     id: Mapped[int] = mapped_column(primary_key=True)
-    topic: Mapped[str] = mapped_column(String(20), index=True)
+    topic: Mapped[str] = mapped_column(String(20), index=True)      # mavzu kodi yoki LearnTest.code
     level: Mapped[str] = mapped_column(String(20), default="oson")  # oson | orta | qiyin
     sub: Mapped[str | None] = mapped_column(String(120))            # kichik mavzu (zaif joy tahlili)
+    link: Mapped[str | None] = mapped_column(String(20))            # nazorat va imtihon savoli qaysi mavzuga tegishli
     text: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)
     answer: Mapped[int] = mapped_column(Integer)
     solution: Mapped[str | None] = mapped_column(Text)
     figure: Mapped[str | None] = mapped_column(Text)
     sample: Mapped[bool] = mapped_column(Boolean, default=False)    # kirmasdan ko'rinadigan namuna savol
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class LearnTest(Base):
+    """Fayl bilan yuklangan tayyor test: bo'lim nazorati yoki sinov imtihoni. Savollari learn_questions da, topic = code."""
+    __tablename__ = "learn_tests"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)  # nz:m2:5 (bo'lim raqami) | im:m2:1
+    title: Mapped[str] = mapped_column(String(120), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    minutes: Mapped[int | None] = mapped_column(Integer)
+    count: Mapped[int | None] = mapped_column(Integer)              # bitta urinishda nechta savol (bo'sh = hammasi)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -901,8 +913,8 @@ class LearnRun(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(40), unique=True)
     tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
-    kind: Mapped[str] = mapped_column(String(20))                   # mashq | test | nazorat | daraja | variant | namuna
-    ref: Mapped[str] = mapped_column(String(20), default="")        # mavzu kodi | m2:2 | m2
+    kind: Mapped[str] = mapped_column(String(20))                   # mashq | test | nazorat | daraja | variant | imtihon | namuna
+    ref: Mapped[str] = mapped_column(String(20), default="")        # mavzu kodi | m2:2 (bo'lim yoki imtihon raqami) | m2
     qids: Mapped[list] = mapped_column(JSON)
     perms: Mapped[list] = mapped_column(JSON)
     ans: Mapped[list] = mapped_column(JSON)

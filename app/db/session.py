@@ -11,6 +11,7 @@ Session = async_sessionmaker(engine, expire_on_commit=False)
 
 # Mavjud bazaga yangi ustunlar (create_all ularni qo'shmaydi)
 MIGRATIONS = [
+    "ALTER TABLE learn_questions ADD COLUMN link VARCHAR(20)",
     "ALTER TABLE moc_seats ADD COLUMN online JSON",
     "ALTER TABLE test_questions ADD COLUMN topic VARCHAR(120)",
     "ALTER TABLE cash_closes ADD COLUMN given INTEGER",

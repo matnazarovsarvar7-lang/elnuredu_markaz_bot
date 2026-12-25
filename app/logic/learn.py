@@ -47,10 +47,39 @@ def pick(rows: list, n: int, seen: set[int], rnd: random.Random | None = None) -
     return sorted(out[:n], key=lambda q: order.get(q.level, 1))
 
 
+def spread(rows: list, n: int, seen: set[int], rnd: random.Random | None = None) -> list:
+    """Nazorat va variant uchun n ta savol: mavzulardan teng, qiyinlik 50/30/20 ga yaqin, avval ko'rilmaganlari."""
+    rnd = rnd or random.Random()
+    pool = list(rows)
+    rnd.shuffle(pool)
+    key = lambda q: getattr(q, "link", None) or q.topic                                  # noqa: E731
+    used: dict = {}
+    out: list = []
+
+    def take(cand: list, k: int) -> None:
+        for _ in range(k):
+            left = [q for q in cand if q not in out]
+            if not left or len(out) >= n:
+                return
+            q = min(left, key=lambda q: (used.get(key(q), 0), q.id in seen))
+            used[key(q)] = used.get(key(q), 0) + 1
+            out.append(q)
+    for lv, share in MIX.items():
+        take([q for q in pool if q.level == lv], round(n * share))
+    take(pool, n - len(out))
+    order = {"oson": 0, "orta": 1, "qiyin": 2}
+    return sorted(out, key=lambda q: order.get(q.level, 1))
+
+
 def perm(n: int, rnd: random.Random | None = None) -> list[int]:
     p = list(range(n))
     (rnd or random.Random()).shuffle(p)
     return p
+
+
+def minutes(n: int) -> int:
+    """Vaqti yozilmagan imtihon: 45 savolga 150 daqiqa hisobidan."""
+    return round(n * 150 / 45)
 
 
 def percent(ok: int, n: int) -> int:

@@ -13,7 +13,7 @@ from app import learn_api, site_api
 from app import web_auth as WA
 from app.agent_api import make_app
 from app.bot import cabinet, learn_load, leads, weblogin
-from app.db.models import (Base, Certificate, Lead, LearnProgress, LearnQuestion, LearnRun, LearnTopic, Setting, Staff, WebLogin,
+from app.db.models import (Base, Certificate, Lead, LearnProgress, LearnQuestion, LearnRun, LearnTest, LearnTopic, Setting, Staff, WebLogin,
                            WebSession)
 from app.logic import figures
 from app.logic import learn as L
@@ -454,3 +454,87 @@ def test_three_digit_codes():
     p = LF.parse_text("#TARTIB m2\nbolim: A\nm2-99 | Bir\nm2-100 | Ikki\n#MAVZU m2-100\nnomi: Ikki")
     assert not p.errors and [c for c, _ in p.order["m2"][0][1]] == ["m2-99", "m2-100"] and "m2-100" in p.topics
     assert LF.links("m2-100 https://youtu.be/abcdefghijk")[0] == {"m2-100": "abcdefghijk"}
+
+
+# ======================= bo'lim nazorati va sinov imtihoni =======================
+def _tq(n, link="m2-01"):
+    return _q(n).replace("kichik: Amallar", f"mavzu: {link}")
+
+
+def _pack(txt):
+    return LF.finish(LF.parse_text(txt))
+
+
+def test_tests_parse():
+    p = _pack("#NAZORAT m2-87\nvaqt: 30 daqiqa\nsavollar: 10\n" + "".join(_tq(i) for i in range(12))
+              + "#IMTIHON m2 1\nnomi: Birinchi\nizoh: a\nb\n" + "".join(_tq(i, "m2-104") for i in range(10)))
+    a, b = p.tests.values()
+    assert not p.errors and not a.errors and not b.errors and (a.minutes, a.count, len(a.questions)) == (30, 10, 12)
+    assert (b.ref, b.title, b.note, b.questions[0]["link"], b.questions[0]["sub"]) == ("m2:1", "Birinchi", "a\nb", "m2-104", "")
+    assert not _pack("#IMTIHON m2 1\nholat: yopiq").tests["imtihon m2 1"].errors
+
+
+@pytest.mark.parametrize("txt,err", [
+    ("#IMTIHON m2 1\n" + _tq(1), "kamida 10"), ("#IMTIHON zz 1\n" + _tq(1), "yo'l va raqam"), ("#NAZORAT 5\n", "mavzu kodi"),
+    ("#IMTIHON m2 1\nsavollar: 50\n" + "".join(_tq(i) for i in range(10)), "«savollar: 50»"), ("#IMTIHON m2 1\nvaqt: ko'p\n", "«vaqt»"),
+    ("#IMTIHON m2 1\n#DARS\nsarlavha: a\nmatn: b", "faqat #MAVZU"), ("#IMTIHON m2 1\nholat: yopiq\n#IMTIHON m2 1\nholat: yopiq", "ikki marta")])
+def test_tests_errors(txt, err):
+    p = _pack(txt)
+    assert err in " ".join(p.errors + [e for t in p.tests.values() for e in t.errors])
+
+
+def test_spread_even():
+    rows = [NS(id=i, topic=f"t{i % 5}", link=None, level=("oson", "orta", "qiyin")[i // 5 % 3]) for i in range(100)]
+    got = L.spread(rows, 20, set())
+    assert len({q.id for q in got}) == 20 and {sum(q.topic == f"t{k}" for q in got) for k in range(5)} == {4}
+    assert [sum(q.level == v for q in got) for v in ("oson", "orta", "qiyin")] == [10, 6, 4]
+    assert not {q.id for q in L.spread(rows, 20, {q.id for q in got})} & {q.id for q in got}
+
+
+async def _load(env, txt):
+    p = _pack(txt)
+    async with env.db() as s:
+        ts = await learn_load._topics(s)
+        learn_load.unknown(p, {t.code: t.title for t in ts}, {t.code: (t.track, t.sec_n) for t in ts})
+        r = await learn_load.save(s, p, {})
+        await s.commit()
+    return p, r
+
+
+async def test_own_tests_run(env):
+    nz = "#NAZORAT m2-01\n" + "".join(_tq(i, "m2-88") for i in range(10))
+    p, r = await _load(env, nz + "#IMTIHON m2 2\nnomi: Ikkinchi\nvaqt: 40\n" + "".join(_tq(i + 50, "m2-104") for i in range(11))
+                       + "#IMTIHON m2 3\n" + "".join(_tq(i, "m2-06") for i in range(10)))
+    assert r["tests"] == 2 and "m2-06" in learn_load.report(p, {})                    # yo'q mavzuga bog'langan imtihon yuklanmaydi
+    async with TestClient(TestServer(env.app)) as c:
+        assert (await post(c, "run/start", kind="imtihon", ref="m2:2"))[1]["login"]
+        await login(c, env, 5)
+        _, m = await post(c, "me")
+        sec = m["tracks"]["m2"]["sec"]
+        assert sec[0]["own"]["n"] == 10 and sec[0]["own"]["min"] is None and sec[1]["own"] is None and sec[0]["q"] == 0
+        assert [(x["no"], x["t"], x["n"], x["min"]) for x in m["tracks"]["m2"]["exams"]] == [(2, "Ikkinchi", 11, 40)]
+        t = await solve(c, env, "nazorat", f"m2:{sec[0]['n']}", 7)
+        _, x = await post(c, "run/result", run=t["run"])
+        assert x["p"] == 70 and {q["c"] for q in x["items"]} == {"m2-88"} and x["items"][0]["t"].startswith("Tub")
+        _, e = await post(c, "run/start", kind="imtihon", ref="m2:2")
+        assert 2390 < e["left"] <= 2400 and len(e["qs"]) == 11 and "a" not in e["qs"][0] and e["qs"][0]["q"].startswith("50")
+        a = await right(env.db, e["run"], None, 0)
+        await post(c, "run/answer", run=e["run"], i=0, a=a)
+        async with env.db() as s:                                                     # sahifa yopildi, vaqt tugadi
+            x = (await s.execute(select(LearnRun).where(LearnRun.token == e["run"]))).scalar_one()
+            x.ends_at -= learn_api.timedelta(hours=1)
+            await s.commit()
+        _, m = await post(c, "me")
+        assert m["exams"] == {"m2:2": 9} and m["secs"] == {f"m2:{sec[0]['n']}": 70} and m["hist"][0]["t"] == "Ikkinchi"
+        assert (await post(c, "run/start", kind="imtihon", ref="m2:9"))[1]["empty"]
+        await _load(env, "#IMTIHON m2 2\nholat: yopiq")
+        assert (await post(c, "me"))[1]["tracks"]["m2"]["exams"] == []
+        assert (await post(c, "run/start", kind="imtihon", ref="m2:2"))[1]["empty"]
+    async with env.db() as s:
+        assert len((await s.execute(select(LearnTest))).scalars().all()) == 2
+
+
+async def test_two_tests_same_section(env):
+    q = "".join(_tq(i) for i in range(10))
+    p, r = await _load(env, "#NAZORAT m2-01\n" + q + "#NAZORAT m2-88\n" + q)
+    assert r["tests"] == 1 and "ikkita nazorat" in p.tests["nazorat m2-88"].errors[0]

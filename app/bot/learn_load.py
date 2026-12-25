@@ -17,7 +17,7 @@ from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton
 from sqlalchemy import func, select, update
 
 from app import services as S
-from app.db.models import LearnQuestion, LearnTopic, Setting
+from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting
 from app.db.session import Session
 from app.learn_api import apply_order
 from app.logic import learn as L
@@ -59,13 +59,13 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
 
 
 HELP = ("📚 <b>Saytga kontent yuklash</b>\n\n{st}\n\n<b>Shu yerga yuboring:</b>\n"
-        "• <b>.txt</b> yoki <b>.zip</b> fayl: dars, misol, savollar, markaz ma'lumoti\n"
+        "• <b>.txt</b> yoki <b>.zip</b> fayl: dars, misol, savollar, bo'lim nazorati, sinov imtihoni, markaz ma'lumoti\n"
         "• <b>Video</b>, izohiga mavzu kodini yozing: <code>m2-87</code>\n"
         "• <b>YouTube havolalari</b>, har qatorda: <code>m2-87 havola</code>\n"
         "• <b>PDF</b>, nomi yoki izohi kod bilan: <code>m2-87.pdf</code>\n\n"
         "Bir vaqtda ko'p fayl yuborsangiz ham bo'ladi. Tugatish: «tayyor».")
 KB = IM(inline_keyboard=[[IB(text="📄 Namuna fayl", callback_data="lkt:tpl"), IB(text="🔎 Nima yetishmaydi", callback_data="lkt:miss")],
-                         [IB(text="🔢 Mavzu kodlari", callback_data="lkt:codes")]])
+                         [IB(text="🔢 Mavzu kodlari", callback_data="lkt:codes"), IB(text="🏁 Nazorat namunasi", callback_data="lkt:test")]])
 
 
 @router.message(Command("kontent"))
@@ -74,9 +74,11 @@ async def begin(m: Message, state: FSMContext) -> None:
         if not await _boss(s, m.from_user.id):
             return
         st = await status(s)
+        tests = list((await s.execute(select(LearnTest.code).where(LearnTest.active))).scalars())
     rows = []
     for k, l in st.items():
         rows.append(f"{L.TRACKS[k][0]}: reja hali berilmagan" if not l else f"{L.TRACKS[k][0]}: {sum(not [x for x in miss if x not in ('video', 'PDF')] for _, miss in l)} / {len(l)} mavzu to'liq")
+    rows.append(f"Yuklangan nazorat: {sum(c.startswith('nz:') for c in tests)}, sinov imtihoni: {sum(c.startswith('im:') for c in tests)}")
     await state.clear()
     await state.set_state(Kon.on)
     await m.answer(HELP.format(st="\n".join(rows)), reply_markup=KB)
@@ -93,6 +95,11 @@ async def info_cb(c: CallbackQuery) -> None:
     if what == "tpl":
         await c.message.answer_document(BufferedInputFile(LF.TEMPLATE.encode(), "namuna-mavzu.txt"),
                                         caption="Shu ko'rinishda to'ldiring. Bitta faylga istalgancha mavzu yozsa bo'ladi.")
+        return
+    if what == "test":
+        await c.message.answer_document(BufferedInputFile(LF.TEST_TEMPLATE.encode(), "namuna-nazorat.txt"),
+                                        caption="Bo'lim nazorati va sinov imtihoni ko'rinishi. Har birida kamida 10 ta savol bo'lsin. "
+                                                "Nazorat yuklanmagan bo'limda test mavzu savollaridan o'zi yig'iladi.")
         return
     for k, l in st.items():
         if not l:
@@ -121,6 +128,12 @@ def report(p: LF.Pack, have: dict[str, str]) -> str:
         out.append(f"{'❌' if t.errors else '✅'} <code>{t.code}</code> {name}: {', '.join(part) or 'nomi yoki maqsadi'}")
         out += [f"   • {escape(e)}" for e in t.errors[:6]] + ([f"   • yana {len(t.errors) - 6} ta xato"] if len(t.errors) > 6 else [])
         out += [f"   ⚠️ {escape(w)}" for w in t.warnings if not t.errors]
+    for t in p.tests.values():
+        name = f"{t.title} ({L.TRACKS[t.ref[:2]][0]})" if t.kind == "imtihon" else f"Bo'lim nazorati, {t.ref} {have.get(t.ref, '')}"
+        info = "saytdan olinadi" if t.closed else f"{len(t.questions)} savol" + (f", bir urinishda {t.count}" if t.count else "") + (f", {t.minutes} daqiqa" if t.minutes else "")
+        out.append(f"{'❌' if t.errors else '✅'} 🏁 {escape(name)}: {info}")
+        out += [f"   • {escape(e)}" for e in t.errors[:6]] + ([f"   • yana {len(t.errors) - 6} ta xato"] if len(t.errors) > 6 else [])
+        out += [f"   ⚠️ {escape(w)}" for w in t.warnings if not t.errors]
     for k, secs in p.order.items():
         codes = {c for _, l in secs for c, _ in l}
         gone = sorted(c for c in known if c.startswith(k + "-") and c not in codes)
@@ -133,22 +146,35 @@ def report(p: LF.Pack, have: dict[str, str]) -> str:
     out += [f"❗️ {escape(e)}" for e in p.errors[:15]]
     txt = "\n".join(out)
     if len(txt) > 3600:
-        bad = sum(bool(t.errors) for t in p.topics.values())
+        both = [*p.topics.values(), *p.tests.values()]
+        bad = sum(bool(t.errors) for t in both)
         keep = [x for x in out if not x.startswith("✅") and "⚠️" not in x]
-        txt = f"✅ {len(p.topics) - bad} mavzu to'g'ri, ❌ {bad} mavzuda xato\n" + "\n".join(keep)
+        txt = f"✅ {len(both) - bad} qism to'g'ri, ❌ {bad} qismda xato\n" + "\n".join(keep)
         if len(txt) > 3600:
             txt = txt[:3600].rsplit("\n", 1)[0] + "\n…"
     return txt
 
 
-def unknown(p: LF.Pack, have: dict) -> None:
+def unknown(p: LF.Pack, have: dict, secs: dict) -> None:
     """Bazada ham, #TARTIB da ham yo'q mavzu yuklanmaydi."""
     new = {c for secs in p.order.values() for _, l in secs for c, _ in l}
     for t in p.topics.values():
         if t.code not in have and t.code not in new:
             t.errors.append("bunday mavzu yo'lda yo'q (#TARTIB bilan qo'shiladi)")
-    for k, secs in p.order.items():
-        for _, l in secs:
+    seen: dict = {}
+    for t in p.tests.values():
+        if t.kind == "nazorat":
+            if t.ref not in have and t.ref not in new:
+                t.errors.append("bunday mavzu yo'lda yo'q")
+            key = secs.get(t.ref, t.ref)
+            if key in seen:
+                t.errors.append(f"shu bo'limga faylda ikkita nazorat bor ({seen[key]})")
+            seen[key] = t.ref
+        lost = {q["link"] for q in t.questions if q["link"] and q["link"] not in have and q["link"] not in new}
+        if lost:
+            t.errors.append(f"savollardagi mavzu kodi topilmadi: {', '.join(sorted(lost))}")
+    for k, order in p.order.items():
+        for _, l in order:
             for c, name in l:
                 if not name and c not in have:
                     p.errors.append(f"#TARTIB {k}: yangi mavzu {c} nomi yozilmagan")
@@ -166,7 +192,8 @@ async def got_doc(m: Message, bot: Bot) -> None:
     async with Session() as s:
         if not await _boss(s, m.from_user.id):
             return
-        have = dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.active))).all())
+        ts = await _topics(s)
+    have, secs = {t.code: t.title for t in ts}, {t.code: (t.track, t.sec_n) for t in ts}
     low = name.lower()
     if (d.mime_type or "").startswith("video/") or low.endswith((".mp4", ".mov", ".mkv")):
         return await _media(m, "tgv", d.file_id, name, have)
@@ -179,7 +206,7 @@ async def got_doc(m: Message, bot: Bot) -> None:
         await m.answer(f"{escape(name)}: 20 MB dan katta. Bir necha faylga bo'lib yuboring.")
         return
     p = LF.read(name, (await bot.download(d.file_id)).read())
-    unknown(p, have)
+    unknown(p, have, secs)
     head = f"📄 <b>{escape(name)}</b>\n\n" + report(p, have)
     if p.empty:
         await m.answer(head + "\n\nYuklanadigan narsa yo'q. Xatoni tuzatib, qayta yuboring.")
@@ -187,8 +214,8 @@ async def got_doc(m: Message, bot: Bot) -> None:
     _gc()
     key = secrets.token_hex(5)
     _wait[key] = {"p": p, "tg": m.from_user.id, "t": time.time()}
-    bad = any(t.errors for t in p.topics.values()) or p.errors
-    await m.answer(head + "\n\nBerilgan qismlar eskisining o'rniga yoziladi." + (" Xatoli mavzular yuklanmaydi." if bad else ""),
+    bad = any(t.errors for t in [*p.topics.values(), *p.tests.values()]) or p.errors
+    await m.answer(head + "\n\nBerilgan qismlar eskisining o'rniga yoziladi." + (" Xatoli qismlar yuklanmaydi." if bad else ""),
                    reply_markup=IM(inline_keyboard=[[IB(text="✅ To'g'rilarini yuklash" if bad else "✅ Yuklash", callback_data=f"lko:{key}")],
                                                     [IB(text="❌ Bekor", callback_data=f"lkx:{key}")]]))
 
@@ -264,6 +291,22 @@ async def save(s, p: LF.Pack, pdf_ids: dict[str, str]) -> dict:
             await s.execute(update(LearnQuestion).where(LearnQuestion.topic == x.code).values(active=False))
             s.add_all([LearnQuestion(topic=x.code, **q) for q in x.questions])
             nq += len(x.questions)
+    nt = 0
+    for x in p.tests.values():
+        if x.errors:
+            continue
+        code = f"im:{x.ref}" if x.kind == "imtihon" else f"nz:{rows[x.ref].track}:{rows[x.ref].sec_n}"
+        t = await s.get(LearnTest, code)
+        if not t:
+            t = LearnTest(code=code)
+            s.add(t)
+        t.active, nt = not x.closed, nt + 1
+        if x.closed:
+            continue
+        t.title, t.note, t.minutes, t.count = x.title, x.note, x.minutes, x.count
+        await s.execute(update(LearnQuestion).where(LearnQuestion.topic == code).values(active=False))
+        s.add_all([LearnQuestion(topic=code, **{**q, "sample": False, "sub": q["sub"] or (rows[q["link"]].title if q["link"] else "")}) for q in x.questions])
+        nq += len(x.questions)
     for code, fid in pdf_ids.items():
         rows[code].content = {**(rows[code].content or {}), "pdf": fid}
     if p.site:
@@ -272,7 +315,7 @@ async def save(s, p: LF.Pack, pdf_ids: dict[str, str]) -> dict:
             row.value = {**(row.value or {}), **p.site}
         else:
             s.add(Setting(key="site:info", value=p.site))
-    return {"topics": len(p.good), "q": nq, "pdf": len(pdf_ids)}
+    return {"topics": len(p.good), "q": nq, "tests": nt, "pdf": len(pdf_ids)}
 
 
 @router.callback_query(F.data.startswith("lkx:"))
@@ -308,10 +351,10 @@ async def confirm(c: CallbackQuery, bot: Bot) -> None:
         if not st:
             return
         r = await save(s, p, ids)
-        await S.audit(s, st, "kontent", mavzu=", ".join(t.code for t in p.good)[:300], savol=r["q"])
+        await S.audit(s, st, "kontent", mavzu=", ".join([t.code for t in p.good] + [t.code for t in p.tests.values() if not t.errors])[:300], savol=r["q"])
         await s.commit()
     await c.message.answer("✅ Yuklandi, saytda ko'rinadi.\n" + "\n".join(x for x in (
-        f"Mavzu: {r['topics']}" if r["topics"] else "", f"Savol: {r['q']}" if r["q"] else "", f"PDF: {r['pdf']}" if r["pdf"] else "",
+        f"Mavzu: {r['topics']}" if r["topics"] else "", f"Nazorat va imtihon: {r['tests']}" if r["tests"] else "", f"Savol: {r['q']}" if r["q"] else "", f"PDF: {r['pdf']}" if r["pdf"] else "",
         "Tartib yangilandi" if p.order else "", "Markaz ma'lumoti yangilandi" if p.site else "",
         f"⚠️ PDF yuborilmadi, qayta yuboring: {', '.join(lost)}" if lost else "") if x))
 

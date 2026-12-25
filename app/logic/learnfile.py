@@ -7,6 +7,9 @@ qatorlar ham shu kalitga tegishli). Mavzuda qaysi qism berilsa, o'sha qism to'li
 #DARS             sarlavha, matn, formula (har qatorda bitta), izoh, chizma (<svg>…</svg>)   — bitta ekran
 #MISOL            shart, savol, qadam (Nomi | ifoda; bir necha marta), tekshiruv
 #SAVOL            qiyinlik, kichik, savol, chizma, A)…E), javob, yechim, namuna (ha)
+#NAZORAT m2-87    bo'lim nazorati (kod — shu bo'limning istalgan mavzusi): vaqt, savollar (nechtasi beriladi), holat (yopiq)
+#IMTIHON m2 1     sinov imtihoni (yo'l va tartib raqami): nomi, vaqt, savollar, izoh, holat (yopiq)
+                  Ikkalasidan keyin #SAVOL lar keladi, «mavzu: m2-01» qatori savolni mavzuga bog'laydi
 #TARTIB m1        bolim: Sonlar / m2-87 | Natural sonlar …   — mavzular tartibi
 #MARKAZ           haqida, manzil, xarita, telefon, vaqt, telegram
 #USTOZ            ism, fan, matn
@@ -25,6 +28,7 @@ CODE = re.compile(r"^(m1|m2|gm|fz|bi)-\d{2,3}$")
 KEYS = {"MAVZU": ("nomi", "maqsad", "video"), "DARS": ("sarlavha", "matn", "formula", "izoh", "chizma"),
         "MISOL": ("shart", "savol", "qadam", "tekshiruv"),
         "SAVOL": ("id", "variant", "manba", "mavzu", "qiyinlik", "kichik", "savol", "chizma", "javob", "yechim", "namuna"),
+        "NAZORAT": ("vaqt", "savollar", "holat"), "IMTIHON": ("nomi", "vaqt", "savollar", "izoh", "holat"),
         "MARKAZ": ("haqida", "manzil", "xarita", "telefon", "vaqt", "telegram"), "USTOZ": ("ism", "fan", "matn"),
         "KURS": ("nomi", "kimga", "kunlar", "narx")}
 LEVELS = {"oson": "oson", "orta": "orta", "o'rta": "orta", "qiyin": "qiyin"}
@@ -45,8 +49,28 @@ class TopicPart:
 
 
 @dataclass
+class TestPart:
+    """Tayyor nazorat yoki imtihon. ref: nazoratda bo'limdagi mavzu kodi, imtihonda «m2:1»."""
+    kind: str
+    ref: str
+    title: str = ""
+    note: str = ""
+    minutes: int | None = None
+    count: int | None = None
+    closed: bool = False
+    questions: list = field(default_factory=list)
+    errors: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+    @property
+    def code(self) -> str:
+        return f"{self.kind} {self.ref.replace(':', ' ')}"
+
+
+@dataclass
 class Pack:
     topics: dict[str, TopicPart] = field(default_factory=dict)
+    tests: dict[str, TestPart] = field(default_factory=dict)
     order: dict[str, list] = field(default_factory=dict)            # m1 → [(bo'lim, [(kod, nom)])]
     site: dict = field(default_factory=dict)
     pdfs: dict[str, bytes] = field(default_factory=dict)
@@ -58,7 +82,7 @@ class Pack:
 
     @property
     def empty(self) -> bool:
-        return not (self.good or self.order or self.site or self.pdfs)
+        return not (self.good or any(not t.errors for t in self.tests.values()) or self.order or self.site or self.pdfs)
 
 
 def norm(s: str) -> str:
@@ -174,7 +198,9 @@ def _savol(f, o, bad) -> dict:
     vals = [o[x] for x in letters]
     if len({re.sub(r"\s+", "", v) for v in vals}) < len(vals):
         bad.append("ikkita javob bir xil")
-    return {"level": lv or "oson", "sub": " ".join((f.get("kichik") or f.get("mavzu") or "").split())[:120], "text": f.get("savol", ""),
+    link = f.get("mavzu", "").strip().lower()
+    link = link if CODE.match(link) else None
+    return {"level": lv or "oson", "link": link, "sub": " ".join((f.get("kichik") or ("" if link else f.get("mavzu")) or "").split())[:120], "text": f.get("savol", ""),
             "options": vals, "answer": letters.find(ans), "solution": f.get("yechim", ""), "figure": _fig(f, bad) or None,
             "sample": f.get("namuna", "").strip().lower() in ("ha", "1", "true")}
 
@@ -204,6 +230,32 @@ def _order(track: str, lines: list[str], p: Pack) -> None:
         p.order[track] = secs
 
 
+def _test(kind: str, arg: str, f: dict, p: Pack) -> TestPart | None:
+    m = re.match(r"^([a-z]\w)[\s:]+(\d{1,3})$", arg)
+    if kind == "NAZORAT" and not CODE.match(arg):
+        p.errors.append("#NAZORAT dan keyin shu bo'limdagi mavzu kodi yozilsin, masalan #NAZORAT m2-87")
+        return None
+    if kind == "IMTIHON" and not (m and m.group(1) in TRACKS and int(m.group(2))):
+        p.errors.append("#IMTIHON dan keyin yo'l va raqam yozilsin, masalan #IMTIHON m2 1")
+        return None
+    t = TestPart(kind.lower(), arg if kind == "NAZORAT" else f"{m.group(1)}:{int(m.group(2))}")
+    if t.code in p.tests:
+        t = p.tests[t.code]
+        t.errors.append("faylda ikki marta yozilgan")
+        return t
+    t.title = f.get("nomi", "")[:120] or (f"{int(m.group(2))}-sinov imtihoni" if kind == "IMTIHON" else "")
+    t.note, t.closed = f.get("izoh", "")[:1000], f.get("holat", "").strip().lower() == "yopiq"
+    for key, attr, top in (("vaqt", "minutes", 300), ("savollar", "count", 200)):
+        if f.get(key):
+            v = re.match(r"^\s*(\d+)", f[key])
+            if v and 0 < int(v.group(1)) <= top:
+                setattr(t, attr, int(v.group(1)))
+            else:
+                t.errors.append(f"«{key}» 1 dan {top} gacha son bo'lsin")
+    p.tests[t.code] = t
+    return t
+
+
 def parse_text(raw: str, p: Pack | None = None) -> Pack:
     p = p or Pack()
     raw = norm(raw)
@@ -211,7 +263,7 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
     if len(parts) < 3:
         p.errors.append("Faylda «#MAVZU» kabi bo'lim topilmadi")
         return p
-    cur: TopicPart | None = None
+    cur: TopicPart | TestPart | None = None
     num: dict = {}
     skip = False
     for kind, arg, body in zip(parts[1::3], parts[2::3], parts[3::3]):
@@ -246,6 +298,10 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
                 else:
                     p.errors.append(f"#{kind}: «{need}» yo'q")
             continue
+        if kind in ("NAZORAT", "IMTIHON"):
+            cur = _test(kind, arg, f, p)
+            skip = cur is None
+            continue
         if kind == "MAVZU":
             skip = not CODE.match(arg)
             if skip:
@@ -267,6 +323,9 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
             continue
         n = num[(cur.code, kind)] = num.get((cur.code, kind), 0) + 1
         bad: list[str] = []
+        if isinstance(cur, TestPart) and kind != "SAVOL":
+            cur.errors.append(f"#{kind} faqat #MAVZU ichida bo'ladi")
+            continue
         if kind == "DARS":
             cur.lesson.append(_dars(f, bad))
         elif kind == "MISOL":
@@ -282,7 +341,7 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
 
 def finish(p: Pack) -> Pack:
     """Umumiy tekshiruv: takror savollar (xato), kam savol va yechimsiz savollar (ogohlantirish)."""
-    for t in p.topics.values():
+    for t in [*p.topics.values(), *p.tests.values()]:
         qs = t.questions
         seen: dict = {}
         for i, q in enumerate(qs, 1):
@@ -290,13 +349,23 @@ def finish(p: Pack) -> Pack:
             if k in seen:
                 t.errors.append(f"{i}-savol {seen[k]}-savolning takrori")
             seen[k] = i
+        if isinstance(t, TestPart):
+            if t.closed:
+                continue
+            if len(qs) < 10:
+                t.errors.append(f"{len(qs)} ta savol, kamida 10 ta kerak")
+            if t.count and t.count > len(qs):
+                t.errors.append(f"«savollar: {t.count}», lekin faylda {len(qs)} ta savol bor")
+            no = sum(not q["link"] for q in qs)
+            if no:
+                t.warnings.append(f"{no} ta savolda «mavzu» kodi yo'q, tahlilga kirmaydi")
         if qs:
-            if len(qs) < 20:
+            if len(qs) < 20 and isinstance(t, TopicPart):
                 t.warnings.append(f"{len(qs)} ta savol: " + ("mashq va test ochilmaydi, kamida 10 ta kerak" if len(qs) < 10 else "mashq va testda savollar takrorlanadi"))
             no = sum(not q["solution"] for q in qs)
             if no:
                 t.warnings.append(f"{no} ta savolda yechim yo'q")
-        if not (t.title or t.goals is not None or t.video or t.lesson or t.examples or qs or t.errors):
+        if isinstance(t, TopicPart) and not (t.title or t.goals is not None or t.video or t.lesson or t.examples or qs or t.errors):
             t.errors.append("ichi bo'sh")
     return p
 
@@ -340,6 +409,8 @@ def read(name: str, data: bytes) -> Pack:
                         p.topics[c].errors.append("ikki faylda berilgan")
                     else:
                         p.topics[c] = t
+                p.errors += [f"{base}: {c} boshqa faylda ham bor" for c in sorted(set(q.tests) & set(p.tests))]
+                p.tests = q.tests | p.tests
                 p.order |= q.order
                 for k, v in q.site.items():
                     p.site[k] = p.site[k] + v if isinstance(v, list) and k in p.site else v
@@ -356,7 +427,7 @@ def read(name: str, data: bytes) -> Pack:
                 p.errors.append(f"{base}: faqat .txt va .pdf olinadi")
     except (zipfile.BadZipFile, ValueError, RuntimeError, NotImplementedError) as e:
         p.errors.append(f"Zip o'qilmadi: {e}")
-    if not (p.topics or p.order or p.site or p.pdfs or p.errors):
+    if not (p.topics or p.tests or p.order or p.site or p.pdfs or p.errors):
         p.errors.append("Zip ichida .txt yoki .pdf topilmadi")
     return finish(p)
 
@@ -375,6 +446,40 @@ def links(text: str) -> tuple[dict[str, str], list[str]]:
             bad.append(ln.strip()[:60])
     return ok, bad
 
+
+TEST_TEMPLATE = """#NAZORAT m2-87
+vaqt: 30
+savollar: 20
+
+#SAVOL
+qiyinlik: oson
+mavzu: m2-01
+savol: Quyidagi sonlardan qaysi biri 9 ga bo'linadi?
+A) 234
+B) 235
+C) 236
+D) 239
+javob: A
+yechim: 2 + 3 + 4 = 9, demak 234 soni 9 ga bo'linadi.
+
+#IMTIHON m2 1
+nomi: 1-sinov imtihoni
+vaqt: 150
+izoh: Kalkulyator ishlatilmaydi.
+
+#SAVOL
+qiyinlik: orta
+mavzu: m2-104
+savol: x² − 5x + 6 = 0 tenglamaning katta ildizini toping.
+A) 1
+B) 2
+C) 3
+D) 6
+javob: C
+yechim: D = 25 − 24 = 1, x = (5 ± 1) : 2. Ildizlar 2 va 3, kattasi 3.
+
+#OXIRI
+"""
 
 TEMPLATE = """#MAVZU m2-87
 nomi: Natural sonlar va ular ustida amallar
