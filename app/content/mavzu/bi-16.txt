@@ -1,0 +1,420 @@
+#MAVZU bi-16
+nomi: Biologiya fani va olimlari
+maqsad: Biologiya sohalarini ajratish; Olimni kashfiyoti bilan bog'lash; Kashfiyotlar tartibini bilish; Hayotning umumiy qonuniyatlarini tushunish
+video:
+
+#DARS
+sarlavha: Biologiya nimani o'rganadi
+matn: Nega xamir ko'tariladi, nega bola ota-onasiga o'xshaydi? Bunday savollarga biologiya javob beradi. Biologiya tirik organizmlar, ularning tuzilishi, hayot faoliyati va rivojlanishi haqidagi fan.
+formula: bios (hayot) + logos (ta'limot) = biologiya
+izoh: «Biologiya» atamasini 1802-yilda Lamark va Treviranus bir-biridan mustaqil ravishda qo'llagan. Tirik tabiatni o'rganish esa undan ancha oldin boshlangan.
+
+#DARS
+sarlavha: Sohalar: kim o'rganiladi
+matn: Biologiya juda keng, shuning uchun sohalarga bo'lingan. Bir guruh sohalar nomi o'rganiladigan organizmdan kelib chiqadi.
+formula: botanika: o'simliklar; zoologiya: hayvonlar
+mikologiya: zamburug'lar; mikrobiologiya: mikroorganizmlar
+algologiya: suvo'tlar; briologiya: yo'sinlar
+entomologiya: hasharotlar; ixtiologiya: baliqlar; ornitologiya: qushlar
+izoh: Mikologiya va mikrobiologiya nomi o'xshash, lekin birinchisi zamburug'larni, ikkinchisi mikroorganizmlarni, asosan bakteriyalarni o'rganadi.
+
+#DARS
+sarlavha: Sohalar: nima o'rganiladi
+matn: Boshqa sohalar organizmning qaysi tomoni o'rganilishiga qarab ajratiladi. Yurak qanday tuzilgan degan savol anatomiyaga, qanday ishlaydi degani fiziologiyaga tegishli.
+formula: sitologiya: hujayra; gistologiya: to'qimalar
+anatomiya: ichki tuzilish; fiziologiya: hayotiy jarayonlar
+genetika: irsiyat va o'zgaruvchanlik; embriologiya: murtak rivojlanishi
+ekologiya: organizm va muhit aloqasi; paleontologiya: qadimgi organizmlar
+izoh: Paleontologiya qadimgi organizmlar qoldig'ini, arxeologiya esa odam yaratgan qadimgi buyumlarni o'rganadi.
+
+#DARS
+sarlavha: XVIII asrgacha bo'lgan olimlar
+matn: Aristotel hayvonlarni, uning shogirdi Teofrast o'simliklarni tavsiflagan. Abu Ali ibn Sino «Tib qonunlari» asarida o'z davrining tibbiyot bilimini jamlagan. Mikroskop paydo bo'lgach, ko'zga ko'rinmas olam ochildi.
+formula: Vezaliy: odam anatomiyasi (XVI asr)
+Garvey: qon aylanishi (XVII asr)
+Guk: «hujayra» atamasi, 1665-yil
+Levenguk: bir hujayrali organizmlarni ko'rgan (XVII asr)
+Linney: turlarni qo'sh nomlash (XVIII asr)
+izoh: Guk po'kak kesmasida tirik hujayrani emas, o'lik hujayralarning devorini ko'rgan.
+
+#DARS
+sarlavha: XIX–XX asr kashfiyotlari
+matn: Bu davrda biologiya tavsiflashdan tushuntirishga o'tdi. Har kashfiyotni olimi va mohiyati bilan birga eslab qoling.
+formula: Shleyden va Shvann: hujayra nazariyasi, 1838–1839-yillar
+Darvin: tabiiy tanlanish nazariyasi, 1859-yil
+Mendel: irsiyat qonunlari, 1865-yil
+Ivanovskiy: viruslarning kashf etilishi, 1892-yil
+Uotson va Krik: DNK ning qo'sh spirali, 1953-yil
+izoh: Virxov hujayra nazariyasini to'ldirgan: har bir hujayra faqat hujayradan hosil bo'ladi. Paster esa tajribada hozirgi sharoitda mikroblar o'z-o'zidan paydo bo'lmasligini ko'rsatgan.
+
+#DARS
+sarlavha: Umumiy qonuniyatlar va qo'shni fanlar
+matn: Bakteriya, terak va odam tashqaridan umuman o'xshamaydi. Lekin uchalasi hujayradan tuzilgan, irsiy axborotini DNK da saqlaydi, moddalar almashadi va evolyutsiya natijasidir. Bunday umumiy belgilar hayotning umumiy qonuniyatlari deyiladi.
+formula: biologiya + kimyo = biokimyo
+biologiya + fizika = biofizika
+biologiya + texnika = bionika
+izoh: Bionika tabiatdagi yechimni texnikaga ko'chiradi. Biotexnologiya esa tirik organizmlarning o'zidan foydalanib mahsulot oladi.
+
+#MISOL
+shart: Olim kapalakning tuxumdan voyaga yetguncha rivojlanishini kuzatmoqda
+savol: Bu ish qaysi sohaga kiradi?
+qadam: Obyektni topamiz | kapalak hayvon, demak zoologiya
+qadam: Guruhini aniqlaymiz | kapalak hasharotlar sinfiga kiradi
+qadam: Javob | entomologiya, hasharotlar haqidagi fan
+tekshiruv: Ornitologiya ham uchadigan hayvonlarni o'rganadi, lekin ular qushlar. Kapalakning olti oyog'i bor, u hasharot.
+
+#MISOL
+shart: Matnda olim nomi yo'q: «U po'kak kesmasini mikroskopda ko'rib, mayda kataklarni hujayra deb atadi»
+savol: Gap kim haqida?
+qadam: Kalit so'zlar | po'kak, mikroskop, «hujayra» atamasi
+qadam: Davr | mikroskopning ilk qo'llanilishi, XVII asr
+qadam: Javob | Robert Guk, 1665-yil
+tekshiruv: Levenguk ham XVII asrda ishlagan, lekin u bir hujayralilarni kuzatgan. Shleyden va Shvann XIX asrda nazariya yaratgan.
+
+#MISOL
+shart: Qon aylanishining ochilishi, DNK qo'sh spirali, turlarni qo'sh nomlash, viruslarning kashf etilishi
+savol: Eng qadimgisidan boshlab joylang
+qadam: Olimlar | Garvey, Uotson va Krik, Linney, Ivanovskiy
+qadam: Asrlar | XVII, XX, XVIII, XIX
+qadam: Javob | qon aylanishi, qo'sh nomlash, viruslar, DNK spirali
+tekshiruv: Mantiqan ham mos: DNK tuzilishini aniqlashga eng murakkab asboblar kerak bo'lgan, u oxirida turadi.
+
+#MISOL
+shart: Kema korpusi delfin tanasining shakliga o'xshatib yasaldi. Zavodda esa achitqi yordamida non mahsuloti tayyorlanmoqda
+savol: Qaysi ish bionikaga, qaysisi biotexnologiyaga kiradi?
+qadam: Birinchi ish | delfinning o'zi ishlatilmaydi, faqat shakli ko'chirilgan
+qadam: Ikkinchi ish | tirik achitqining o'zi ishlaydi
+qadam: Javob | kema korpusi bionika, achitqi biotexnologiya
+tekshiruv: Savol bering: mahsulot olishda tirik organizm qatnashadimi? Ha bo'lsa, biotexnologiya. Yo'q, faqat g'oyasi olingan bo'lsa, bionika.
+
+#SAVOL
+qiyinlik: oson
+kichik: Biologiya sohalari
+savol: Zamburug'larni o'rganadigan fan qaysi?
+A) Mikologiya
+B) Mikrobiologiya
+C) Algologiya
+D) Briologiya
+javob: A
+yechim: Mikologiya zamburug'larni o'rganadi. Mikrobiologiya mikroorganizmlarni, algologiya suvo'tlarni, briologiya yo'sinlarni o'rganadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Biologiya sohalari
+savol: Hujayraning tuzilishi va hayot faoliyatini qaysi fan o'rganadi?
+A) Gistologiya
+B) Sitologiya
+C) Embriologiya
+D) Genetika
+javob: B
+yechim: Sitologiya hujayra haqidagi fan. Gistologiya to'qimalarni, embriologiya murtak rivojlanishini, genetika irsiyat va o'zgaruvchanlikni o'rganadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Biologiya sohalari
+savol: Baliqlarni o'rganadigan fan qaysi?
+A) Ornitologiya
+B) Entomologiya
+C) Algologiya
+D) Ixtiologiya
+javob: D
+yechim: Ixtiologiya baliqlarni o'rganadi. Ornitologiya qushlar, entomologiya hasharotlar, algologiya suvo'tlar haqida.
+
+#SAVOL
+qiyinlik: oson
+kichik: Biologiya sohalari
+savol: Irsiyat va o'zgaruvchanlikni qaysi fan o'rganadi?
+A) Fiziologiya
+B) Ekologiya
+C) Genetika
+D) Anatomiya
+javob: C
+yechim: Belgilarning nasldan naslga o'tishi va o'zgarishini genetika o'rganadi. Fiziologiya jarayonlarni, ekologiya muhit bilan aloqani, anatomiya tuzilishni o'rganadi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Biologiya sohalari
+savol: Fan va uning obyekti qaysi javobda to'g'ri juftlangan?
+A) Algologiya: yo'sinlar
+B) Ornitologiya: hasharotlar
+C) Gistologiya: to'qimalar
+D) Entomologiya: qushlar
+javob: C
+yechim: Gistologiya to'qimalarni o'rganadi. Algologiya suvo'tlarni, ornitologiya qushlarni, entomologiya hasharotlarni o'rganadi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Biologiya sohalari
+savol: Olim yugurish vaqtida yurak urishi qanday tezlashishini o'lchamoqda. Bu ish qaysi fanga ko'proq tegishli?
+A) Anatomiya
+B) Fiziologiya
+C) Gistologiya
+D) Sistematika
+javob: B
+yechim: Bu yerda yurakning tuzilishi emas, ishlashi o'rganilyapti. Hayotiy jarayonlarni fiziologiya o'rganadi, ichki tuzilishni esa anatomiya.
+
+#SAVOL
+qiyinlik: orta
+kichik: Biologiya sohalari
+savol: Ohaktosh qatlamidan qadimgi dengiz chig'anoqlarining toshga aylangan qoldiqlari topildi. Ularni qaysi fan o'rganadi?
+A) Arxeologiya
+B) Embriologiya
+C) Mikologiya
+D) Paleontologiya
+javob: D
+yechim: Qadimgi organizmlarning qoldiqlarini paleontologiya o'rganadi. Arxeologiya odamlar qoldirgan buyumlar va inshootlarni tekshiradi.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Biologiya sohalari
+savol: Uch olim bitta o'rmonda ishlayapti: birinchisi qushlarning turlarini sanaydi, ikkinchisi barg kesmasidagi to'qimalarni tekshiradi, uchinchisi yo'sinlarni o'rganadi. Ularning sohalari qaysi javobda shu tartibda berilgan?
+A) Ornitologiya, gistologiya, briologiya
+B) Entomologiya, gistologiya, algologiya
+C) Ornitologiya, sitologiya, mikologiya
+D) Ixtiologiya, anatomiya, briologiya
+javob: A
+yechim: Qushlar ornitologiyaga, to'qimalar gistologiyaga, yo'sinlar briologiyaga tegishli. Boshqa javoblarda kamida bitta soha mos emas.
+
+#SAVOL
+qiyinlik: oson
+kichik: Olimlar va kashfiyotlar
+savol: «Hujayra» atamasini fanga birinchi bo'lib kim kiritgan?
+A) Antoni van Levenguk
+B) Robert Guk
+C) Teodor Shvann
+D) Karl Linney
+javob: B
+yechim: Robert Guk 1665-yilda po'kak kesmasidagi kataklarni hujayra deb atagan. Levenguk bir hujayralilarni kuzatgan, Shvann hujayra nazariyasini yaratganlardan biri.
+
+#SAVOL
+qiyinlik: oson
+kichik: Olimlar va kashfiyotlar
+savol: Turlarni ikki so'z bilan nomlashni fanda qat'iy joriy qilgan olim kim?
+A) Charlz Darvin
+B) Gregor Mendel
+C) Karl Linney
+D) Lui Paster
+javob: C
+yechim: Karl Linney turga turkum va tur nomidan iborat qo'sh nom berishni joriy qilgan. Shu usul bugun ham ishlatiladi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Olimlar va kashfiyotlar
+savol: «Tib qonunlari» asarining muallifi kim?
+A) Abu Ali ibn Sino
+B) Abu Rayhon Beruniy
+C) Gippokrat
+D) Aristotel
+javob: A
+yechim: «Tib qonunlari» Abu Ali ibn Sinoning tibbiyotga oid asari. U Yevropada ham asrlar davomida darslik bo'lgan.
+
+#SAVOL
+qiyinlik: oson
+kichik: Olimlar va kashfiyotlar
+savol: 1859-yilda turlarning kelib chiqishini tabiiy tanlanish orqali tushuntirgan asarini chop etgan olim kim?
+A) Jan Batist Lamark
+B) Gregor Mendel
+C) Rudolf Virxov
+D) Charlz Darvin
+javob: D
+yechim: Charlz Darvin «Turlarning kelib chiqishi» asarini 1859-yilda chop etgan. Lamark ham evolyutsiya haqida yozgan, lekin tabiiy tanlanishni emas, boshqa sabablarni ko'rsatgan.
+
+#SAVOL
+qiyinlik: oson
+kichik: Olimlar va kashfiyotlar
+savol: No'xat ustida tajriba o'tkazib, irsiyat qonunlarini ochgan olim kim?
+A) Tomas Morgan
+B) Gregor Mendel
+C) Karl Linney
+D) Ilya Mechnikov
+javob: B
+yechim: Gregor Mendel no'xat navlarini chatishtirib, belgilar naslga qanday o'tishini aniqlagan. Morgan asosan drozofila pashshasi bilan ishlagan.
+
+#SAVOL
+qiyinlik: orta
+kichik: Olimlar va kashfiyotlar
+savol: XVII asrda yurak qonni tomirlar bo'ylab yopiq doirada haydashini tajribalar bilan asoslagan olim kim?
+A) Andreas Vezaliy
+B) Robert Guk
+C) Uilyam Garvey
+D) Teofrast
+javob: C
+yechim: Qon aylanishini Uilyam Garvey asoslagan. Vezaliy bundan oldin, XVI asrda odam tanasining tuzilishini tavsiflagan.
+
+#SAVOL
+qiyinlik: orta
+kichik: Olimlar va kashfiyotlar
+savol: Tamaki bargidagi kasallik qo'zg'atuvchisi bakteriyalarni ushlab qoladigan filtrdan ham o'tib ketishini 1892-yilda ko'rsatgan olim kim?
+A) Dmitriy Ivanovskiy
+B) Lui Paster
+C) Robert Kox
+D) Aleksandr Fleming
+javob: A
+yechim: Dmitriy Ivanovskiy tamaki mozaikasini o'rganib, viruslarning kashf etilishiga asos solgan. Paster va Kox bakteriyalar bilan, Fleming penitsillin bilan mashhur.
+
+#SAVOL
+qiyinlik: orta
+kichik: Olimlar va kashfiyotlar
+savol: Olim va uning ishi qaysi javobda noto'g'ri juftlangan?
+A) Teofrast: o'simliklarni tavsiflash
+B) Andreas Vezaliy: odam anatomiyasi
+C) Ilya Mechnikov: fagotsitoz hodisasi
+D) Antoni van Levenguk: DNK ning qo'sh spirali
+javob: D
+yechim: Levenguk XVII asrda bir hujayrali organizmlarni kuzatgan. DNK ning qo'sh spiral modelini 1953-yilda Uotson va Krik taklif qilgan.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Olimlar va kashfiyotlar
+savol: Olim ozuqali suyuqlikni bo'yni egik idishda qaynatdi. Havo kirib turdi, lekin chang egik joyda ushlanib qoldi va suyuqlik buzilmadi. Idish bo'yni sindirilgach, suyuqlikda mikroblar ko'paydi. Bu kimning tajribasi va u nimani isbotladi?
+A) Paster; mikroblar o'z-o'zidan emas, tashqaridan tushgan mikroblardan ko'payadi
+B) Paster; mikroblar suyuqlikning o'zidan paydo bo'ladi
+C) Levenguk; mikroblar faqat mikroskopda ko'rinadi
+D) Guk; barcha organizmlar hujayradan tuzilgan
+javob: A
+yechim: Bu Lui Pasterning tajribasi. Havoning o'zi yetarli bo'lmadi, mikroblar faqat chang bilan tushganda ko'paydi. Demak, ular suyuqlikda o'z-o'zidan paydo bo'lmaydi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Kashfiyotlar tarixi
+savol: «Biologiya» atamasini 1802-yilda kimlar qo'llagan?
+A) Shleyden va Shvann
+B) Lamark va Treviranus
+C) Uotson va Krik
+D) Darvin va Uolles
+javob: B
+yechim: Lamark va Treviranus bu atamani bir-biridan mustaqil qo'llagan. Shleyden va Shvann hujayra nazariyasi, Uotson va Krik DNK modeli, Darvin va Uolles tabiiy tanlanish g'oyasi bilan bog'liq.
+
+#SAVOL
+qiyinlik: oson
+kichik: Kashfiyotlar tarixi
+savol: 1953-yilda DNK ning qo'sh spiral modelini kimlar taklif qilgan?
+A) Shleyden va Shvann
+B) Lamark va Treviranus
+C) Uotson va Krik
+D) Guk va Levenguk
+javob: C
+yechim: Jeyms Uotson va Frensis Krik DNK ikki zanjirdan iborat spiral ekanini ko'rsatuvchi modelni taklif qilgan.
+
+#SAVOL
+qiyinlik: orta
+kichik: Kashfiyotlar tarixi
+savol: XIX asrning 30-yillari oxirida o'simlik va hayvonlarning hujayradan tuzilganini umumlashtirib, hujayra nazariyasiga asos solgan olimlar kimlar?
+A) Guk va Levenguk
+B) Uotson va Krik
+C) Mendel va Morgan
+D) Shleyden va Shvann
+javob: D
+yechim: Botanik Shleyden va zoolog Shvann 1838–1839-yillarda hujayra nazariyasini yaratgan. Guk va Levenguk hujayralarni ikki asr oldin ko'rgan, lekin umumiy nazariya tuzmagan.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Kashfiyotlar tarixi
+savol: Voqealarni eng qadimgisidan boshlab tartiblang: 1) Darvinning tabiiy tanlanish haqidagi asari; 2) «hujayra» atamasining kiritilishi; 3) DNK qo'sh spiral modeli; 4) viruslarning kashf etilishi.
+A) 2, 4, 1, 3
+B) 1, 2, 4, 3
+C) 2, 1, 4, 3
+D) 2, 1, 3, 4
+javob: C
+yechim: Guk 1665-yil, Darvin 1859-yil, Ivanovskiy 1892-yil, Uotson va Krik 1953-yil. Tartib: 2, 1, 4, 3.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Kashfiyotlar tarixi
+savol: Ivanovskiy tamaki kasalligining qo'zg'atuvchisi borligini isbotladi, lekin uni yorug'lik mikroskopida ko'ra olmadi. Buning asosiy sababi nima?
+A) Qo'zg'atuvchi rangsiz bakteriya edi
+B) Qo'zg'atuvchi yorug'lik mikroskopi ko'rsata oladigan chegaradan ham kichik edi
+C) U davrda mikroskop hali ixtiro qilinmagan edi
+D) Qo'zg'atuvchi faqat ildizda yashagan
+javob: B
+yechim: Tamaki mozaikasi virusi juda mayda, uni faqat XX asrda yaratilgan elektron mikroskopda ko'rish mumkin bo'ldi. Yorug'lik mikroskopi XVII asrdayoq bor edi, bakteriya bo'lsa filtrdan o'tmas edi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Qo'shni fanlar
+savol: Biokimyo nimani o'rganadi?
+A) Organizmlarning tashqi ko'rinishini
+B) Tirik tabiat tuzilishini texnikada qo'llashni
+C) Qadimgi organizmlarning qoldiqlarini
+D) Organizmdagi moddalar va kimyoviy jarayonlarni
+javob: D
+yechim: Biokimyo biologiya va kimyo chegarasida paydo bo'lgan. U tirik organizm tarkibidagi moddalar va ularning o'zgarishini o'rganadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Qo'shni fanlar
+savol: Tirik organizmlarning tuzilishidan andoza olib, texnik qurilmalar yaratadigan soha qanday ataladi?
+A) Bionika
+B) Biofizika
+C) Ekologiya
+D) Gistologiya
+javob: A
+yechim: Bionika tabiatdagi yechimlarni texnikaga ko'chiradi. Biofizika esa tirik organizmdagi fizik jarayonlarni o'rganadi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Qo'shni fanlar
+savol: Zavodda maxsus mog'or zamburug'ini ko'paytirib, antibiotik olinmoqda. Bu qaysi sohaga misol?
+A) Bionika
+B) Biotexnologiya
+C) Paleontologiya
+D) Biofizika
+javob: B
+yechim: Mahsulot tirik organizm yordamida olinyapti, bu biotexnologiya. Bionikada organizmning o'zi emas, faqat tuzilish g'oyasi ishlatiladi.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Qo'shni fanlar
+savol: Kiyimdagi yopishqoq tasma qariqiz mevasining ilgakchalaridan andoza olib yaratilgan. Qaysi ish xuddi shu sohaga kiradi?
+A) Achitqi yordamida xamir ko'tarish
+B) Bakteriyalar yordamida qatiq tayyorlash
+C) Bug'doyning yangi navini chatishtirib olish
+D) Samolyot qanotini qush qanoti shakliga qarab takomillashtirish
+javob: D
+yechim: Tasma ham, qanot ham tabiatdagi shaklni texnikaga ko'chirish, ya'ni bionika. Achitqi va bakteriya ishlatish biotexnologiya, yangi nav olish seleksiya.
+
+#SAVOL
+qiyinlik: oson
+kichik: Umumiy qonuniyatlar
+savol: Bakteriya, o'simlik va hayvonlar uchun umumiy bo'lgan eng kichik tirik tuzilish birligi nima?
+A) To'qima
+B) Organ
+C) Hujayra
+D) Molekula
+javob: C
+yechim: Bularning hammasi hujayradan tuzilgan. To'qima va organ bakteriyada yo'q, alohida molekula esa tirik emas.
+
+#SAVOL
+qiyinlik: oson
+kichik: Umumiy qonuniyatlar
+savol: Organizmning o'z belgilarini keyingi avlodga o'tkazish xususiyati qanday ataladi?
+A) Irsiyat
+B) O'zgaruvchanlik
+C) Ta'sirlanish
+D) Moddalar almashinuvi
+javob: A
+yechim: Belgilarning avlodga o'tishi irsiyat. O'zgaruvchanlik esa avlodning ota-onadan farq qilishiga olib keladi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Umumiy qonuniyatlar
+savol: Bakteriya, bug'doy va odam hujayralarida irsiy axborot DNK da saqlanadi. Bu dalil eng ko'p nimani tasdiqlaydi?
+A) Barcha organizmlar bir xil muhitda yashashini
+B) Organizmlarning kelib chiqishi umumiy ekanini
+C) Barcha organizmlar bir xil tuzilganini
+D) Organizmlar o'zgarmasligini
+javob: B
+yechim: Bir-biridan juda uzoq organizmlarda irsiy axborotning bir xil moddada saqlanishi ularning umumiy ajdoddan kelib chiqqanini ko'rsatadi. Tuzilishi va yashash muhiti esa har xil.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Umumiy qonuniyatlar
+savol: Bakteriyalar orasida antibiotikka chidamli bir nechtasi bor edi. Dori ta'sirida chidamsizlari nobud bo'ldi, qolganlaridan esa chidamli avlod ko'paydi. Bu jarayonda qaysi qonuniyatlar birga namoyon bo'ldi?
+A) Faqat moddalar almashinuvi
+B) Faqat irsiyat
+C) O'zgaruvchanlik, tabiiy tanlanish va irsiyat
+D) Ta'sirlanish va o'sish
+javob: C
+yechim: Bakteriyalar avvaldan bir-biridan farq qilgan: bu o'zgaruvchanlik. Chidamlilari omon qolgan: bu tabiiy tanlanish. Chidamlilik avlodga o'tgan: bu irsiyat.
+
+#OXIRI

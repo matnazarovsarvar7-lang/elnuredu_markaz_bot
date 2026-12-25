@@ -14,12 +14,12 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, Message
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 
 from app import services as S
-from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting
+from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting, Staff
 from app.db.session import Session
-from app.learn_api import apply_order
+from app.learn_files import remove, restore, save
 from app.logic import learn as L
 from app.logic import learnfile as LF
 
@@ -63,7 +63,7 @@ HELP = ("📚 <b>Saytga kontent yuklash</b>\n\n{st}\n\n<b>Shu yerga yuboring:</b
         "• <b>Video</b>, izohiga mavzu kodini yozing: <code>m2-87</code>\n"
         "• <b>YouTube havolalari</b>, har qatorda: <code>m2-87 havola</code>\n"
         "• <b>PDF</b>, nomi yoki izohi kod bilan: <code>m2-87.pdf</code>\n\n"
-        "Bir vaqtda ko'p fayl yuborsangiz ham bo'ladi. Tugatish: «tayyor».")
+        "Mavzuni ko'rish, saytdan olish yoki oldingi holatga qaytarish: kodini yozing, masalan <code>m2-87</code>\n\nBir vaqtda ko'p fayl yuborsangiz ham bo'ladi. Tugatish: «tayyor».")
 KB = IM(inline_keyboard=[[IB(text="📄 Namuna fayl", callback_data="lkt:tpl"), IB(text="🔎 Nima yetishmaydi", callback_data="lkt:miss")],
                          [IB(text="🔢 Mavzu kodlari", callback_data="lkt:codes"), IB(text="🏁 Nazorat namunasi", callback_data="lkt:test")]])
 
@@ -251,6 +251,13 @@ async def got_text(m: Message, state: FSMContext) -> None:
         await state.clear()
         await m.answer("✅ Yuklash rejimi yopildi. Qayta ochish: /kontent")
         return
+    if LF.CODE.match(LF.norm(m.text).strip().lower()):
+        async with Session() as s:
+            if not await _boss(s, m.from_user.id):
+                return
+            txt, kb = await _card(s, LF.norm(m.text).strip().lower())
+        await m.answer(txt, reply_markup=kb)
+        return
     ok, bad = LF.links(m.text)
     async with Session() as s:
         st = await _boss(s, m.from_user.id)
@@ -258,7 +265,7 @@ async def got_text(m: Message, state: FSMContext) -> None:
             return
         rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active, LearnTopic.code.in_(ok or {"-"})))).scalars()}
         for c, t in rows.items():
-            t.content = {**(t.content or {}), "video": ok[c]}
+            t.content = {**(t.content or {}), "video": ok[c], "own": sorted({*((t.content or {}).get("own") or []), "video"})}
         if rows:
             await S.audit(s, st, "kontent", mavzu=", ".join(sorted(rows))[:300], qism="video")
         await s.commit()
@@ -267,57 +274,47 @@ async def got_text(m: Message, state: FSMContext) -> None:
                    + ("\n\nTushunmadim:\n" + "\n".join("• " + escape(x) for x in bad[:10]) + "\n\nHar qator: <code>m2-87 https://youtu.be/…</code>" if bad else ""))
 
 
+async def _card(s, code: str) -> tuple[str, IM | None]:
+    t = (await s.execute(select(LearnTopic).where(LearnTopic.code == code, LearnTopic.active))).scalar_one_or_none()
+    if not t:
+        return "Bunday mavzu yo'q. Kodlar: /kontent, «Mavzu kodlari».", None
+    c = t.content or {}
+    n = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == code, LearnQuestion.active))).scalar()
+    rows = []
+    if c.get("lesson") or c.get("examples") or n:
+        rows.append([IB(text="🗑 Saytdan olish", callback_data=f"lkm:del:{code}")])
+    if await s.get(Setting, f"learn:bak:{code}"):
+        rows.append([IB(text="↩️ Oldingi holatga qaytarish", callback_data=f"lkm:back:{code}")])
+    has = lambda k: "bor" if c.get(k) else "yo'q"                                       # noqa: E731
+    return (f"<code>{code}</code> <b>{escape(t.title)}</b>\nDars: {len(c.get('lesson') or [])} ekran\nMisol: {len(c.get('examples') or [])}\nSavol: {n}\n"
+            f"Video: {'bor' if c.get('video') or c.get('tgv') else has('video')}\nPDF: {has('pdf')}"), IM(inline_keyboard=rows) if rows else None
+
+
+@router.callback_query(F.data.startswith("lkm:"))
+async def topic_cb(c: CallbackQuery) -> None:
+    _, what, code = c.data.split(":")
+    async with Session() as s:
+        st = await _boss(s, c.from_user.id)
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == code, LearnTopic.active))).scalar_one_or_none()
+        if not st or not t:
+            return await c.answer("Faqat rahbar uchun" if t else "Mavzu topilmadi", show_alert=True)
+        if what == "del":
+            await remove(s, t)
+        elif not await restore(s, t):
+            return await c.answer("Oldingi holat saqlanmagan", show_alert=True)
+        await S.audit(s, st, "kontent", mavzu=code, amal="olindi" if what == "del" else "qaytarildi")
+        await s.commit()
+        txt, kb = await _card(s, code)
+    await c.answer("Saytdan olindi" if what == "del" else "Oldingi holat qaytdi")
+    await c.message.edit_text(txt, reply_markup=kb)
+
+
 @router.message(Kon.on, ~F.text)
 async def got_other(m: Message) -> None:
     await m.answer("Bu yerda .txt, .zip, .pdf yoki video olinadi. Tugatish: «tayyor».")
 
 
 # ======================= bazaga yozish =======================
-async def save(s, p: LF.Pack, pdf_ids: dict[str, str]) -> dict:
-    """Tekshirilgan paketni yozadi. Berilgan qism eskisini almashtiradi; eski savollar natijalar uchun saqlanib, yopiladi."""
-    rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
-    apply_order(s, rows, p.order)
-    nq = 0
-    for x in p.good:
-        t = rows[x.code]
-        c = dict(t.content or {})
-        if x.title:
-            t.title = x.title
-        for k, v in (("goals", x.goals), ("video", x.video), ("lesson", x.lesson), ("examples", x.examples)):
-            if v:
-                c[k] = v
-        t.content = c
-        if x.questions:
-            await s.execute(update(LearnQuestion).where(LearnQuestion.topic == x.code).values(active=False))
-            s.add_all([LearnQuestion(topic=x.code, **q) for q in x.questions])
-            nq += len(x.questions)
-    nt = 0
-    for x in p.tests.values():
-        if x.errors:
-            continue
-        code = f"im:{x.ref}" if x.kind == "imtihon" else f"nz:{rows[x.ref].track}:{rows[x.ref].sec_n}"
-        t = await s.get(LearnTest, code)
-        if not t:
-            t = LearnTest(code=code)
-            s.add(t)
-        t.active, nt = not x.closed, nt + 1
-        if x.closed:
-            continue
-        t.title, t.note, t.minutes, t.count = x.title, x.note, x.minutes, x.count
-        await s.execute(update(LearnQuestion).where(LearnQuestion.topic == code).values(active=False))
-        s.add_all([LearnQuestion(topic=code, **{**q, "sample": False, "sub": q["sub"] or (rows[q["link"]].title if q["link"] else "")}) for q in x.questions])
-        nq += len(x.questions)
-    for code, fid in pdf_ids.items():
-        rows[code].content = {**(rows[code].content or {}), "pdf": fid}
-    if p.site:
-        row = await s.get(Setting, "site:info")
-        if row:
-            row.value = {**(row.value or {}), **p.site}
-        else:
-            s.add(Setting(key="site:info", value=p.site))
-    return {"topics": len(p.good), "q": nq, "tests": nt, "pdf": len(pdf_ids)}
-
-
 @router.callback_query(F.data.startswith("lkx:"))
 async def cancel(c: CallbackQuery) -> None:
     _wait.pop(c.data.split(":")[1], None)
@@ -376,3 +373,16 @@ async def send_video(m: Message, arg: str) -> bool:
     except Exception:                                    # hujjat qilib yuborilgan video
         await m.answer_document(fid, caption=cap, protect_content=True)
     return True
+
+
+async def tell_boss(bot: Bot, names: list[str]) -> None:
+    """Server yangilanganda saytga o'zi qo'yilgan mavzular haqida rahbarga bitta xabar."""
+    async with Session() as s:
+        ids = list((await s.execute(select(Staff.tg_id).where(Staff.active, Staff.tg_id.is_not(None), Staff.current_role == "rahbar"))).scalars())
+    txt = (f"📚 Saytga {len(names)} ta yangi mavzu yoki test qo'yildi:\n" + "\n".join("• " + escape(x) for x in names[:25])
+           + (f"\n… yana {len(names) - 25} ta" if len(names) > 25 else "") + "\n\nKo'rish: /sayt. Yoqmasa: /kontent, keyin mavzu kodini yozing.")
+    for i in ids:
+        try:
+            await bot.send_message(i, txt)
+        except Exception:
+            pass

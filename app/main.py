@@ -162,12 +162,21 @@ async def main() -> None:
     await ensure_owner()
     from app.learn_api import ensure_seed
     await ensure_seed()
+    from app.learn_files import load_repo
+    try:
+        new_topics = await load_repo()                 # repodagi tayyor mavzular saytga o'zi qo'yiladi
+    except Exception:
+        new_topics = []
+        logging.exception("Mavzu fayllari qo'yilmadi")
     from app.db.session import Session as _Sess
     from app import payroll as _PR, services as _S
     async with _Sess() as _s:                      # dam olish kunlari va oylik sanasi — sinxron tekshiruvlar uchun
         await _S.load_holidays(_s)
         await _PR.load_payday(_s)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    if new_topics:
+        from app.bot.learn_load import tell_boss
+        await tell_boss(bot, new_topics)
     dp = Dispatcher()
     from app.bot.notify import menu_reset_middleware
     dp.message.outer_middleware(menu_reset_middleware)

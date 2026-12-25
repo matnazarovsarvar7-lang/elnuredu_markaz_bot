@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app import learn_api, site_api
+from app import learn_api, learn_files, site_api
 from app import web_auth as WA
 from app.agent_api import make_app
 from app.bot import cabinet, learn_load, leads, weblogin
@@ -43,7 +43,7 @@ async def env(monkeypatch):
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.create_all)
     sess = async_sessionmaker(eng, expire_on_commit=False)
-    for m in (learn_api, site_api, WA, leads, weblogin, learn_load):
+    for m in (learn_api, site_api, WA, leads, weblogin, learn_load, learn_files):
         monkeypatch.setattr(m, "Session", sess)
     WA._hits.clear()
     cabinet._UNAME.clear()
@@ -538,3 +538,95 @@ async def test_two_tests_same_section(env):
     q = "".join(_tq(i) for i in range(10))
     p, r = await _load(env, "#NAZORAT m2-01\n" + q + "#NAZORAT m2-88\n" + q)
     assert r["tests"] == 1 and "ikkita nazorat" in p.tests["nazorat m2-88"].errors[0]
+
+
+# ======================= repodagi mavzu fayllari o'zi qo'yiladi =======================
+def test_repo_files_valid():
+    order = LF.parse_text((Path(learn_api.__file__).parent / "content/mavzular.txt").read_text("utf-8")).order
+    names = {c for ss in order.values() for _, l in ss for c, _ in l}
+    seen = set()
+    for f in sorted(learn_files.DIR.glob("*.txt")):
+        p = LF.read(f.name, f.read_bytes())
+        assert not p.errors and not p.empty, f.name
+        for x in [*p.topics.values(), *p.tests.values()]:
+            assert not x.errors, (f.name, x.errors)
+        assert set(p.topics) <= names and not set(p.topics) & seen, f.name
+        seen |= set(p.topics)
+
+
+async def _view(env, code="m2-87"):
+    async with env.db() as s:
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == code))).scalar_one()
+        return dict(t.content or {}), sorted(q.text for q in await learn_files._active(s, code))
+
+
+async def test_repo_load_cycle(env, monkeypatch, tmp_path):
+    monkeypatch.setattr(learn_files, "DIR", tmp_path)
+    mk = lambda h, a, b: f"#MAVZU m2-87\n#DARS\nsarlavha: {h}\nmatn: x\n" + "".join(_q(i) for i in range(a, b))       # noqa: E731
+    f = tmp_path / "m2-87.txt"
+    f.write_text(mk("Bir", 0, 3), "utf-8")
+    (tmp_path / "yomon.txt").write_text("#MAVZU m2-01\n#DARS\nmatn: sarlavhasiz", "utf-8")
+    assert await learn_files.load_repo() == ["m2-87 Natural sonlar va ular ustida amallar"]
+    assert await learn_files.load_repo() == []                                        # ikkinchi marta qo'yilmaydi
+    c, q = await _view(env)
+    assert c["lesson"][0]["h"] == "Bir" and len(q) == 3 and "own" not in c and not (await _view(env, "m2-01"))[0]
+
+    f.write_text(mk("Ikki", 10, 14), "utf-8")                                         # fayl yangilandi
+    assert len(await learn_files.load_repo()) == 1
+    c, q = await _view(env)
+    assert c["lesson"][0]["h"] == "Ikki" and len(q) == 4
+
+    out = []
+
+    async def ans(*a, **k): out.append((a, k))
+    boss = NS(id=900)
+    async with env.db() as s:
+        s.add(Staff(tg_id=900, full_name="Rahbar", roles="rahbar", current_role="rahbar"))
+        await s.commit()
+    await learn_load.got_text(NS(text="M2-87", from_user=boss, answer=ans), None)
+    btns = [b[0].callback_data for b in out[-1][1]["reply_markup"].inline_keyboard]
+    assert btns == ["lkm:del:m2-87", "lkm:back:m2-87"] and "Savol: 4" in out[-1][0][0]
+    tap = lambda d, u=boss: learn_load.topic_cb(NS(data=d, from_user=u, answer=ans, message=NS(edit_text=ans)))      # noqa: E731
+    await tap(btns[1])
+    assert (await _view(env))[0]["lesson"][0]["h"] == "Bir" and len((await _view(env))[1]) == 3
+    await tap(btns[1])
+    assert (await _view(env))[0]["lesson"][0]["h"] == "Ikki"
+    await tap(btns[0], NS(id=5))
+    assert len((await _view(env))[1]) == 4                                             # begona odam o'chira olmaydi
+    await tap(btns[0])
+    assert await _view(env) == ({}, []) and await learn_files.load_repo() == []       # olingan mavzu o'zi qaytib kelmaydi
+    await tap(btns[1])
+    assert len((await _view(env))[1]) == 4
+
+    await _load(env, "#MAVZU m2-87\n" + "".join(_q(i) for i in range(30, 35)))         # botdan savollar yuklandi
+    f.write_text(mk("Uch", 50, 52), "utf-8")
+    await learn_files.load_repo()
+    c, q = await _view(env)
+    assert c["lesson"][0]["h"] == "Uch" and len(q) == 5 and q[0].startswith("30")      # qo'lda yuklangan savollar qoldi
+    f.unlink()
+    await learn_files.load_repo()
+    assert len((await _view(env))[1]) == 5                                             # qo'lda tahrirlangan mavzu o'chmaydi
+
+
+async def test_repo_keeps_earlier_manual(env, monkeypatch, tmp_path):
+    """Bu tizimdan oldin botdan yuklangan boshqa matn saqlanadi; xuddi shu matn yoki namuna bo'lsa, fayl boshqaradi."""
+    monkeypatch.setattr(learn_files, "DIR", tmp_path)
+    async with env.db() as s:
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
+        rows["fz-18"].content = {"lesson": [{"h": "Rahbar matni", "p": "a"}]}
+        await s.commit()
+    for c in ("fz-18", "m2-104"):
+        (tmp_path / f"{c}.txt").write_text(f"#MAVZU {c}\n#DARS\nsarlavha: Fayl\nmatn: x\n" + _q(1), "utf-8")
+    await learn_files.load_repo()
+    c, q = await _view(env, "fz-18")
+    assert c["lesson"][0]["h"] == "Rahbar matni" and len(q) == 1
+    c, q = await _view(env, "m2-104")
+    assert c["lesson"][0]["h"] == "Fayl" and len(q) == 1
+
+
+async def test_tell_boss(env):
+    async with env.db() as s:
+        s.add(Staff(tg_id=900, full_name="Rahbar", roles="rahbar", current_role="rahbar"))
+        await s.commit()
+    await learn_load.tell_boss(env.bot, ["m2-87 A & B"])
+    assert env.bot.sent[0][0] == 900 and "A &amp; B" in env.bot.sent[0][1]

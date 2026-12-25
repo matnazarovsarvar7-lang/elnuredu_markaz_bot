@@ -1,0 +1,409 @@
+#MAVZU fz-18
+nomi: Mexanikadagi asosiy tushunchalar
+maqsad: Moddiy nuqtani tanish; Sanoq sistemasini tushunish; Yo'l va ko'chishni farqlab topish; Birliklarni SI ga o'tkazish
+video:
+
+#DARS
+sarlavha: Harakat nima
+matn: Avtobusda o'tiribsiz. Bekatda turgan odam uchun siz harakatdasiz, yoningizdagi yo'lovchi uchun esa joyingizdasiz. Jism vaziyatining vaqt o'tishi bilan boshqa jismlarga nisbatan o'zgarishi mexanik harakat deyiladi.
+izoh: «Harakatda» yoki «tinch» deyishdan oldin nimaga nisbatan ekanini aytish kerak. Harakat ham, tinchlik ham nisbiy.
+
+#DARS
+sarlavha: Moddiy nuqta
+matn: Toshkentdan Samarqandgacha bo'lgan yo'lni hisoblashda mashinaning uzunligi ahamiyatsiz. Shu masalada o'lchami va shaklini hisobga olmasa ham bo'ladigan jism moddiy nuqta deyiladi. Uning massasi esa saqlanadi.
+izoh: Bitta jism bir masalada moddiy nuqta bo'lishi, boshqasida bo'lmasligi mumkin. Mashinani garajga joylashda uning uzunligi muhim.
+
+#DARS
+sarlavha: Sanoq sistemasi
+matn: Jism qayerda va qachon ekanini aytish uchun uchta narsa kerak: sanoq jismi, unga bog'langan koordinatalar sistemasi va vaqtni o'lchaydigan asbob. To'g'ri chiziqdagi harakatga bitta, tekislikdagiga ikkita, fazodagiga uchta koordinata yetadi.
+formula: sanoq sistemasi = sanoq jismi + koordinatalar sistemasi + soat
+izoh: Koordinata manfiy ham bo'ladi: u jism sanoq boshining qaysi tomonida turganini ko'rsatadi.
+
+#DARS
+sarlavha: Trayektoriya
+matn: Qordagi chang'i izi chang'ichining qayerdan o'tganini ko'rsatadi. Jism harakati davomida chizib o'tadigan chiziq trayektoriya deyiladi. U to'g'ri yoki egri bo'ladi.
+izoh: Trayektoriya shakli ham sanoq jismiga bog'liq. Tekis ketayotgan vagonda tushgan olma vagonga nisbatan tik, yerga nisbatan egri chiziq bo'ylab harakatlanadi.
+
+#DARS
+sarlavha: Yo'l va ko'chish
+matn: Yo'l l trayektoriyaning uzunligi. Ko'chish s esa boshlang'ich vaziyatdan oxirgi vaziyatga yo'nalgan kesma. Rasmda jism A dan B orqali C ga borgan: yo'li 7 m, ko'chishi 5 m.
+chizma: <svg viewBox="0 0 320 200" width="320" height="200"><path d="M60 165H220V45" fill="none" stroke="#0F2A47" stroke-width="3"/><path d="M60 165L212 51" fill="none" stroke="#0F2A47" stroke-width="2" stroke-dasharray="7 5"/><path d="M220 45L206.400 48.700L212.900 57.400Z" fill="#0F2A47"/><circle cx="60" cy="165" r="4" fill="#0F2A47"/><circle cx="220" cy="165" r="4" fill="#0F2A47"/><circle cx="220" cy="45" r="4" fill="#0F2A47"/><g font-family="Arial" font-size="14" fill="#0F2A47"><text x="40" y="170">A</text><text x="230" y="180">B</text><text x="230" y="44">C</text><text x="128" y="186">4 m</text><text x="230" y="110">3 m</text><text x="96" y="98">s = 5 m</text></g></svg>
+formula: l = 4 + 3 = 7 m
+s = √(4² + 3²) = √(25) = 5 m
+izoh: Ko'chish moduli yo'ldan katta bo'lmaydi. Ular faqat to'g'ri chiziq bo'ylab bir yo'nalishda harakatlanganda teng.
+
+#DARS
+sarlavha: SI birliklari
+matn: Hisoblashdan oldin hamma kattalikni bir sistemaga keltiramiz. SI da uzunlik metrda, massa kilogrammda, vaqt sekundda o'lchanadi.
+formula: 1 km = 1000 m, 1 sm = 0,01 m, 1 mm = 0,001 m
+1 soat = 60 min = 3600 s
+1 t = 1000 kg, 1 g = 0,001 kg
+izoh: 1,5 soat bu 1 soat 5 minut emas, 1 soat 30 minut.
+
+#MISOL
+shart: 1 soat 15 minut 20 sekundni SI birligida yozing
+savol: t = ? s
+qadam: Soatni o'tkazamiz | 1 · 3600 = 3600 s
+qadam: Minutni o'tkazamiz | 15 · 60 = 900 s
+qadam: Javob | 3600 + 900 + 20 = 4520 s
+tekshiruv: 4520 : 60 = 75 min, qoldiq 20 s. 75 min = 1 soat 15 min.
+
+#MISOL
+shart: Jism x o'qi bo'ylab 2 m nuqtadan 10 m nuqtaga bordi, keyin 5 m nuqtaga qaytdi
+savol: Yo'l va ko'chishni toping
+qadam: Borish | 10 − 2 = 8 m
+qadam: Qaytish | 10 − 5 = 5 m
+qadam: Yo'l | l = 8 + 5 = 13 m
+qadam: Javob | l = 13 m, s = 5 − 2 = 3 m
+tekshiruv: Ko'chishni borish va qaytish farqidan topamiz: 8 − 5 = 3 m. U yo'ldan kichik.
+
+#MISOL
+shart: Sayyoh 9 km janubga, keyin 12 km g'arbga yurdi
+savol: Yo'l va ko'chish modulini toping
+qadam: Yo'l | l = 9 + 12 = 21 km
+qadam: Shakl | yo'nalishlar tik, ko'chish to'g'ri burchakli uchburchakning gipotenuzasi
+qadam: Pifagor teoremasi | s² = 9² + 12² = 81 + 144 = 225
+qadam: Javob | l = 21 km, s = √(225) = 15 km
+tekshiruv: 9, 12, 15 sonlari 3, 4, 5 uchlikning 3 marta kattalashtirilgani.
+
+#MISOL
+shart: Velosipedchi radiusi 50 m bo'lgan aylana yo'lda bir yarim marta aylandi. π = 3,14 deb oling
+savol: Yo'l va ko'chish modulini toping
+qadam: Bir aylana | 2πR = 2 · 3,14 · 50 = 314 m
+qadam: Yo'l | l = 1,5 · 314 = 471 m
+qadam: Oxirgi vaziyat | to'liq aylanada joyiga qaytadi, yana yarim aylanada qarama-qarshi nuqtaga boradi
+qadam: Javob | l = 471 m, s = 2R = 100 m
+tekshiruv: Aylananing ikki nuqtasi orasidagi eng katta masofa diametr, 100 m. Ko'chish undan oshmadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Moddiy nuqta
+savol: Qaysi masalada avtomobilni moddiy nuqta deb olish mumkin?
+A) Toshkentdan Samarqandgacha bosib o'tgan yo'lini topishda
+B) Garajga sig'ish-sig'masligini tekshirishda
+C) G'ildiraklarining aylanishini o'rganishda
+D) Eshigining ochilishini o'rganishda
+javob: A
+yechim: Shaharlararo masofa avtomobil uzunligidan juda katta, shuning uchun o'lchami hisobga olinmaydi. Qolgan hollarda uning o'lchami yoki qismlari muhim.
+
+#SAVOL
+qiyinlik: oson
+kichik: Moddiy nuqta
+savol: Moddiy nuqta deb nimaga aytiladi?
+A) Massasi juda kichik bo'lgan har qanday jismga
+B) Berilgan masalada o'lchami va shakli hisobga olinmaydigan jismga
+C) Harakatlanmaydigan jismga
+D) Massasi hisobga olinmaydigan jismga
+javob: B
+yechim: Moddiy nuqtada jismning o'lchami tashlab yuboriladi, massasi esa qoladi. Jismning o'zi katta ham bo'lishi mumkin, masalan sayyora.
+
+#SAVOL
+qiyinlik: oson
+kichik: Moddiy nuqta
+savol: Qaysi hodisani o'rganishda Yerni moddiy nuqta deb olish mumkin emas?
+A) Quyosh atrofida bir yilda bosib o'tadigan yo'lini
+B) Quyoshgacha bo'lgan masofasini
+C) Quyosh atrofidagi trayektoriyasini
+D) Kun va tun almashinishini
+javob: D
+yechim: Kun va tun Yerning o'z o'qi atrofida aylanishi hamda sharsimon shakli tufayli almashadi. Nuqtada esa yorug' va qorong'i tomon bo'lmaydi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Moddiy nuqta
+savol: Uzunligi 200 m bo'lgan poyezd qaysi masalada moddiy nuqta deb olinmaydi?
+A) 300 km masofadagi shaharga yetib borish vaqtini topishda
+B) Bir oyda bosib o'tgan jami yo'lini topishda
+C) Uzunligi 400 m ko'prikdan to'liq o'tish vaqtini topishda
+D) Ikki viloyat orasidagi harakatini xaritada belgilashda
+javob: C
+yechim: Ko'prik poyezddan atigi 2 marta uzun. To'liq o'tishda poyezd 400 + 200 = 600 m yuradi, ya'ni o'z uzunligini hisobga olmasa, xato chiqadi.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Moddiy nuqta
+savol: Uzunligi 200 m bo'lgan poyezdning old qismi tunnelga kirganidan oxirgi vagoni tunneldan chiqquncha poyezd 650 m yo'l bosdi. Poyezd butunlay tunnel ichida bo'lgan vaqtda qancha yo'l bosgan?
+A) 250 m
+B) 450 m
+C) 650 m
+D) 850 m
+javob: A
+yechim: Tunnel uzunligi 650 − 200 = 450 m. Poyezd oxirgi vagoni kirgandan old qismi chiqquncha to'liq ichkarida bo'ladi: 450 − 200 = 250 m.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sanoq sistemasi
+savol: Sanoq sistemasi nimalardan iborat?
+A) Trayektoriya, yo'l va ko'chishdan
+B) Sanoq jismi, koordinatalar sistemasi va vaqt o'lchaydigan asbobdan
+C) Metr, kilogramm va sekunddan
+D) Moddiy nuqta va uning massasidan
+javob: B
+yechim: Jismning qayerda ekanini sanoq jismi bilan koordinatalar, qachon ekanini soat ko'rsatadi. Metr, kilogramm, sekund esa birliklar.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sanoq sistemasi
+savol: Yurib ketayotgan avtobusda o'tirgan yo'lovchi nimaga nisbatan tinch turibdi?
+A) Yo'l chetidagi daraxtga
+B) Bekatdagi odamga
+C) O'zi o'tirgan o'rindiqqa
+D) Qarshidan kelayotgan mashinaga
+javob: C
+yechim: Yo'lovchi bilan o'rindiq orasidagi masofa va yo'nalish o'zgarmaydi. Qolgan jismlarga nisbatan uning vaziyati o'zgarib boradi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sanoq sistemasi
+savol: Shaxmat taxtasida donaning turgan katagini aniq ko'rsatish uchun nechta koordinata kerak?
+A) 1
+B) 2
+C) 3
+D) 4
+javob: B
+yechim: Taxta tekislik, shuning uchun ikkita koordinata yetadi. Masalan, e4 yozuvida harf ustunni, raqam qatorni bildiradi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Sanoq sistemasi
+savol: Jismning x koordinatasi 8 m dan −4 m ga o'zgardi. Ko'chishining x o'qidagi proyeksiyasini toping.
+A) −12 m
+B) −4 m
+C) 4 m
+D) 12 m
+javob: A
+yechim: Oxirgi koordinatadan boshlang'ichini ayiramiz: −4 − 8 = −12 m. Minus jism o'qqa qarshi yo'nalishda siljiganini bildiradi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Sanoq sistemasi
+savol: Jism x = −5 m nuqtada edi. U o'q yo'nalishida 12 m, keyin teskari yo'nalishda 4 m yurdi. Oxirgi koordinatasini toping.
+A) 8 m
+B) 11 m
+C) 13 m
+D) 3 m
+javob: D
+yechim: −5 + 12 − 4 = 3 m. 8 m bu ko'chish, koordinata esa boshlang'ich −5 m ga bog'liq.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Yo'l va ko'chish
+savol: x o'qida A nuqta koordinatasi −3 m, B nuqtaniki 9 m. Jism A dan B ga bordi va AB kesmaning o'rtasiga qaytdi. Yo'l va ko'chish modulini toping.
+A) 12 m; 6 m
+B) 18 m; 18 m
+C) 18 m; 6 m
+D) 18 m; 3 m
+javob: C
+yechim: AB = 9 − (−3) = 12 m, o'rtasining koordinatasi 3 m. Yo'l 12 + 6 = 18 m, ko'chish 3 − (−3) = 6 m.
+
+#SAVOL
+qiyinlik: oson
+kichik: Trayektoriya
+savol: Trayektoriya nima?
+A) Boshlang'ich va oxirgi vaziyatni tutashtiruvchi yo'nalgan kesma
+B) Jism bosib o'tgan yo'lning uzunligi
+C) Jism harakati davomida chizib o'tadigan chiziq
+D) Jism harakat boshlagan nuqta
+javob: C
+yechim: Trayektoriya chiziqning o'zi. Uning uzunligi yo'l, uchlarini tutashtiruvchi yo'nalgan kesma esa ko'chish deyiladi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Trayektoriya
+savol: Yerga nisbatan qaysi jismning trayektoriyasi to'g'ri chiziq bo'ladi?
+A) Aylanayotgan karuseldagi bolaning
+B) Shamolsiz havoda qo'yib yuborilgan og'ir toshning
+C) Gorizontga burchak ostida otilgan to'pning
+D) Devordagi soat mili uchining
+javob: B
+yechim: Qo'yib yuborilgan tosh tik pastga tushadi. Karuseldagi bola va mil uchi aylana, burchak ostida otilgan to'p egri chiziq chizadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Trayektoriya
+savol: Yerga nisbatan qaysi jismning trayektoriyasi aylana bo'ladi?
+A) Devordagi soatning minut mili uchining
+B) Tik ko'tarilayotgan liftning
+C) To'g'ri yo'lda ketayotgan mashinaning
+D) Tik tushayotgan toshning
+javob: A
+yechim: Mil uchi o'qdan doim bir xil masofada harakatlanadi, ya'ni aylana chizadi. Qolganlari to'g'ri chiziq bo'ylab harakatlanadi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Trayektoriya
+savol: To'g'ri yo'lda tekis ketayotgan vagonda yo'lovchining qo'lidan olma tushib ketdi. Olmaning trayektoriyasi vagonga va yerga nisbatan qanday? Havo qarshiligini hisobga olmang.
+A) Ikkalasiga nisbatan ham tik to'g'ri chiziq
+B) Ikkalasiga nisbatan ham egri chiziq
+C) Vagonga nisbatan egri chiziq, yerga nisbatan tik to'g'ri chiziq
+D) Vagonga nisbatan tik to'g'ri chiziq, yerga nisbatan egri chiziq
+javob: D
+yechim: Olma vagon bilan birga oldinga ham harakatlanadi, shuning uchun vagonda u tik tushadi. Yerdagi kuzatuvchi oldinga va pastga harakatni birga ko'radi, natijada egri chiziq chiqadi.
+
+#SAVOL
+qiyinlik: orta
+kichik: Trayektoriya
+savol: Velosiped to'g'ri yo'lda ketmoqda. Shinasidagi nuqtaning trayektoriyasi nimaga nisbatan aylana bo'ladi?
+A) Yo'lga
+B) G'ildirak o'qiga
+C) Yo'l chetidagi daraxtga
+D) Bekatda turgan odamga
+javob: B
+yechim: Shinadagi nuqta g'ildirak o'qidan doim bir xil masofada turadi. Yo'l, daraxt va turgan odamga nisbatan u oldinga ham siljiydi, shuning uchun aylana chizmaydi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Yo'l va ko'chish
+savol: Yuguruvchi uzunligi 400 m bo'lgan yopiq yo'lakni bir marta to'liq aylanib, boshlagan joyiga qaytdi. Ko'chishi nimaga teng?
+A) 0
+B) 200 m
+C) 400 m
+D) 800 m
+javob: A
+yechim: Boshlang'ich va oxirgi vaziyat bitta nuqta, demak ko'chish nolga teng. 400 m bu uning yo'li.
+
+#SAVOL
+qiyinlik: oson
+kichik: Yo'l va ko'chish
+savol: Lift 9 m ko'tarildi, keyin 6 m pastga tushdi. Lift bosib o'tgan yo'lni toping.
+A) 3 m
+B) 9 m
+C) 15 m
+D) 54 m
+javob: C
+yechim: Yo'lda barcha bo'laklar qo'shiladi: 9 + 6 = 15 m. 3 m esa ko'chish moduli.
+
+#SAVOL
+qiyinlik: oson
+kichik: Yo'l va ko'chish
+savol: Harakatlanayotgan jismning yo'li va ko'chish moduli qachon teng bo'ladi?
+A) Jism boshlagan joyiga qaytganda
+B) Jism aylana bo'ylab harakatlanganda
+C) Jism to'g'ri chiziq bo'ylab borib, orqaga qaytganda
+D) Jism to'g'ri chiziq bo'ylab faqat bir yo'nalishda harakatlanganda
+javob: D
+yechim: Bunda trayektoriya boshlang'ich va oxirgi vaziyatni tutashtiruvchi kesmaning o'zi bo'ladi. Qolgan hollarda yo'l ko'chishdan katta.
+
+#SAVOL
+qiyinlik: orta
+kichik: Yo'l va ko'chish
+savol: To'p 5 m balandlikdan tushdi, poldan sapchidi va 2 m balandlikda ushlab olindi. Yo'l va ko'chish modulini toping.
+A) 3 m; 7 m
+B) 7 m; 3 m
+C) 7 m; 7 m
+D) 5 m; 2 m
+javob: B
+yechim: Yo'l: 5 m pastga va 2 m yuqoriga, jami 7 m. Ko'chish: 5 m balandlikdan 2 m balandlikka, ya'ni 5 − 2 = 3 m.
+
+#SAVOL
+qiyinlik: orta
+kichik: Yo'l va ko'chish
+savol: Sayyoh A dan 6 km shimolga, keyin 8 km sharqqa yurib, C ga keldi. Ko'chish modulini toping.
+chizma: <svg viewBox="0 0 320 200" width="320" height="200"><path d="M70 170V50H230" fill="none" stroke="#0F2A47" stroke-width="3"/><path d="M70 170L230 50" fill="none" stroke="#0F2A47" stroke-width="2" stroke-dasharray="7 5"/><circle cx="70" cy="170" r="4" fill="#0F2A47"/><circle cx="230" cy="50" r="4" fill="#0F2A47"/><g font-family="Arial" font-size="14" fill="#0F2A47"><text x="50" y="178">A</text><text x="240" y="48">C</text><text x="28" y="114">6 km</text><text x="134" y="40">8 km</text><text x="160" y="124">s = ?</text></g></svg>
+A) 2 km
+B) 10 km
+C) 14 km
+D) 100 km
+javob: B
+yechim: Yo'nalishlar bir-biriga tik, Pifagor teoremasidan s² = 6² + 8² = 100, s = 10 km. 14 km bu yo'l.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Yo'l va ko'chish
+savol: Jism radiusi 10 m bo'lgan aylananing chorak qismini bosib o'tdi. Ko'chish modulini toping.
+A) 5π m
+B) 10 m
+C) 20 m
+D) 10√(2) m
+javob: D
+yechim: Boshlang'ich va oxirgi nuqtalarga o'tkazilgan radiuslar tik. Ko'chish katetlari 10 m bo'lgan uchburchak gipotenuzasi: s² = 100 + 100 = 200, s = 10√(2) m. 5π m bu yo'l.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Yo'l va ko'chish
+savol: Mashina 12 km sharqqa, 10 km shimolga, 4 km g'arbga va 4 km janubga yurdi. Ko'chish modulini toping.
+A) 2 km
+B) 14 km
+C) 10 km
+D) 30 km
+javob: C
+yechim: Sharqqa 12 − 4 = 8 km, shimolga 10 − 4 = 6 km siljigan. s² = 8² + 6² = 100, s = 10 km. 30 km bu yo'l.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Yo'l va ko'chish
+savol: Jism aylananing yarmini bosib o'tdi. Uning yo'li ko'chish modulidan necha marta katta?
+A) [[π | 2]]
+B) π
+C) 2
+D) 2π
+javob: A
+yechim: Yo'l aylananing yarmi: πR. Ko'chish diametrga teng: 2R. Nisbati [[πR | 2R]] = [[π | 2]], ya'ni taxminan 1,57.
+
+#SAVOL
+qiyinlik: oson
+kichik: O'lchov birliklari
+savol: SI da uzunlik, massa va vaqtning asosiy birliklari qaysilar?
+A) Santimetr, gramm, sekund
+B) Metr, kilogramm, sekund
+C) Kilometr, kilogramm, soat
+D) Metr, gramm, minut
+javob: B
+yechim: SI da uzunlik metrda, massa kilogrammda, vaqt sekundda o'lchanadi. Massa birligi gramm emas, kilogramm.
+
+#SAVOL
+qiyinlik: oson
+kichik: O'lchov birliklari
+savol: 2,5 soat necha sekund?
+A) 150
+B) 2500
+C) 7500
+D) 9000
+javob: D
+yechim: 1 soat 3600 s. 2,5 · 3600 = 9000 s. 150 bu minutlar soni.
+
+#SAVOL
+qiyinlik: oson
+kichik: O'lchov birliklari
+savol: 3,2 km necha metr?
+A) 32
+B) 320
+C) 3200
+D) 32 000
+javob: C
+yechim: 1 km = 1000 m, demak 3,2 · 1000 = 3200 m.
+
+#SAVOL
+qiyinlik: orta
+kichik: O'lchov birliklari
+savol: 1 km 250 m 40 sm uzunlikni metrda ifodalang.
+A) 1250,4 m
+B) 1250,04 m
+C) 1254 m
+D) 1290 m
+javob: A
+yechim: 1 km = 1000 m, 40 sm = 0,4 m. 1000 + 250 + 0,4 = 1250,4 m.
+
+#SAVOL
+qiyinlik: orta
+kichik: O'lchov birliklari
+savol: Bir sutkada necha sekund bor?
+A) 1440
+B) 3600
+C) 8640
+D) 86 400
+javob: D
+yechim: 24 soat · 3600 s = 86 400 s. 1440 bu sutkadagi minutlar soni.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: O'lchov birliklari
+savol: Buzuq jo'mrakdan har sekundda 5 tomchi suv tomadi, bitta tomchining hajmi 0,1 sm³. Bir sutkada necha litr suv oqib ketadi? 1 l = 1000 sm³.
+A) 43,2
+B) 1,8
+C) 4,32
+D) 432
+javob: A
+yechim: Har sekundda 5 · 0,1 = 0,5 sm³. Sutkada 86 400 s: 0,5 · 86 400 = 43 200 sm³ = 43,2 l. 1,8 l bu bir soatda oqqan suv.
+
+#OXIRI

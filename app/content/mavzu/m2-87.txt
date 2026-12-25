@@ -1,0 +1,409 @@
+#MAVZU m2-87
+nomi: Natural sonlar va ular ustida amallar
+maqsad: Sonning xonalarini ajratish; Amallarni to'g'ri tartibda bajarish; Qulay usulda hisoblash; Noma'lum sonni topish
+video:
+
+#DARS
+sarlavha: Raqam va uning xonasi
+matn: 352 va 523 bir xil raqamlardan tuzilgan, lekin sonlar har xil. Sababi: raqamning qiymati u turgan xonaga bog'liq. 352 da 3 raqami uch yuzni, 523 da esa uchta birlikni bildiradi.
+formula: 352 = 3 · 100 + 5 · 10 + 2
+4 607 = 4 · 1000 + 6 · 100 + 0 · 10 + 7
+izoh: O'nlar xonasida a, birlar xonasida b raqami turgan ikki xonali son 10a + b ga teng. a · b yoki a + b deb yozish xato.
+
+#DARS
+sarlavha: Amallar tartibi
+matn: Avval qavs ichi hisoblanadi. Keyin daraja, undan so'ng ko'paytirish va bo'lish, oxirida qo'shish va ayirish bajariladi.
+formula: 50 − 12 : 3 · 2 = 50 − 4 · 2 = 50 − 8 = 42
+(50 − 12) : 2 + 3² = 38 : 2 + 9 = 19 + 9 = 28
+izoh: Ko'paytirish va bo'lish teng kuchli, ular chapdan o'ngga bajariladi. 12 : 3 · 2 ifoda 12 : 6 emas, 4 · 2 bo'ladi.
+
+#DARS
+sarlavha: Qulay hisoblash
+matn: Uzun hisobni boshlashdan oldin sonlarga qarang. Ko'paytmasi 10, 100 yoki 1000 bo'ladigan juftlarni birlashtiring. Bir xil ko'paytuvchi bo'lsa, uni qavsdan tashqariga chiqaring.
+formula: 25 · 4 = 100
+125 · 8 = 1000
+36 · 17 + 64 · 17 = (36 + 64) · 17 = 1700
+99 · 24 = 100 · 24 − 24 = 2376
+izoh: 99 · 24 da 100 · 24 dan 1 ni emas, bitta 24 ni ayiramiz.
+
+#DARS
+sarlavha: Noma'lum sonni topish
+matn: Har bir amalning teskarisi bor: qo'shish va ayirish, ko'paytirish va bo'lish. Uzun tenglamada oxirgi bajariladigan amaldan boshlab, orqaga qaytamiz.
+formula: x − 9 = 14, x = 14 + 9 = 23
+30 − x = 12, x = 30 − 12 = 18
+56 : x = 7, x = 56 : 7 = 8
+izoh: Ayiriluvchi yoki bo'luvchi noma'lum bo'lsa, amal teskarisiga almashmaydi: 30 − x = 12 da x = 30 + 12 emas.
+
+#DARS
+sarlavha: Ketma-ket sonlarni sanash va qo'shish
+matn: 5 dan 8 gacha nechta son bor? 5, 6, 7, 8, ya'ni 4 ta. 8 − 5 = 3 esa bittasini yo'qotadi, shuning uchun 1 qo'shamiz. Yig'indini topishda boshidan va oxiridan juftlab qo'shish qulay.
+formula: a dan b gacha: b − a + 1 ta son
+1 + 2 + 3 + … + 10 = (1 + 10) · 5 = 55
+izoh: 10 ta sondan 5 ta juft chiqadi, har bir juftning yig'indisi 11 ga teng.
+
+#MISOL
+shart: Ifodaning qiymatini toping
+savol: 84 − 36 : (2 + 7) · 5
+qadam: Qavs ichi | 2 + 7 = 9
+qadam: Bo'lish | 36 : 9 = 4
+qadam: Ko'paytirish | 4 · 5 = 20
+qadam: Javob | 84 − 20 = 64
+tekshiruv: Orqaga qaytamiz: 64 + 20 = 84, 20 : 5 = 4, 4 · 9 = 36.
+
+#MISOL
+shart: Qulay usulda hisoblang
+savol: 57 · 38 + 43 · 38 − 8 · 100
+qadam: Umumiy ko'paytuvchi | 57 · 38 + 43 · 38 = (57 + 43) · 38
+qadam: Yig'indi | (57 + 43) · 38 = 100 · 38 = 3800
+qadam: Javob | 3800 − 800 = 3000
+tekshiruv: To'g'ridan-to'g'ri: 57 · 38 = 2166, 43 · 38 = 1634, 2166 + 1634 − 800 = 3000.
+
+#MISOL
+shart: Tenglamani yeching
+savol: 360 : (x − 14) + 6 = 26
+qadam: 6 ni o'tkazamiz | 360 : (x − 14) = 26 − 6 = 20
+qadam: Bo'luvchini topamiz | x − 14 = 360 : 20 = 18
+qadam: Javob | x = 18 + 14 = 32
+tekshiruv: 360 : (32 − 14) + 6 = 360 : 18 + 6 = 20 + 6 = 26.
+
+#MISOL
+shart: Ikki xonali sonning raqamlari yig'indisi 11 ga teng. Raqamlari o'rni almashtirilsa, son 27 ga ortadi.
+savol: Shu sonni toping
+qadam: Belgilash | son 10a + b, almashgani 10b + a
+qadam: Ayirma | (10b + a) − (10a + b) = 9 · (b − a) = 27
+qadam: Raqamlar | b − a = 3, a + b = 11
+qadam: Yechim | b = (11 + 3) : 2 = 7, a = 11 − 7 = 4
+qadam: Javob | 47
+tekshiruv: 4 + 7 = 11 va 74 − 47 = 27.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sonning xonalari
+savol: 47 385 sonida 7 raqami qaysi xonada turibdi?
+A) Birlar
+B) Yuzlar
+C) Minglar
+D) O'n minglar
+javob: C
+yechim: O'ngdan sanaymiz: 5 birlar, 8 o'nlar, 3 yuzlar, 7 minglar, 4 o'n minglar xonasida.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sonning xonalari
+savol: 6 · 1000 + 4 · 10 + 9 yig'indi qaysi songa teng?
+A) 649
+B) 6049
+C) 6409
+D) 6490
+javob: B
+yechim: 6000 + 40 + 9 = 6049. Yuzlar qo'shiluvchisi yo'q, shuning uchun yuzlar xonasida 0 turadi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Sonning xonalari
+savol: Eng katta uch xonali son eng kichik uch xonali sondan nechta ortiq?
+A) 888
+B) 898
+C) 899
+D) 900
+javob: C
+yechim: Eng kattasi 999, eng kichigi 100. 999 − 100 = 899.
+
+#SAVOL
+qiyinlik: orta
+kichik: Sonning xonalari
+savol: Ikki xonali sonning o'nlar xonasidagi raqami birlar xonasidagi raqamidan 3 ta katta. Raqamlarining o'rni almashtirilsa, son nechtaga kamayadi?
+A) 3
+B) 9
+C) 27
+D) 30
+javob: C
+yechim: Son 10a + b, almashgani 10b + a. Ayirma 9a − 9b = 9 · (a − b) = 9 · 3 = 27. Masalan, 52 − 25 = 27.
+
+#SAVOL
+qiyinlik: orta
+kichik: Sonning xonalari
+savol: 5, 0, 2, 8 raqamlarining har birini bir martadan ishlatib to'rt xonali sonlar tuzildi. Ularning eng kattasi va eng kichigi ayirmasini toping.
+A) 6435
+B) 6462
+C) 8262
+D) 10 578
+javob: B
+yechim: Eng kattasi 8520. Son 0 dan boshlanmaydi, shuning uchun eng kichigi 2058. 8520 − 2058 = 6462.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Sonning xonalari
+savol: Uch xonali sonning chap tomoniga 4 raqami yozilsa, u 9 marta kattalashadi. Shu uch xonali sonni toping.
+A) 500
+B) 400
+C) 450
+D) 540
+javob: A
+yechim: Uch xonali son x bo'lsin. Chapiga 4 yozilsa, 4000 + x hosil bo'ladi. 4000 + x = 9x, 8x = 4000, x = 500.
+
+#SAVOL
+qiyinlik: oson
+kichik: Amallar tartibi
+savol: 60 − 24 : 6 · 2 ni hisoblang.
+A) 52
+B) 58
+C) 12
+D) 3
+javob: A
+yechim: Bo'lish va ko'paytirish chapdan o'ngga: 24 : 6 = 4, 4 · 2 = 8. Keyin 60 − 8 = 52.
+
+#SAVOL
+qiyinlik: oson
+kichik: Amallar tartibi
+savol: 3 · (15 − 8) + 4 ni hisoblang.
+A) 17
+B) 25
+C) 33
+D) 41
+javob: B
+yechim: Avval qavs: 15 − 8 = 7. Keyin 3 · 7 = 21 va 21 + 4 = 25.
+
+#SAVOL
+qiyinlik: oson
+kichik: Amallar tartibi
+savol: 100 − 40 + 20 ni hisoblang.
+A) 40
+B) 60
+C) 120
+D) 80
+javob: D
+yechim: Qo'shish va ayirish chapdan o'ngga bajariladi: 100 − 40 = 60, 60 + 20 = 80. Avval 40 + 20 ni qo'shish xato.
+
+#SAVOL
+qiyinlik: orta
+kichik: Amallar tartibi
+savol: 144 : (30 − 2 · 9) + 5 · 3 ning qiymatini toping.
+A) 20
+B) 24
+C) 27
+D) 51
+javob: C
+yechim: Qavs ichida avval ko'paytirish: 30 − 18 = 12. 144 : 12 = 12, 5 · 3 = 15, 12 + 15 = 27.
+
+#SAVOL
+qiyinlik: orta
+kichik: Amallar tartibi
+savol: 5² + 2 · 3² − 4³ : 8 ning qiymatini toping.
+A) 20
+B) 29
+C) 35
+D) 53
+javob: C
+yechim: Avval darajalar: 25, 9 va 64. 25 + 2 · 9 − 64 : 8 = 25 + 18 − 8 = 35. 2 · 3² da faqat 3 kvadratga oshiriladi.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Amallar tartibi
+savol: 1000 − (20 · (36 − 4 · 7) + 240 : (17 − 5)) · 5 ning qiymatini toping.
+A) 100
+B) 740
+C) 820
+D) 4100
+javob: A
+yechim: Ichki qavslar: 36 − 28 = 8 va 17 − 5 = 12. Tashqi qavs: 20 · 8 + 240 : 12 = 160 + 20 = 180. 1000 − 180 · 5 = 1000 − 900 = 100.
+
+#SAVOL
+qiyinlik: oson
+kichik: Qulay hisoblash
+savol: 25 · 37 · 4 ni qulay usulda hisoblang.
+A) 370
+B) 3700
+C) 7400
+D) 37 000
+javob: B
+yechim: 25 · 4 = 100, shuning uchun 25 · 37 · 4 = 100 · 37 = 3700.
+
+#SAVOL
+qiyinlik: oson
+kichik: Qulay hisoblash
+savol: 68 · 43 + 32 · 43 ni hisoblang.
+A) 430
+B) 1548
+C) 8600
+D) 4300
+javob: D
+yechim: 43 umumiy ko'paytuvchi: (68 + 32) · 43 = 100 · 43 = 4300.
+
+#SAVOL
+qiyinlik: oson
+kichik: Qulay hisoblash
+savol: 356 + 289 + 644 + 711 yig'indini toping.
+A) 2000
+B) 1900
+C) 1990
+D) 2100
+javob: A
+yechim: Juftlab qo'shamiz: 356 + 644 = 1000 va 289 + 711 = 1000. Jami 2000.
+
+#SAVOL
+qiyinlik: orta
+kichik: Qulay hisoblash
+savol: 198 · 45 ko'paytmani 200 ga yaxlitlash usuli bilan toping.
+A) 8910
+B) 8955
+C) 8998
+D) 9090
+javob: A
+yechim: 198 = 200 − 2. Demak, 200 · 45 − 2 · 45 = 9000 − 90 = 8910. Ayiriladigani 2 emas, ikkita 45.
+
+#SAVOL
+qiyinlik: orta
+kichik: Qulay hisoblash
+savol: 125 · 24 · 8 · 5 ko'paytmani toping.
+A) 12 000
+B) 24 000
+C) 100 000
+D) 120 000
+javob: D
+yechim: 125 · 8 = 1000 va 24 · 5 = 120. 1000 · 120 = 120 000.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Qulay hisoblash
+savol: 73 · 73 − 73 · 23 + 27 · 50 ning qiymatini toping.
+A) 2300
+B) 3650
+C) 5000
+D) 10 000
+javob: C
+yechim: Dastlabki ikki haddan 73 ni chiqaramiz: 73 · (73 − 23) = 73 · 50. Endi 73 · 50 + 27 · 50 = 100 · 50 = 5000.
+
+#SAVOL
+qiyinlik: oson
+kichik: Noma'lum sonni topish
+savol: x + 138 = 300 bo'lsa, x ni toping.
+A) 162
+B) 172
+C) 262
+D) 438
+javob: A
+yechim: Noma'lum qo'shiluvchi: x = 300 − 138 = 162. Tekshiruv: 162 + 138 = 300.
+
+#SAVOL
+qiyinlik: oson
+kichik: Noma'lum sonni topish
+savol: 96 : x = 8 bo'lsa, x ni toping.
+A) 88
+B) 104
+C) 768
+D) 12
+javob: D
+yechim: Noma'lum bo'luvchi: x = 96 : 8 = 12. Tekshiruv: 96 : 12 = 8.
+
+#SAVOL
+qiyinlik: oson
+kichik: Noma'lum sonni topish
+savol: Qaysi sondan 45 ayirilsa, 80 qoladi?
+A) 35
+B) 115
+C) 125
+D) 135
+javob: C
+yechim: Noma'lum kamayuvchi: 80 + 45 = 125. Tekshiruv: 125 − 45 = 80.
+
+#SAVOL
+qiyinlik: orta
+kichik: Noma'lum sonni topish
+savol: 5 · (x − 7) + 12 = 62 tenglamani yeching.
+A) 3
+B) 10
+C) 24
+D) 17
+javob: D
+yechim: 5 · (x − 7) = 62 − 12 = 50, x − 7 = 10, x = 17. 10 bu hali x emas, x − 7 ning qiymati.
+
+#SAVOL
+qiyinlik: orta
+kichik: Noma'lum sonni topish
+savol: O'quvchi sonni 6 ga ko'paytirish o'rniga 6 ga bo'lib yubordi va 12 hosil qildi. To'g'ri bajarsa, qanday son chiqar edi?
+A) 72
+B) 432
+C) 78
+D) 2
+javob: B
+yechim: O'ylangan son 12 · 6 = 72. To'g'ri natija 72 · 6 = 432.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Noma'lum sonni topish
+savol: 240 : (54 − 2 · (x + 9)) = 12 tenglamani yeching.
+A) 26
+B) 8
+C) 17
+D) 34
+javob: B
+yechim: 54 − 2 · (x + 9) = 240 : 12 = 20. 2 · (x + 9) = 34, x + 9 = 17, x = 8. Tekshiruv: 240 : (54 − 34) = 12.
+
+#SAVOL
+qiyinlik: oson
+kichik: Ketma-ket sonlar
+savol: 15 dan 40 gacha, ikkalasi ham kiradi, nechta natural son bor?
+A) 24
+B) 26
+C) 25
+D) 27
+javob: B
+yechim: 40 − 15 + 1 = 26. 1 qo'shilmasa, 15 ning o'zi sanalmay qoladi.
+
+#SAVOL
+qiyinlik: oson
+kichik: Ketma-ket sonlar
+savol: Nechta ikki xonali natural son bor?
+A) 89
+B) 90
+C) 99
+D) 100
+javob: B
+yechim: Ular 10 dan 99 gacha: 99 − 10 + 1 = 90.
+
+#SAVOL
+qiyinlik: oson
+kichik: Ketma-ket sonlar
+savol: 1 + 2 + 3 + … + 20 yig'indini toping.
+A) 210
+B) 200
+C) 400
+D) 420
+javob: A
+yechim: 20 ta sondan 10 ta juft chiqadi, har birining yig'indisi 1 + 20 = 21. 21 · 10 = 210.
+
+#SAVOL
+qiyinlik: orta
+kichik: Ketma-ket sonlar
+savol: 41 + 42 + 43 + … + 60 yig'indini toping.
+A) 1010
+B) 909
+C) 1111
+D) 2020
+javob: A
+yechim: Sonlar 60 − 41 + 1 = 20 ta, ya'ni 10 ta juft. Har bir juft 41 + 60 = 101. 101 · 10 = 1010.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Ketma-ket sonlar
+savol: Kitob betlarini 1 dan boshlab raqamlash uchun jami 300 ta raqam yozildi. Kitob necha betli?
+A) 100
+B) 135
+C) 137
+D) 136
+javob: D
+yechim: 1–9-betlarga 9 ta, 10–99-betlarga 90 · 2 = 180 ta raqam ketadi. Qolgan 300 − 189 = 111 ta raqam 111 : 3 = 37 ta uch xonali betga yetadi. 99 + 37 = 136.
+
+#SAVOL
+qiyinlik: qiyin
+kichik: Ketma-ket sonlar
+savol: 1 dan 100 gacha barcha natural sonlar yozilsa, 7 raqami necha marta yoziladi?
+A) 10
+B) 11
+C) 19
+D) 20
+javob: D
+yechim: Birlar xonasida 7, 17, …, 97: 10 marta. O'nlar xonasida 70, 71, …, 79: 10 marta. 77 da ikkita 7 bor va u ikkala sanoqda ham to'g'ri hisoblangan. Jami 20.
+
+#OXIRI
