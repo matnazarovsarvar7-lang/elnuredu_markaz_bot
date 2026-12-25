@@ -1150,10 +1150,10 @@ async def guest_home(m: Message, tg: int | None = None) -> bool:
         return False
     kb = []
     if any(is_online(moc) for _, moc in rows):
-        from app.bot.cabinet import _uname, cabinet_url
-        url = cabinet_url(await _uname(m.bot))
+        from app.bot.weblogin import app_url
+        url = app_url()
         if url:
-            kb.append([IB(text="🏠 Kabinetim", web_app=WebAppInfo(url=url))])
+            kb.append([IB(text="🏠 Darslar va natijalarim", web_app=WebAppInfo(url=url))])
     kb += [[IB(text=f"{'✅' if moc.status == 'yakun' else '🎓'} {moc.title[:40]}", callback_data=f"onme:{z.id}")]
            for z, moc in rows]
     kb += [[IB(text=f"👩‍🏫 {p.title[:36]} — o'quvchilarim", callback_data=f"olmy:{p.id}")] for p in teach]

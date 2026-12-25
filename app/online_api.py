@@ -399,7 +399,7 @@ async def home(req: web.Request) -> web.Response:
             return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         grow = await s.get(Setting, f"goal:{tg}")
         sub = await s.get(Setting, "subjects_active")
-        active = G.active_subjects(sub.value if sub else None)
+        active = G.with_way(G.active_subjects(sub.value if sub else None), await s.get(Setting, f"lrn:{tg}"))
         ncert = (await s.execute(select(func.count()).select_from(Certificate)
                                  .where(Certificate.seat_id.in_([z.id for z, _ in rows])))).scalar() or 0
         photo = bool(await s.get(Setting, f"cphoto:{tg}"))
@@ -524,7 +524,7 @@ async def goal_save(req: web.Request) -> web.Response:
         if not await _gate(s, tg, rows):
             return _err("Avval botda /start bosib, tanishuvdan o'ting", 403)
         sub = await s.get(Setting, "subjects_active")
-        active = G.active_subjects(sub.value if sub else None)
+        active = G.with_way(G.active_subjects(sub.value if sub else None), await s.get(Setting, f"lrn:{tg}"))
         can_attest = True            # attestatsiya hamma qatnashchiga ochiq: bir vaqtda bir nechta yo'nalishdan foydalanish mumkin
         g = G.clean_goal(d.get("goal") or {}, active, can_attest)
         if not g:

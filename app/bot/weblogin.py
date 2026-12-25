@@ -21,6 +21,11 @@ def site_url() -> str:
     return f"https://{settings.print_host}/" if settings.print_host else ""
 
 
+def app_url(page: str = "bugun") -> str:
+    """Bot ichidan ochiladigan yagona kirish: tanlovi yo'q odamga savollar, boriga «Davom etish» chiqadi."""
+    return site_url() + "?p=" + page if site_url() else ""
+
+
 async def confirm_start(m: Message, arg: str) -> bool:
     code = arg[1:]
     if len(code) != 16 or not all(ch in "0123456789abcdef" for ch in code):

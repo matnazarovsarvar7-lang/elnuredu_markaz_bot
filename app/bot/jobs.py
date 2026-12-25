@@ -218,6 +218,8 @@ def setup(bot: Bot) -> AsyncIOScheduler:
     sch.add_job(refund_job, "cron", hour=3, minute=40, args=[bot])
     from app.bot.revise import revise_job
     sch.add_job(revise_job, "cron", hour=17, minute=20, args=[bot])
+    from app.bot.wish import wish_job
+    sch.add_job(wish_job, "cron", hour=11, minute=10, args=[bot])
     from app.bot.extra import makeup_job, survey_job, weekly_report, stock_reminder
     sch.add_job(makeup_job, "cron", hour=21, minute=10, args=[bot])
     sch.add_job(survey_job, "cron", day=20, hour=11, minute=0, args=[bot])

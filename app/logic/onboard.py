@@ -84,7 +84,8 @@ async def results(s) -> dict:
         days.setdefault(tg, set()).add(at.date())
     seats = {tg for tg, r, o in (await s.execute(select(MocSeat.tg_id, MocSeat.result, MocSeat.online).where(MocSeat.tg_id.is_not(None)))).all()
              if r or (o or {}).get("submitted")}
-    return {"goal": (await n(select(Setting.key).where(Setting.key.like("goal:%")))).scalar() or 0,
+    rows = (await s.execute(select(Setting.key, Setting.value).where(Setting.key.like("goal:%") | Setting.key.like("lrn:%")))).all()
+    return {"goal": len({k.split(":")[1] for k, v in rows if k.startswith("goal:") or (v or {}).get("way")}),
             "test": len(set(days) | seats),
             "back": sum(1 for d in days.values() if any(0 < (x - min(d)).days <= 7 for x in d)),
             "apply": (await n(select(Lead.phone).where((Lead.tg_id.is_not(None)) | (Lead.note == "Saytdan")).distinct())).scalar() or 0}
@@ -114,7 +115,7 @@ async def _forget_leads(s, tg: int) -> int:
 async def erase(s, tg: int) -> int:
     """Odamning o'z so'rovi bilan: profil, maqsad, rasm, mashq, Nur va kurs arizasidagi ism-raqam o'chadi.
     Rasmiy imtihon natijalari markazda qoladi (muddat — rahbar qarori)."""
-    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}", f"rozi:{tg}", f"rev:{tg}"]
+    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}", f"rozi:{tg}", f"rev:{tg}", f"wish:{tg}"]
     n = (await s.execute(delete(Setting).where(Setting.key.in_(keys)))).rowcount or 0
     n += (await s.execute(delete(Setting).where(Setting.key.like(f"prac:{tg}:%")))).rowcount or 0
     for M in (LearnProgress, LearnNote, LearnRun, WebSession, WebLogin):          # o'quv yo'li natijalari va saytdagi kirishlar

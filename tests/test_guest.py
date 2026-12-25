@@ -46,7 +46,6 @@ async def w(monkeypatch):
         monkeypatch.setattr(m, "Session", sess)
 
     async def uname(bot): return "test_bot"
-    monkeypatch.setattr(onboard, "_uname", uname)
     monkeypatch.setattr("app.bot.cabinet._uname", uname)
     monkeypatch.setattr("app.config.settings.print_host", "x.uz")
     guest._ASKED.clear()
@@ -105,9 +104,9 @@ async def test_never_silent(w):
     assert "Boshlaymizmi" in await w.tap(7, "gs:test")                       # profili yo'q: avval ro'yxatdan o'tish
     await w.profile(7)
     await w.tap(7, "gs:test")
-    assert any("/o/c?b=test_bot" in x for x in w.kb())
+    assert any(x.endswith("/?p=bugun") for x in w.kb())
     await w.say(7, "/imtihonlar")
-    assert any(x.endswith("tab=moc") for x in w.kb())
+    assert any(x.endswith("/?p=imtihonlar") for x in w.kb())
     out = await w.say(8, contact=Contact(phone_number="998901234567", first_name="A", user_id=8))
     assert "topilmadi" not in out and "raqamingizni oldim" in out
 
@@ -200,6 +199,7 @@ async def test_boss_fills_center_and_subjects(w):
     assert "Sinov &lt;ko" in out and "• Matematika, 9-sinf, 300 000" in out and "Ustozlar" not in out and "Ish vaqti" not in out
     await w.tap(60, "mrk:del:kurs:0")
     assert "Matematika" not in await w.say(7, "/aloqa")
+    await w.tap(60, "fnl:0")
     assert "Kamida bitta" in await w.tap(60, "fnl:0")
     await w.tap(60, "fnl:3")
     async with w.db() as s:

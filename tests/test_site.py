@@ -359,10 +359,10 @@ async def test_open_goal_erase(env):
     async with TestClient(TestServer(env.app)) as c:
         await login(c, env, 5)
         await post(c, "open", code="m2-09")
-        assert (await post(c, "goal", goal="zzz"))[0] == 400
-        await post(c, "goal", goal="Milliy sertifikat")
+        assert (await post(c, "way", f="Matematika", why="zzz", k="m2"))[0] == 400
+        assert (await post(c, "way", f="Matematika", why="milliy", lvl="0", k="m2"))[0] == 200
         _, m = await post(c, "me")
-        assert m["opened"] == ["m2-09"] and m["user"]["goal"] == "Milliy sertifikat"
+        assert m["opened"] == ["m2-09"] and m["user"]["way"] == {"f": "Matematika", "why": "milliy", "lvl": "0", "k": "m2"}
         await solve(c, env, "variant", "m2", 4)
         assert (await post(c, "erase"))[0] == 200
         async with env.db() as s:

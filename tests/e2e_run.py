@@ -114,7 +114,7 @@ async def journey(dp, bot):
     await tap(A, "rzok:k:new")
     await say(A, "Aliyev Vali")
     await phone(A, "998901112233")
-    need("Profilingiz tayyor" in text(), "ro'yxatdan o'tish")
+    need("Tanishdik" in text() and list(buttons()) == ["🚀 Boshlash"], "ro'yxatdan o'tgach bitta «Boshlash» tugmasi chiqadi")
     await say(A, "/aloqa")
     need("chasi, 1-uy" in text(), "rahbar yozgan manzil /aloqa da chiqadi")
     await tap(A, "gs:ask")
@@ -146,6 +146,17 @@ async def journey(dp, bot):
         need(r.get("status") == "ok", "saytga kirildi")
         _, r = await api("/s/api/login/init", init=init(A))
         need(r.get("status") == "ok", "bot ichidan saytga parolsiz kirish")
+
+        _, r = await api("/s/api/me")
+        need([x["f"] for x in r["ways"]] == ["Matematika", "Fizika", "Biologiya"] and r["ways"][0]["why"] == ["noldan", "milliy", "attest"]
+             and "Tarix" in r["nofan"] and r["user"]["way"] is None, "kirishda faqat bor fanlar va maqsadlar taklif qilinadi")
+        need((await api("/s/api/way", f="Tarix", why="milliy", lvl="0", k="m2"))[0] == 400, "yo'q fan tanlanmaydi")
+        await api("/s/api/way", f="Matematika", why="milliy", lvl="0", k="gm")
+        await api("/s/api/wish", list=["Tarix"])
+        u = (await api("/s/api/me"))[1]["user"]
+        need(u["way"] == {"f": "Matematika", "why": "milliy", "lvl": "0", "k": "gm"} and u["wish"] == ["Tarix"], "tanlov saqlanadi, qayta so'ralmaydi")
+        await tap(BOSS, "fnl:menu")
+        need("Tarix (1 kishi)" in text(), "rahbar kutilayotgan fanni ko'radi")
 
         async def solve(kind, ref, wrong=0):
             _, q = await api("/s/api/run/start", kind=kind, ref=ref)

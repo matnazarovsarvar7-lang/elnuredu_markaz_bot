@@ -15,16 +15,17 @@ from aiohttp import web
 from sqlalchemy import func, select, update
 
 from app import web_auth as WA
-from app.db.models import (Certificate, LearnNote, LearnProgress, LearnQuestion, LearnRun, LearnTest, LearnTopic, MocSeat, Setting, Staff,
+from app.db.models import (Certificate, LearnNote, LearnProgress, LearnQuestion, LearnRun, LearnTest, LearnTopic, Moc, MocSeat, Setting, Staff,
                            Student)
 from app.db.session import Session
+from app.logic import goal as G
 from app.logic import learn as L
 from app.logic import terms as T
+from app.logic import way as W
 
 KINDS = {"mashq", "test", "nazorat", "daraja", "variant", "imtihon", "takror", "namuna"}
 GUEST = {"namuna", "daraja"}
 LIVE = {"namuna"}                                              # javob darrov ochiladi; qolganida topshirilgach
-GOALS = ("Prezident va ixtisoslashtirilgan maktab", "Milliy sertifikat", "Attestatsiya", "Shunchaki o'rganaman")
 TITLES = {"mashq": "Uyga vazifa", "test": "O'zlashtirish testi", "nazorat": "Bo'lim nazorati", "daraja": "Darajamni aniqlash",
           "variant": "Aralash variant", "imtihon": "Sinov imtihoni", "takror": "Takrorlash", "namuna": "Namuna savollar"}
 
@@ -138,55 +139,79 @@ def _iso(d: datetime) -> str:
     return f"{d:%d.%m}"
 
 
+async def _ways(s, tracks: dict) -> list[dict]:
+    """Kirish yo'lida chiqadigan fanlar va maqsadlar (app/logic/way.py)."""
+    from app.bot import online as O
+    act, over = await s.get(Setting, "subjects_active"), await s.get(Setting, "way_why")
+    exams, attest, now = set(), set(), O.now()
+    for m in (await s.execute(select(Moc).where(Moc.status == "tayyor").order_by(Moc.date.desc()).limit(40))).scalars():
+        if O.is_online(m) and (m.meta or {}).get("public") and now < O.times(m)[1] and (f := G.subject_of(m.title, m.meta)):
+            (attest if (m.meta or {}).get("attest") else exams).add(f)
+    return W.offers(tracks, G.active_subjects(act.value) if act else None, exams, attest, over.value if over else None)
+
+
+async def _tracks(s) -> tuple[list, dict, dict, dict]:
+    """(mavzular, yo'llar tuzilmasi, mavzudagi savollar soni, tayyor testlar)."""
+    ts = await _topics(s)
+    parts: dict = {}
+    for c, part, n in (await s.execute(select(LearnQuestion.topic, LearnQuestion.part, func.count(LearnQuestion.id))
+                                       .where(LearnQuestion.active).group_by(LearnQuestion.topic, LearnQuestion.part))).all():
+        parts.setdefault(c, {})[part] = n
+    cnt = {c: sum(x.values()) for c, x in parts.items()}
+    tracks: dict = {}
+    for t in ts:
+        if t.track not in L.TRACKS:
+            continue
+        tr = tracks.setdefault(t.track, {"sec": []})
+        if not tr["sec"] or tr["sec"][-1]["n"] != t.sec_n:
+            tr["sec"].append({"n": t.sec_n, "name": t.sec, "topics": [], "q": 0})
+        c = t.content or {}
+        px = parts.get(t.code, {})
+        nv, nx = L.sizes(px.get(None, 0), px.get("vazifa", 0), px.get("chiqish", 0))
+        tr["sec"][-1]["topics"].append({"v": nv, "x": nx, "c": t.code, "t": t.title, "lesson": len(_lesson(t)),
+                                        "q": cnt.get(t.code, 0)})
+        tr["sec"][-1]["q"] += cnt.get(t.code, 0)
+    tracks = {k: tracks.get(k, {"sec": []}) for k in L.TRACKS}         # rejasi yo'q yo'l ham ko'rinadi: «Tez orada»
+    own = {}
+    for t in (await s.execute(select(LearnTest).where(LearnTest.active))).scalars():
+        if cnt.get(t.code):
+            n = min(t.count or 999, cnt[t.code])
+            own[t.code] = {"n": n, "min": t.minutes or (L.minutes(n) if t.code[:2] == "im" else None), "t": t.title, "note": t.note}
+    for k, tr in tracks.items():
+        back = 0
+        for x in tr["sec"]:
+            nb = min(L.N_BACK, back)
+            x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION and len(x["topics"]) > 1 else 0    # bitta mavzuli bo'limga o'zlashtirish testi yetadi
+            back += x["q"]
+            x["own"] = own.get(f"nz:{k}:{x['n']}")
+        tr["exams"] = [{"no": no, **own[f"im:{k}:{no}"]} for no in sorted(int(c.split(":")[2]) for c in own if c.startswith(f"im:{k}:"))]
+        tr["name"], tr["sub"] = L.TRACKS[k]
+        tr["level"] = sum(1 for x in tr["sec"] for t in x["topics"] if t["q"]) >= L.MIN_LEVEL
+    return ts, tracks, cnt, own
+
+
 async def me(req: web.Request, d: dict, ses) -> dict:
     """Sahifa ochilganda kerak bo'ladigan hamma narsa: tuzilma + (kirgan bo'lsa) o'z natijalari."""
     async with Session() as s:
-        ts = await _topics(s)
-        parts: dict = {}
-        for c, part, n in (await s.execute(select(LearnQuestion.topic, LearnQuestion.part, func.count(LearnQuestion.id))
-                                           .where(LearnQuestion.active).group_by(LearnQuestion.topic, LearnQuestion.part))).all():
-            parts.setdefault(c, {})[part] = n
-        cnt = {c: sum(x.values()) for c, x in parts.items()}
-        tracks: dict = {}
-        for t in ts:
-            if t.track not in L.TRACKS:
-                continue
-            tr = tracks.setdefault(t.track, {"sec": []})
-            if not tr["sec"] or tr["sec"][-1]["n"] != t.sec_n:
-                tr["sec"].append({"n": t.sec_n, "name": t.sec, "topics": [], "q": 0})
-            c = t.content or {}
-            px = parts.get(t.code, {})
-            nv, nx = L.sizes(px.get(None, 0), px.get("vazifa", 0), px.get("chiqish", 0))
-            tr["sec"][-1]["topics"].append({"v": nv, "x": nx, "c": t.code, "t": t.title, "lesson": len(_lesson(t)),
-                                            "q": cnt.get(t.code, 0)})
-            tr["sec"][-1]["q"] += cnt.get(t.code, 0)
-        tracks = {k: tracks.get(k, {"sec": []}) for k in L.TRACKS}         # rejasi yo'q yo'l ham ko'rinadi: «Tez orada»
-        own = {}
-        for t in (await s.execute(select(LearnTest).where(LearnTest.active))).scalars():
-            if cnt.get(t.code):
-                n = min(t.count or 999, cnt[t.code])
-                own[t.code] = {"n": n, "min": t.minutes or (L.minutes(n) if t.code[:2] == "im" else None), "t": t.title, "note": t.note}
-        for k, tr in tracks.items():
-            back = 0
-            for x in tr["sec"]:
-                nb = min(L.N_BACK, back)
-                x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION and len(x["topics"]) > 1 else 0    # bitta mavzuli bo'limga o'zlashtirish testi yetadi
-                back += x["q"]
-                x["own"] = own.get(f"nz:{k}:{x['n']}")
-            tr["exams"] = [{"no": no, **own[f"im:{k}:{no}"]} for no in sorted(int(c.split(":")[2]) for c in own if c.startswith(f"im:{k}:"))]
-            tr["name"], tr["sub"] = L.TRACKS[k]
-            tr["level"] = sum(1 for x in tr["sec"] for t in x["topics"] if t["q"]) >= L.MIN_LEVEL
+        ts, tracks, cnt, own = await _tracks(s)
         sample = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.sample, LearnQuestion.active))).scalar()
-        out = {"ok": True, "user": None, "tracks": tracks, "sample": bool(sample), "goals": list(GOALS)}
+        out = {"ok": True, "user": None, "tracks": tracks, "sample": bool(sample), "ways": await _ways(s, tracks)}
         if not ses:
             return out
         tg = ses.tg_id
         pref = await _pref(s, tg)
         name = await _name(s, tg, ses.name)
-        out["user"] = {"name": name, "ini": "".join(w[0] for w in name.split()[:2]).upper(), "goal": pref.get("goal", ""), "terms": bool(await T.get(s, tg))}
+        out["user"] = {"name": name, "ini": "".join(w[0] for w in name.split()[:2]).upper(), "terms": bool(await T.get(s, tg))}
         ps = (await s.execute(select(LearnProgress).where(LearnProgress.tg_id == tg))).scalars().all()
         out["prog"] = {p.topic: L.shares(p) for p in ps}
         out["opened"] = [p.topic for p in ps if p.opened]
+        way = W.clean(pref.get("way") or {}, out["ways"])           # fan yoki yo'l keyin yopilgan bo'lsa, qaytadan so'raladi
+        if not way and not pref.get("way"):
+            seen = max((p for p in ps if p.lesson or p.best or p.practice), key=lambda p: p.id, default=None)
+            way = W.derive(seen.topic[:2] if seen else None, pref.get("goal", ""), out["ways"])
+        wish = await s.get(Setting, f"wish:{tg}")
+        out["user"] |= {"way": way, "wish": (wish.value or {}).get("list", []) if wish else []}
+        out["nofan"] = [f for f in G.ALL_SUBJECTS if f not in {x["f"] for x in out["ways"]}]
         runs = (await s.execute(select(LearnRun).where(LearnRun.tg_id == tg).order_by(LearnRun.id.desc()).limit(300))).scalars().all()
         for r in runs:                                           # vaqti tugab, sahifa yopilib qolgan test ham hisoblanadi
             if r.ends_at and not r.finished_at and datetime.now() > r.ends_at + timedelta(seconds=30):
@@ -371,18 +396,37 @@ async def open_topic(req, d, ses) -> dict:
     return {"ok": True}
 
 
-async def goal(req, d, ses) -> dict:
-    g = d.get("goal")
-    if g not in GOALS:
-        return {"error": "Maqsad noto'g'ri"}
+async def way(req, d, ses) -> dict:
+    """Kirish yo'lidagi tanlov. Kabinetda milliy sertifikat darajasi qo'yilgan bo'lsa, u saqlanadi, faqat fani yangilanadi."""
     async with Session() as s:
-        row = await s.get(Setting, f"lrn:{ses.tg_id}")
-        if row:
-            row.value = {**(row.value or {}), "goal": g}
-        else:
-            s.add(Setting(key=f"lrn:{ses.tg_id}", value={"goal": g}))
+        v = W.clean(d, await _ways(s, (await _tracks(s))[1]))
+        if not v:
+            return {"error": "Tanlov eskirgan. Boshidan tanlang."}
+        await _put(s, f"lrn:{ses.tg_id}", {**await _pref(s, ses.tg_id), "way": v})
+        g = await s.get(Setting, f"goal:{ses.tg_id}")
+        if g and v["why"] == "milliy" and (g.value or {}).get("exam") == "milliy":
+            g.value = {**g.value, "fan": v["f"]}
+        await s.commit()
+    return {"ok": True, "way": v}
+
+
+async def wish(req, d, ses) -> dict:
+    """Hali yo'q fan: qo'shilganda botda xabar beriladi (app/bot/wish.py)."""
+    l = d.get("list")
+    if not isinstance(l, list) or any(x not in G.ALL_SUBJECTS for x in l):
+        return {"error": "Fan noto'g'ri"}
+    async with Session() as s:
+        await _put(s, f"wish:{ses.tg_id}", {"list": [f for f in G.ALL_SUBJECTS if f in l]})
         await s.commit()
     return {"ok": True}
+
+
+async def _put(s, key: str, v: dict) -> None:
+    row = await s.get(Setting, key)
+    if row:
+        row.value = v
+    else:
+        s.add(Setting(key=key, value=v))
 
 
 # ======================= mashq va testlar =======================
@@ -577,7 +621,8 @@ def add_routes(app: web.Application) -> None:
     P("topic", topic)
     P("step", step, True)
     P("open", open_topic, True)
-    P("goal", goal, True)
+    P("way", way, True)
+    P("wish", wish, True)
     P("quiz", quiz, rate=("quiz", 3000, 600))
     P("run/start", run_start, rate=("run", 600, 600))                 # butun sinf bitta Wi-Fi manzilidan ishlaydi
     P("note", note, True, rate=("note", 200, 600))

@@ -123,7 +123,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* dars va test ekrani */
 .run{max-width:760px;margin:0 auto}.segs{display:flex;gap:5px}.segs i{flex:1;height:6px;border-radius:6px;background:var(--soft)}.segs i.y{background:var(--gold)}
 .x44{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;text-decoration:none}
-.fig{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px;display:grid;place-items:center}.fig svg{width:100%;max-width:460px;height:auto}.fig text{font:600 15px Inter,sans-serif;fill:var(--ink)}
+.fig{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:14px;display:grid;place-items:center}.fig svg{width:100%;max-width:460px;height:auto}.fig text:not([fill]){font:600 15px Inter,sans-serif;fill:var(--ink)}/* o'z rangi bor chizma: qorong'ida ham oq qog'ozda */.fig:has([fill="#0F2A47"],[stroke="#0F2A47"]){background:#FFFDF8}
 .form{background:var(--navy);color:var(--on);border-radius:18px;padding:20px 22px;font:600 21px/1.7 Fraunces,Georgia,serif}.form small{display:block;font:500 14px/1.4 Inter,sans-serif;color:var(--onm)}
 .q{font-size:20px;line-height:1.5;max-width:60ch}
 .op{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:58px;padding:11px 14px;border-radius:15px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:17px}
@@ -160,3 +160,27 @@ dialog{border:0;border-radius:22px;padding:26px;background:var(--card);color:var
 @media(max-width:560px){.prg summary{grid-template-columns:14px minmax(0,1fr) auto}.prg summary span{grid-area:2/2}.prg summary svg{grid-area:1/3/3/4}}
 @media(prefers-reduced-motion:no-preference){.btn,.op{transition:filter .15s,border-color .15s}.ln{stroke-dasharray:1;animation:dr 2.2s ease-out both}@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}}
 @media(max-width:660px){.sub svg.art{width:36%}.tl{flex-wrap:nowrap}.tl>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tl .btn,.tl .clock{flex:none}}
+
+/* kirish yo'li, «Bugun» va pastki menyu */
+.wz{max-width:480px;margin:0 auto}.wz h1{font-size:30px}.wz h1+p{margin:8px 0 18px}.wz h3{margin:24px 0 8px}.pg:has(>.wz){padding-top:18px}
+.wt{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 16px -10px}.wt button{background:none;border:0;cursor:pointer}
+.wo{display:flex;align-items:center;gap:13px;width:100%;text-align:left;min-height:74px;padding:12px 14px;margin-bottom:10px;border-radius:17px;border:1.5px solid var(--line);background:var(--card);cursor:pointer}
+@media(hover:hover){.wo:hover{border-color:var(--gold)}}.wo .x,.wl .x,.wr .x{flex:1}.wo b{display:block;font-weight:600;line-height:1.3}.wo small,.wl small,.wr small{display:block;color:var(--mut);font-size:14px;line-height:1.4}
+.wo.on{border-color:var(--btn);box-shadow:inset 0 0 0 .5px var(--btn)}.wo.soft{background:var(--warnb);border-color:transparent}
+.oi{width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}.wo.on .oi{background:var(--btn);color:var(--btni)}.wo.soft .oi{background:var(--gold);color:#0E2A47}
+.ck:not(label){width:26px;height:26px;border-radius:50%;background:#1F6B4A;color:#fff;display:grid;place-items:center;flex:none}.ck:not(label) svg{width:15px;height:15px;stroke-width:3}
+.wz em{font-style:normal;font-size:13px;font-weight:600;background:var(--okb);color:var(--ok);border-radius:8px;padding:4px 9px;flex:none}
+.wh{background:var(--navy);color:var(--on);border-radius:24px;padding:28px 24px}.wh small,.wn>small{display:block;color:var(--gold);font-weight:600;font-size:14px;margin-bottom:8px}.wh h1+p{color:var(--onm);margin-bottom:0}
+.wr>div{display:flex;gap:13px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.wr>div:first-child{border:0}.wr i{font-style:normal;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;flex:none}.wr i.on{background:var(--gold);border-color:var(--gold);color:#0E2A47}.wr b{font-weight:600;line-height:1.3;display:block}
+.wy{display:flex;gap:11px;background:var(--warnb);border-radius:15px;padding:14px 15px;margin-top:14px}.wf{margin-top:22px;text-align:center}.wf .lk{margin-top:8px}
+.wb{width:68px;height:68px;border-radius:22px;background:var(--warnb);display:grid;place-items:center;margin:0 auto 18px}.wb svg{width:30px;height:30px}
+.wg{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.wg b{display:block;font:600 24px/1.2 Fraunces,Georgia,serif;overflow-wrap:anywhere}
+.wgl{display:flex;gap:7px;align-items:center;min-height:44px;border:0;background:var(--soft);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;flex:none;max-width:56%}.wgl svg{width:17px;height:17px}
+.wn{background:var(--navy);color:var(--on);border-radius:24px;padding:24px}.wn h1{font-size:clamp(26px,3vw,34px)}.wn p{color:var(--onm);margin:8px 0 18px}
+.wp{display:flex;gap:7px;margin:18px 0}.wp a{flex:1;display:flex;justify-content:center;gap:5px;align-items:center;min-height:44px;border-radius:12px;background:#ffffff1c;color:var(--onm);font-size:15px;font-weight:600;text-decoration:none}.wp .k{background:#1F6B4A;color:#fff}.wp .n{background:#fff;color:#0E2A47}.wp svg{width:15px;height:15px;stroke-width:3}
+.wl{display:flex;gap:13px;align-items:center;min-height:62px;padding:9px 0;text-decoration:none}.wl b{font-weight:600}.wl>svg{color:var(--mut);width:18px;height:18px}.wc{margin-top:14px;padding:6px 18px}.wc .wl+.wl{border-top:1px solid var(--line)}
+#nav{display:none}
+@media(max-width:940px){#nav:not([hidden]){display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+#nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;font-size:13px;font-weight:600;color:var(--mut);text-decoration:none;border-radius:12px}#nav a[aria-current]{color:var(--ink)}#nav a[aria-current] svg{color:var(--gold)}
+.app{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}.app #burger,.app footer{display:none}.app .pg{padding-bottom:32px}}
+body:has(.wz) footer,body:has(.wz) .hd,body:has(.wz) .demo{display:none}

@@ -45,7 +45,6 @@ async def tg(monkeypatch):
         monkeypatch.setattr(m, "Session", sess)
 
     async def uname(bot): return "test_bot"
-    monkeypatch.setattr(onboard, "_uname", uname)
     bot, u, chat = TgBot(), User(id=7, is_bot=False, first_name="Vali"), Chat(id=7, type="private")
     st = FSMContext(MemoryStorage(), StorageKey(bot_id=1, chat_id=7, user_id=7))
 

@@ -17,7 +17,7 @@ INDEX = False
 DIR = Path(__file__).parent / "web" / "site"
 FILES = {"/": ("index.html", "text/html"), "/site.css": ("site.css", "text/css"),
          "/data.js": ("data.js", "application/javascript"), "/map.js": ("map.js", "application/javascript"),
-         "/video.js": ("video.js", "application/javascript"), "/site.js": ("site.js", "application/javascript")}
+         "/video.js": ("video.js", "application/javascript"), "/site.js": ("site.js", "application/javascript"), "/way.js": ("way.js", "application/javascript")}
 HEAD = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
         "Content-Security-Policy": "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src https://fonts.gstatic.com; img-src 'self' data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; media-src 'self' https:; "

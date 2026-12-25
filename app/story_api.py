@@ -44,7 +44,7 @@ async def _data(s, tg: int, zid: int, v: str, hs: int, hn: int, bot):
     total, level = float(res.get("total", 0)), res.get("level") or ""
     grow = await s.get(Setting, f"goal:{tg}")
     sub = await s.get(Setting, "subjects_active")
-    goal = G.clean_goal((grow.value if grow else None) or {}, G.active_subjects(sub.value if sub else None), False)
+    goal = G.clean_goal((grow.value if grow else None) or {}, G.with_way(G.active_subjects(sub.value if sub else None), await s.get(Setting, f"lrn:{tg}")), False)
     names = G.level_names()
     if goal and goal["exam"] == "milliy":
         gl = goal["level"]

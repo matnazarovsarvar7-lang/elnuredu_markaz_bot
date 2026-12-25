@@ -2,7 +2,7 @@
 
 Ma'lumot Setting `site:info` da: bot (/aloqa), kabinet va sayt shuni ko'rsatadi. Bo'sh bo'lim hech qayerda chiqmaydi.
 mrk:menu | mrk:f:<maydon> | mrk:add:<kurs|ustoz> | mrk:del:<kurs|ustoz>:<n> | mrk:see
-fnl:menu | fnl:<n> — Maqsad ekranidagi fanlar (Setting `subjects_active`)
+fnl:menu | fnl:<n> — kirishda chiqadigan fanlar (Setting `subjects_active`); fnw:<n>:<maqsad> — fan nima uchun taklif qilinadi (`way_why`)
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from app.bot import keyboards as K
 from app.db.models import Setting
 from app.db.session import Session
 from app.logic import goal as G
+from app.logic import way as W
 
 router = Router(name="center")
 FIELDS = {"haqida": ("Markaz haqida", "2–4 gap bilan markazni tanishtiring."), "manzil": ("Manzil", "Masalan: Urganch shahri, … ko'chasi, …-uy."),
@@ -145,9 +146,31 @@ async def got_item(m: Message, state: FSMContext) -> None:
     await _menu(m)
 
 
-# ---------- faol fanlar ----------
+# ---------- faol fanlar va ularning maqsadlari ----------
+async def _subj(s) -> tuple[list[str], dict]:
+    """(yoqilgan fanlar, maqsad sozlamasi). Rahbar hali tanlamagan bo'lsa, darsi yoki imtihoni bor fanlar yoqilgan."""
+    from app import learn_api as LA
+    row, over = await s.get(Setting, "subjects_active"), await s.get(Setting, "way_why")
+    on = G.active_subjects(row.value) if row else [x["f"] for x in await LA._ways(s, (await LA._tracks(s))[1])]
+    return on, dict(over.value or {}) if over else {}
+
+
+async def _set(s, key: str, v: dict) -> None:
+    row = await s.get(Setting, key)
+    if row:
+        row.value = v
+    else:
+        s.add(Setting(key=key, value=v))
+
+
 def _subj_kb(on: list[str]) -> IM:
-    return IM(inline_keyboard=[[IB(text=f"{'✅' if x in on else '▫️'} {x}", callback_data=f"fnl:{i}")] for i, x in enumerate(G.ALL_SUBJECTS)])
+    return IM(inline_keyboard=[[IB(text=f"{'✅' if x in on else '▫️'} {x}", callback_data=f"fnl:{i}"),
+                                *([IB(text="Maqsadlari", callback_data=f"fnw:{i}:")] if x in on else [])] for i, x in enumerate(G.ALL_SUBJECTS)])
+
+
+def _why_kb(i: int, on: list[str]) -> IM:
+    return IM(inline_keyboard=[[IB(text=f"{'✅' if w in on else '▫️'} {W.CHOICE_NAMES[w]}", callback_data=f"fnw:{i}:{w}")] for w in W.CHOICES]
+              + [[IB(text="⬅️ Fanlar", callback_data="fnl:menu")]])
 
 
 @router.callback_query(F.data.startswith("fnl:"))
@@ -156,21 +179,42 @@ async def subjects(c: CallbackQuery) -> None:
         return await c.answer("Faqat rahbar.", show_alert=True)
     v = c.data.split(":")[1]
     async with Session() as s:
-        row = await s.get(Setting, "subjects_active")
-        on = G.active_subjects(row.value if row else None)
+        on, _ = await _subj(s)
         if v == "menu":
+            from app.bot.wish import wanted
+            w = await wanted(s)
             await c.answer()
-            return await c.message.answer("🎯 <b>Faol fanlar</b>\nKabinetdagi «Maqsad» ekranida shu fanlar chiqadi. Faqat imtihoni yoki darsi bor fanni yoqing.",
-                                          reply_markup=_subj_kb(on))
+            return await c.message.answer("🎯 <b>Faol fanlar</b>\nYangi odamga kirishda shu fanlar chiqadi. Darsi ham, ochiq imtihoni ham yo'q fan yoqilgan bo'lsa ham "
+                                          "ko'rinmaydi.\n\n«Maqsadlari»da shu fan nima uchun taklif qilinishini tanlaysiz."
+                                          + ("\n\n<b>Kutilayotgan fanlar:</b> " + ", ".join(f"{f} ({n} kishi)" for f, n in w) if w else ""), reply_markup=_subj_kb(on))
         x = G.ALL_SUBJECTS[int(v)]
         on = [y for y in G.ALL_SUBJECTS if (y in on) != (y == x)]
         if not on:
             return await c.answer("Kamida bitta fan yoqilgan bo'lsin.", show_alert=True)
-        if row:
-            row.value = {"list": on}
-        else:
-            s.add(Setting(key="subjects_active", value={"list": on}))
+        await _set(s, "subjects_active", {"list": on})
         await S.audit(s, (await S.who_by_tg(s, c.from_user.id)).staff, "faol_fanlar", list=on)
         await s.commit()
     await c.answer("Saqlandi")
     await c.message.edit_reply_markup(reply_markup=_subj_kb(on))
+
+
+@router.callback_query(F.data.startswith("fnw:"))
+async def whys(c: CallbackQuery) -> None:
+    if not await _boss(c.from_user.id):
+        return await c.answer("Faqat rahbar.", show_alert=True)
+    _, i, w = c.data.split(":")
+    fan = G.ALL_SUBJECTS[int(i)]
+    async with Session() as s:
+        over = (await _subj(s))[1]
+        on = W.choices(fan, over)
+        if not w:
+            await c.answer()
+            return await c.message.answer(f"🎯 <b>{fan}</b>\n«{fan} sizga nima uchun kerak?» savolida shular chiqadi:", reply_markup=_why_kb(int(i), on))
+        on = [y for y in W.CHOICES if (y in on) != (y == w)]
+        if not on:
+            return await c.answer("Kamida bittasi yoqilgan bo'lsin.", show_alert=True)
+        await _set(s, "way_why", {**over, fan: on})
+        await S.audit(s, (await S.who_by_tg(s, c.from_user.id)).staff, "fan_maqsadlari", fan=fan, list=on)
+        await s.commit()
+    await c.answer("Saqlandi")
+    await c.message.edit_reply_markup(reply_markup=_why_kb(int(i), on))

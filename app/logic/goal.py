@@ -50,6 +50,12 @@ def active_subjects(raw) -> list[str]:
     return [s for s in ALL_SUBJECTS if s in lst]
 
 
+def with_way(active: list[str], row) -> list[str]:
+    """Kirish yo'lida tanlangan fan birinchi turadi: kabinetda ham shu fanning darajasi so'raladi (row — Setting `lrn:<tg>`)."""
+    f = (((row.value if row else None) or {}).get("way") or {}).get("f")
+    return [f, *(x for x in active if x != f)] if f in ALL_SUBJECTS else active
+
+
 def subject_of(title: str, meta: dict | None) -> str | None:
     """Imtihon fani: meta['fan'] bo'lsa shu, bo'lmasa nomdan taxmin; aniqlanmasa None."""
     fan = (meta or {}).get("fan")

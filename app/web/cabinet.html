@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ELNUR EDU · Kabinet</title>
+<script>/* sayt bilan bitta ilova: Telegram imzosi ikkala sahifada ham kerak */
+try { if (location.hash.includes('tgWebAppData=')) sessionStorage.setItem('elnur-tg', location.hash.slice(1)); } catch (e) {}</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="/o/theme.css">
 <script src="/o/theme.js"></script>
@@ -75,6 +77,11 @@ button{font-family:inherit;color:inherit}
 .ib{width:48px;height:48px}
 .inp{width:100%;min-height:48px;padding:12px;border-radius:12px;border:1.5px solid var(--e-line);background:var(--e-card);color:var(--e-ink);font:16px var(--e-font);margin-top:10px}
 .hidden{display:none!important}
+/* bo'limlar bir qatorda */
+.tabs{margin:0 -16px 16px;padding:0 16px 4px;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.tabs .pill{flex:none;font-size:13px!important;padding:0 11px!important}
+/* pastki menyu saytdagi bilan bir xil ko'rinadi */
+.e-nav{left:0!important;right:0!important;bottom:0!important;max-width:none!important;height:auto!important;border-radius:0!important;border:0!important;border-top:1px solid var(--e-line)!important;background:var(--e-card)!important;box-shadow:none!important;backdrop-filter:none!important;padding:6px 6px calc(8px + var(--e-safe-b))!important}
+.e-nav button{color:var(--e-mut)!important;font-size:13px!important;line-height:1.35!important;min-height:52px;background:none!important;box-shadow:none!important}.e-nav button.on{color:var(--e-ink)!important}.e-nav button.on svg{color:var(--e-accent)}
 </style>
 </head>
 <body class="e">
@@ -84,7 +91,7 @@ button{font-family:inherit;color:inherit}
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 const P = new URLSearchParams(location.search), BOT = P.get('b') || '';
-let D = null, tab = 'home', G = null, saving = false, exSub = 'moc', ARX = null, arxF = 'all', REJ = null, REJM = 'real', NURD = null, NURERR = '';
+let FIRST = true, D = null, tab = 'home', G = null, saving = false, exSub = 'moc', ARX = null, arxF = 'all', REJ = null, REJM = 'real', NURD = null, NURERR = '';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = (x) => (Math.round(x * 10) / 10).toString();
 const ico = {
@@ -92,6 +99,8 @@ const ico = {
   exams: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   results: '<path d="M3 21h18M7 17V11M12 17V6M17 17v-4"/>',
   att: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  play: '<path d="M6 4l14 8-14 8z"/>',
+  way: '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'};
 const svg = (p, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
@@ -109,7 +118,9 @@ async function load() {
   if (!r.ok) return fail(r.net ? 'Ulanib bo‘lmadi' : 'Kabinet ochilmadi', r.error || 'Xatolik', true);
   D = r;
   api('/o/api/open', {}).then((o) => { OPEN = o.ok ? o.items : []; if (tab === 'exams') render(); });
-  if (!D.goal) startGoal(false); else { if (P.get('tab') === 'moc') tab = 'exams'; if (P.get('tab') === 'exams' && !ARX) { tab = 'exams'; exSub = 'arx'; } render(); }
+  const t0 = FIRST ? P.get('tab') : ''; FIRST = false;
+  if (['moc', 'exams'].includes(t0)) tab = 'exams'; else if (t0 === 'arx') { tab = 'exams'; exSub = 'arx'; } else if (['results', 'att', 'profile'].includes(t0)) tab = t0; else if (t0 === 'nur') return openNur();
+  render();
 }
 
 /* ---------------- maqsad ekrani ---------------- */
@@ -117,7 +128,7 @@ function startGoal(edit) {
   const subj = D.meta.subjects;
   if (!subj.length) return fail('Fanlar tez orada', 'Hozircha faol fan yo‘q. Keyinroq qayta kiring.', false);
   const g = edit && D.goal ? D.goal : {};
-  G = {edit: !!(edit && D.goal), exam: g.exam || 'milliy', fan: g.fan || (subj.length === 1 ? subj[0] : ''), level: g.level || '', declined: !!g.margin_declined, kind: g.kind || 'majburiy'};
+  G = {edit: !!(edit && D.goal), exam: g.exam || 'milliy', fan: g.fan || subj[0], level: g.level || '', declined: !!g.margin_declined, kind: g.kind || 'majburiy'};
   if (G.exam === 'attest' && !G.level) G.level = D.meta.my_cat || '';
   renderGoal();
 }
@@ -129,7 +140,7 @@ function renderGoal() {
   document.getElementById('nav').classList.add('hidden');
   const ck = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
   const opt = (on, t, s, f) => `<button class="opt ${on ? 'on' : ''}" onclick="${f}"><span class="r">${on ? ck : ''}</span><span><b>${t}</b><small>${s}</small></span></button>`;
-  let h = `<div class="step"><div class="row"><div class="k">Maqsad</div>${G.edit ? '<button class="pill" onclick="render()">Bekor qilish</button>' : ''}</div>
+  let h = `<div class="step"><div class="row"><div class="k">Maqsad</div><button class="pill" onclick="render()">Bekor qilish</button></div>
     <h1>Maqsadingiz qaysi?</h1><p>Har bir natijangiz shu maqsadga solishtiriladi va qancha qolgani ko‘rsatiladi.</p>
     <div class="k" style="margin-top:22px">Imtihon</div>
     ${opt(G.exam === 'milliy', 'Milliy sertifikat', 'O‘quvchilar va abituriyentlar uchun', "gset('exam','milliy')")}
@@ -163,13 +174,21 @@ async function gsave() {
 /* ---------------- asosiy ekranlar ---------------- */
 function render() {
   const a = document.getElementById('app'), n = document.getElementById('nav');
-  n.classList.remove('hidden'); n.classList.toggle('five', !!D.att);
-  n.innerHTML = [['home', 'Asosiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalarim'], ...(D.att ? [['att', 'Attestatsiya']] : []), ['profile', 'Profil']]
-    .map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" ${tab === k ? 'aria-current="page"' : ''} onclick="go('${k}')">${svg(ico[k])}<span>${t}</span></button>`).join('');
+  n.classList.remove('hidden');
+  const act = tab === 'profile' || NURD || CEN ? 'men' : 'imtihonlar';
+  n.innerHTML = [['bugun', 'Bugun', 'play'], ['yolim', 'Yo‘lim', 'way'], ['imtihonlar', 'Imtihon', 'exams'], ['men', 'Men', 'profile']]
+    .map(([k, t, i]) => `<button class="${act === k ? 'on' : ''}" ${act === k ? 'aria-current="page"' : ''} onclick="site('${k}')">${svg(ico[i])}<span>${t}</span></button>`).join('');
   if (tab === 'exams' && exSub === 'arx' && !ARX && !ARXL) loadArx();
-  a.innerHTML = CEN ? vCenter() : (tab === 'home' && NURD) ? vNur() : {home: vHome, exams: vExams, results: vResults, att: vAttTab, profile: vProfile}[tab]();
+  a.innerHTML = CEN ? vCenter() : (tab === 'home' && NURD) ? vNur() : (tab === 'profile' || REJ ? '' : vTabs()) + {home: vHome, exams: vExams, results: vResults, att: vAttTab, profile: vProfile}[tab]();
   window.scrollTo(0, 0);
 }
+// pastki menyu sayt bilan bir xil: darslar va profil saytda, imtihonlar shu sahifada
+function site(k) {
+  let h = ''; try { h = sessionStorage.getItem('elnur-tg') || ''; } catch (e) {}
+  if (!h && tg) h = 'tgWebAppData=' + encodeURIComponent(tg.initData) + '&tgWebAppVersion=' + (tg.version || '7.0') + '&tgWebAppPlatform=' + (tg.platform || 'unknown');
+  location.href = '/?p=' + k + '#' + h;
+}
+const vTabs = () => `<div class="chips tabs" role="tablist">${[['home', 'Umumiy'], ['exams', 'Imtihonlar'], ['results', 'Natijalar'], ...(D.att ? [['att', 'Attestatsiya']] : [])].map(([k, t]) => `<button role="tab" aria-selected="${tab === k && !NURD}" class="pill ${tab === k && !NURD ? 'on' : ''}" onclick="go('${k}')">${t}</button>`).join('')}</div>`;
 function go(k) { tab = k; REJ = null; NURD = null; CEN = false; if (k === 'profile') ME = null; render(); }
 function openRes(z, share) { location.href = '/o/r?z=' + z + (share ? '&share=1' : '') + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function openBot(p) { if (tg && BOT) tg.openTelegramLink('https://t.me/' + BOT + '?start=' + p); else if (tg) tg.close(); }
@@ -282,6 +301,7 @@ function vAttTab() {
 
 function vPath() {
   const g = D.goal, p = D.path;
+  if (!g) return `<section class="card"><div class="k">Maqsad daraja</div><div class="h2">Qaysi darajani olmoqchisiz?</div><div class="sub">Tanlasangiz, har natijada qancha ball qolgani ko‘rinadi.</div><button class="btn d" style="margin-top:14px" onclick="startGoal(false)">Darajani tanlash</button></section>`;
   if (g.exam === 'attest') return vAtt(D.stage);
   const gi = p.names.indexOf(p.goal), ci = p.current ? p.names.indexOf(p.current) : -1;
   const bars = p.fill.map((f, i) => `<i class="${i === gi ? 'g' : ''}"><b style="width:${Math.round(f * 100)}%"></b></i>`).join('');
@@ -361,11 +381,7 @@ function vEmpty() {
   const n = OPEN && OPEN.length ? ` Hozir ${OPEN.length} ta ochiq imtihon bor.` : '';
   return `<section class="card"><div class="k">Birinchi qadam</div><div class="h2">Birinchi imtihoningizni tanlang</div><div class="sub">Natija va tahlil shu yerda paydo bo‘ladi.${n}</div><button class="btn d" style="margin-top:14px" onclick="tab='exams';exSub='moc';render()">Imtihonlarni ko‘rish</button></section>`;
 }
-function vTiles() {
-  const t = (ic, b, sm, f, pri) => `<button class="e-tile ${pri ? 'pri' : ''}" onclick="${f}"><span class="ic">${svg(ico[ic])}</span><b>${b}</b><small>${sm}</small></button>`;
-  return `<div class="e-tiles">${t('exams', 'Imtihonlar', 'Rasmiy MOC', "go('exams')", true)}${t('results', 'Natijalarim', 'Ball o‘sishi', "go('results')")}${t('exams', 'Mashq arxivi', 'Eski imtihonlar', "exSub='arx';go('exams')")}${D.att ? t('att', 'Attestatsiya', 'Toifa yo‘li va testlar', "go('att')") : t('profile', 'Maqsadim', 'Daraja va profil', "go('profile')")}</div>`;
-}
-function vHome() { return vHead() + vPath() + vTiles() + vNext() + vLast() + vEmpty() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
+function vHome() { return vHead() + vPath() + vNext() + vLast() + vEmpty() + vNurCard() + (NURERR ? `<div class="tip">${esc(NURERR)}</div>` : ''); }
 
 let ARXL = false;
 async function loadArx() {
@@ -444,9 +460,9 @@ function vResults() {
   return h + chart + r.map((x) => `<div style="display:flex;gap:8px;align-items:stretch;margin-top:10px"><button class="item" style="margin-top:0;flex:1;min-width:0" onclick="openRes(${x.z})"><span class="m"><b>${esc(x.title)}</b><small>${esc(x.date)}</small></span><b class="serif" style="font-size:20px">${num(x.total)}</b>${x.level ? `<span class="badge">${esc(x.level)}</span>` : ''}</button>${x.att ? '' : `<button onclick="openRes(${x.z}, true)" aria-label="Ulashish" style="flex:none;width:52px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--navy);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg></button>`}</div>`).join('');
 }
 function vProfile() {
-  const g = D.goal, gt = g.exam === 'attest' ? 'Attestatsiya · ' + esc(D.meta.cats[g.level] || '') : esc(g.fan) + ' · ' + esc(g.level) + ' daraja';
+  const g = D.goal, gt = !g ? 'Hali tanlanmagan' : g.exam === 'attest' ? 'Attestatsiya · ' + esc(D.meta.cats[g.level] || '') : esc(g.fan) + ' · ' + esc(g.level) + ' daraja';
   return vHead() + `<section class="card"><div class="k">Maqsadim</div><div class="h2">${gt}</div>
-    <button class="btn l" style="margin-top:14px" onclick="startGoal(true)">Maqsadni o‘zgartirish</button></section>
+    <button class="btn l" style="margin-top:14px" onclick="startGoal(!!D.goal)">${g ? 'Maqsadni o‘zgartirish' : 'Darajani tanlash'}</button></section>
     <section class="card"><div class="k">Sertifikatlar</div><div class="h2">${D.certs} ta</div><div class="sub">QR orqali haqiqiyligi tekshiriladi.</div>
     <button class="btn l" style="margin-top:14px" onclick="openBot('cph')">${D.photo ? 'Sertifikat rasmini almashtirish' : 'Sertifikat uchun rasm qo‘yish'}</button></section>` + vCard() + vMe();
 }

@@ -33,7 +33,7 @@ ABOUT = ("ELNUR EDU: imtihonga tayyorgarlik boti.\n\n"
          "• Maqsadingizgacha qancha ball qolgani\n"
          "• O'qituvchilar uchun attestatsiya bo'limi\n\n"
          "Boshlash uchun «Start» tugmasini bosing.")
-COMMANDS = [("start", "Bosh sahifa"), ("kabinet", "Kabinetim"), ("imtihonlar", "Ochiq imtihonlar"), ("kurs", "Kursga yozilish"),
+COMMANDS = [("start", "Bosh sahifa"), ("kabinet", "Darslar va natijalarim"), ("imtihonlar", "Ochiq imtihonlar"), ("kurs", "Kursga yozilish"),
             ("aloqa", "Manzil va aloqa"), ("savol", "Markazga savol berish"), ("shartlar", "Shartlar va shaxsiy ma'lumot"),
             ("ochir", "Ma'lumotlarimni o'chirish")]
 MAX_ASK, WINDOW = 5, 3600                                          # bir odamdan soatiga 5 ta savol
@@ -75,24 +75,19 @@ async def offer(m: Message) -> None:
 
 # ---------- test ishlash, kabinet, imtihonlar ----------
 async def _tests(m: Message, tg: int, tab: str = "") -> None:
-    """Kabineti bor odamga kabinet va o'quv yo'li; yo'q odamga avval ro'yxatdan o'tish."""
+    """Ro'yxatdan o'tgan odamga bitta tugma; yo'q odamga avval ro'yxatdan o'tish."""
     from sqlalchemy import select
-    from app.bot.cabinet import _uname, cabinet_url
-    from app.bot.weblogin import site_url
+    from app.bot.weblogin import app_url
     async with Session() as s:
         ready = await OB.has(s, tg) or (await s.execute(select(MocSeat.id).where(MocSeat.tg_id == tg).limit(1))).first()
     if not ready:
         from app.bot.onboard import welcome
         return await welcome(m)
-    url, kb = cabinet_url(await _uname(m.bot)), []
-    if url:
-        kb.append([IB(text="🎓 Ochiq imtihonlar" if tab else "🏠 Kabinetni ochish",
-                      web_app=WebAppInfo(url=url + (("&" if "?" in url else "?") + "tab=" + tab if tab else "")))])
-    if site_url():
-        kb.append([IB(text="📚 Darslar va testlar", web_app=WebAppInfo(url=site_url()))])
-    if not kb:
+    url = app_url("imtihonlar" if tab else "bugun")
+    if not url:
         return await m.answer("Hozircha test sahifasi ochiq emas. Savolingiz bo'lsa, /savol bosing.")
-    await m.answer("Ochiq imtihonlar va eski imtihonlar arxivi kabinetda, mavzular bo'yicha darslar o'quv yo'lida.", reply_markup=IM(inline_keyboard=kb))
+    await m.answer("Ochiq imtihonlar va natijalaringiz shu yerda." if tab else "Darslar, testlar, imtihon va natijalaringiz bitta joyda.",
+                   reply_markup=IM(inline_keyboard=[[IB(text="🎓 Imtihonlarni ochish" if tab else "🚀 Ochish", web_app=WebAppInfo(url=url))]]))
 
 
 async def _info(m: Message) -> None:

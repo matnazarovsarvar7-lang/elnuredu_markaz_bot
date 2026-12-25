@@ -20,9 +20,8 @@ from sqlalchemy import select
 
 from app import services as S
 from app.bot import keyboards as K
-from app.bot.cabinet import _uname, cabinet_url
 from app.config import settings
-from app.db.models import MocSeat
+from app.db.models import Moc, MocSeat
 from app.db.session import Session
 from app.logic import onboard as OB
 from app.logic import terms as T
@@ -69,26 +68,23 @@ async def welcome(m: Message) -> None:
 
 
 async def open_cabinet(m: Message, bot: Bot, name: str, first: bool = False) -> None:
-    """Kabinet tugmasi (inline) + shaxsiy menyu tugmasi (initData faqat shular bilan keladi)."""
-    url = cabinet_url(await _uname(bot))
-    head = f"✅ Rahmat, <b>{name}</b>! Profilingiz tayyor." if first else f"👋 Qaytganingiz bilan, <b>{name}</b>!"
+    """Bitta asosiy tugma: savollar, darslar, imtihon va natija bitta joyda ochiladi. Shaxsiy menyu tugmasi ham shunga olib boradi."""
+    from app.bot.weblogin import app_url
+    url = app_url()
     kb = []
     if url:
-        kb.append([IB(text="🏠 Kabinetni ochish", web_app=WebAppInfo(url=url))])
+        kb.append([IB(text="🚀 Boshlash" if first else "▶️ Davom etish", web_app=WebAppInfo(url=url))])
         try:
-            await bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonWebApp(
-                text="🏠 Kabinet", web_app=WebAppInfo(url=url)))
+            await bot.set_chat_menu_button(chat_id=m.chat.id, menu_button=MenuButtonWebApp(text="Ochish", web_app=WebAppInfo(url=url)))
         except Exception:
             log.exception("menu button")
-    from app.bot.weblogin import site_url
-    if site_url():
-        kb.append([IB(text="📚 O'quv yo'li", web_app=WebAppInfo(url=site_url()))])
-    async with Session() as s:
-        if (await s.execute(select(MocSeat.id).where(MocSeat.tg_id == m.chat.id).limit(1))).first():
-            kb.append([IB(text="🎓 Mening imtihonlarim", callback_data="onmy")])
-    kb.append([IB(text="✍️ Kursga yozilish", callback_data="obw:apply"), IB(text="📍 Aloqa", callback_data="gs:info")])
-    await m.answer(head + "\n\nMaqsadingizni belgilang, imtihonlarni ko'ring, natijangizni kuzating.",
-                   reply_markup=IM(inline_keyboard=kb))
+    async with Session() as s:                                    # chek va holat botda: faqat tugamagan imtihoni bor odamga
+        if (await s.execute(select(MocSeat.id).join(Moc, Moc.id == MocSeat.moc_id)
+                            .where(MocSeat.tg_id == m.chat.id, Moc.status == "tayyor").limit(1))).first():
+            kb.append([IB(text="🎓 Yozilgan imtihonim", callback_data="onmy")])
+    text = (f"✅ Tanishdik, <b>{name}</b>!\n\nSizga nima kerakligini birga aniqlaymiz: bir necha qisqa savol, 1 daqiqa.\n\n"
+            "Keyin o'zingizga mos darsdan boshlaysiz." if first else f"👋 Qaytganingiz bilan, <b>{name}</b>!\n\nTo'xtagan joyingizdan davom etasiz.")
+    await m.answer(text, reply_markup=IM(inline_keyboard=kb) if kb else None)
 
 
 async def entry(m: Message, bot: Bot) -> bool:

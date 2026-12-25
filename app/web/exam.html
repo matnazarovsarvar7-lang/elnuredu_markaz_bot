@@ -238,7 +238,7 @@ function finishView() {
 }
 
 /* ---------------- mashq natijasi ---------------- */
-function backUrl() { return '/o/c?tab=exams' + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
+function backUrl() { return '/o/c?tab=arx' + (BOT ? '&b=' + encodeURIComponent(BOT) : ''); }
 function showResult(r) {
   done = true; clearInterval(tick); if (tg) { tg.MainButton.hide(); tg.disableClosingConfirmation && tg.disableClosingConfirmation(); }
   const pl = r.place ? `<div class="place"><b>${r.place.place}-o‘rin</b> · ${r.place.of} kishi orasida<br>Test qismi bo‘yicha taxminiy o‘rin. Reytingga kirmaydi.</div>` : '<div class="place">Reytingga kirmaydi. O‘rin hisoblash uchun qatnashchilar yetarli emas.</div>';
