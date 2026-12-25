@@ -98,6 +98,9 @@ bolim: 3-qism. Kombinatorika va ehtimollik
 m2-17 | Kombinatorika
 m2-84 | Kombinatorika va Nyuton binomi
 m2-85 | To'plamlar va ehtimollik
+#TARTIB gm
+bolim: Stereometriya. Aylanma jismlar
+gm-73 | Konus
 #TARTIB fz
 bolim: Kinematika
 fz-18 | Mexanikadagi asosiy tushunchalar

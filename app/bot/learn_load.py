@@ -17,7 +17,7 @@ from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardButton
 from sqlalchemy import func, select
 
 from app import services as S
-from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting, Staff
+from app.db.models import LearnNote, LearnQuestion, LearnTest, LearnTopic, Setting, Staff
 from app.db.session import Session
 from app.learn_api import _videos
 from app.learn_files import remove, restore, save, set_video
@@ -289,9 +289,11 @@ async def _card(s, code: str) -> tuple[str, IM | None]:
         rows.append([IB(text="🗑 Saytdan olish", callback_data=f"lkm:del:{code}")])
     if await s.get(Setting, f"learn:bak:{code}"):
         rows.append([IB(text="↩️ Oldingi holatga qaytarish", callback_data=f"lkm:back:{code}")])
+    fk = list((await s.execute(select(LearnNote).where(LearnNote.topic == code).order_by(LearnNote.id.desc()).limit(10))).scalars())
     has = lambda k: "bor" if c.get(k) else "yo'q"                                       # noqa: E731
     return (f"<code>{code}</code> <b>{escape(t.title)}</b>\nDars: {len(c.get('lesson') or [])} ekran\nMisol: {len(c.get('examples') or [])}\nSavol: {n}\n"
-            f"Video: {len(_videos(t)) or ('bor' if c.get('tgv') else "yo'q")}\nPDF: {has('pdf')}"), IM(inline_keyboard=rows) if rows else None
+            f"Video: {len(_videos(t)) or ('bor' if c.get('tgv') else "yo'q")}\nPDF: {has('pdf')}"
+            + ("\n\n💬 Oxirgi fikrlar:" + "".join(f"\n• {escape(x.name or 'ismsiz')}{escape(f' ({x.place[:60]})' if x.place else '')}: {escape(x.text[:200])}" for x in fk) if fk else "")), IM(inline_keyboard=rows) if rows else None
 
 
 @router.callback_query(F.data.startswith("lkm:"))
@@ -381,12 +383,22 @@ async def send_video(m: Message, arg: str) -> bool:
 
 async def tell_boss(bot: Bot, names: list[str]) -> None:
     """Server yangilanganda saytga o'zi qo'yilgan mavzular haqida rahbarga bitta xabar."""
-    async with Session() as s:
-        ids = list((await s.execute(select(Staff.tg_id).where(Staff.active, Staff.tg_id.is_not(None), Staff.current_role == "rahbar"))).scalars())
     txt = (f"📚 Saytga {len(names)} ta yangi mavzu yoki test qo'yildi:\n" + "\n".join("• " + escape(x) for x in names[:25])
            + (f"\n… yana {len(names) - 25} ta" if len(names) > 25 else "") + "\n\nKo'rish: /sayt. Yoqmasa: /kontent, keyin mavzu kodini yozing.")
+    await _to_boss(bot, txt)
+
+
+async def _to_boss(bot: Bot, txt: str) -> None:
+    async with Session() as s:
+        ids = list((await s.execute(select(Staff.tg_id).where(Staff.active, Staff.tg_id.is_not(None), Staff.current_role == "rahbar"))).scalars())
     for i in ids:
         try:
             await bot.send_message(i, txt)
         except Exception:
             pass
+
+
+async def tell_note(bot: Bot, code: str, title: str, name: str, place: str, text: str) -> None:
+    """Saytdagi mavzudan kelgan kamchilik yoki taklif."""
+    await _to_boss(bot, f"💬 Saytdan fikr: <b>{escape(title)}</b> (<code>{code}</code>)\n" + (f"Joyi: {escape(place)}\n" if place else "")
+                   + f"Kimdan: {escape(name or 'ismsiz')}\n\n{escape(text)}\n\nHammasini ko'rish: /kontent, keyin mavzu kodini yozing.")

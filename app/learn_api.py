@@ -15,7 +15,7 @@ from aiohttp import web
 from sqlalchemy import func, select, update
 
 from app import web_auth as WA
-from app.db.models import (Certificate, LearnProgress, LearnQuestion, LearnRun, LearnTest, LearnTopic, MocSeat, Setting, Staff,
+from app.db.models import (Certificate, LearnNote, LearnProgress, LearnQuestion, LearnRun, LearnTest, LearnTopic, MocSeat, Setting, Staff,
                            Student)
 from app.db.session import Session
 from app.logic import learn as L
@@ -28,7 +28,7 @@ TITLES = {"mashq": "Vazifa", "test": "Chiqish testi", "nazorat": "Bo'lim nazorat
           "variant": "Aralash variant", "imtihon": "Sinov imtihoni", "takror": "Takrorlash", "namuna": "Namuna savollar"}
 
 
-PLAN = {"m1": 4, "m2": 4, "gm": 4, "fz": 3, "bi": 3}      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
+PLAN = {"m1": 4, "m2": 4, "gm": 5, "fz": 3, "bi": 3}      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
 
 
 def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
@@ -169,7 +169,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             back = 0
             for x in tr["sec"]:
                 nb = min(L.N_BACK, back)
-                x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION else 0
+                x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION and len(x["topics"]) > 1 else 0    # bitta mavzuli bo'limga chiqish testi yetadi
                 back += x["q"]
                 x["own"] = own.get(f"nz:{k}:{x['n']}")
             tr["exams"] = [{"no": no, **own[f"im:{k}:{no}"]} for no in sorted(int(c.split(":")[2]) for c in own if c.startswith(f"im:{k}:"))]
@@ -341,6 +341,25 @@ async def step(req, d, ses) -> dict:
     return {"ok": True}
 
 
+async def note(req, d, ses) -> dict:
+    """Mavzu ichidan yozilgan kamchilik yoki taklif: bazaga tushadi va rahbarga botda boradi."""
+    text, place = str(d.get("text", "")).strip()[:1000], " ".join(str(d.get("place", "")).split())[:200]
+    if len(text) < 3:
+        return {"error": "Nima noto'g'ri yoki nima yetishmasligini yozing."}
+    async with Session() as s:
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == str(d.get("code", ""))[:20], LearnTopic.active))).scalar_one_or_none()
+        if not t:
+            return {"error": "Mavzu topilmadi"}
+        day = datetime.now() - timedelta(days=1)
+        if (await s.execute(select(func.count(LearnNote.id)).where(LearnNote.tg_id == ses.tg_id, LearnNote.created_at > day))).scalar() >= 20:
+            return {"error": "Bugun ko'p yozdingiz. Ertaga davom etasiz."}
+        s.add(LearnNote(tg_id=ses.tg_id, name=ses.name, topic=t.code, place=place, text=text, created_at=datetime.now()))
+        await s.commit()
+    from app.bot.learn_load import tell_note
+    await tell_note(req.app["bot"], t.code, t.title, ses.name, place, text)
+    return {"ok": True}
+
+
 async def open_topic(req, d, ses) -> dict:
     async with Session() as s:
         t = (await s.execute(select(LearnTopic.code).where(LearnTopic.code == str(d.get("code", ""))[:20]))).scalar()
@@ -412,7 +431,7 @@ async def _choose(s, kind: str, ref: str, seen: set[int], tg: int | None = None)
         if kind == "imtihon":
             return []
         rows = await _bank(s, [t.code for t in ts if t.track == k and str(t.sec_n) == n])
-        if len(rows) < L.MIN_SECTION:
+        if len(rows) < L.MIN_SECTION or sum(t.track == k and str(t.sec_n) == n for t in ts) < 2:
             return []
         first = min(t.pos for t in ts if t.track == k and str(t.sec_n) == n)
         old = L.spread(await _bank(s, [t.code for t in ts if t.track == k and t.pos < first]), L.N_BACK, seen)
@@ -558,8 +577,9 @@ def add_routes(app: web.Application) -> None:
     P("step", step, True)
     P("open", open_topic, True)
     P("goal", goal, True)
-    P("quiz", quiz, rate=("quiz", 200, 600))
-    P("run/start", run_start, rate=("run", 60, 600))
+    P("quiz", quiz, rate=("quiz", 3000, 600))
+    P("run/start", run_start, rate=("run", 600, 600))                 # butun sinf bitta Wi-Fi manzilidan ishlaydi
+    P("note", note, True, rate=("note", 200, 600))
     P("run/answer", run_answer)
     P("run/finish", run_finish)
     P("run/result", run_result)

@@ -169,8 +169,8 @@ async def erase(req, d, ses):
 
 
 def add_routes(app: web.Application) -> None:
-    app.router.add_post("/s/api/login/start", guard(login_start, rate=("login", 15, 600)))
+    app.router.add_post("/s/api/login/start", guard(login_start, rate=("login", 150, 600)))
     app.router.add_post("/s/api/login/poll", guard(login_poll))
-    app.router.add_post("/s/api/login/init", guard(login_init, rate=("init", 60, 600)))
+    app.router.add_post("/s/api/login/init", guard(login_init, rate=("init", 600, 600)))
     app.router.add_post("/s/api/logout", guard(logout))
     app.router.add_post("/s/api/erase", guard(erase, True))

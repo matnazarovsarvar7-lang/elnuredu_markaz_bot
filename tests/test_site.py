@@ -538,7 +538,7 @@ async def test_plan_applied_once(env):
     """Ro'yxat bir marta qo'yiladi; qayta ishga tushganda rahbar o'zgartirgani buzilmaydi, versiya oshsa faqat o'sha yo'l yangilanadi."""
     async with env.db() as s:
         rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active))).scalars()}
-        assert len(rows) == N_ALL and not [c for c in rows if c[:2] in ("m1", "gm")]
+        assert len(rows) == N_ALL and not [c for c in rows if c[:2] == "m1"] and [c for c in rows if c[:2] == "gm"] == ["gm-73"]
         sec: dict = {}
         for t in rows.values():
             sec.setdefault((t.track, t.sec_n), set()).add(t.sec)
@@ -578,7 +578,28 @@ async def test_plan_upgrades_old_base(env):
     async with TestClient(TestServer(env.app)) as c:
         await login(c, env, 5)
         _, m = await post(c, "me")
-        assert list(m["tracks"]) == list(L.TRACKS) and m["tracks"]["gm"]["sec"] == [] and m["prog"]["m2-06"][3] == 80
+        assert list(m["tracks"]) == list(L.TRACKS) and [t["c"] for x in m["tracks"]["gm"]["sec"] for t in x["topics"]] == ["gm-73"] and m["prog"]["m2-06"][3] == 80
+
+
+async def test_note_reaches_boss(env):
+    async with env.db() as s:
+        s.add_all([Staff(full_name="Rahbar", tg_id=1, current_role="rahbar", active=True), Staff(full_name="Admin", tg_id=2, current_role="admin", active=True)])
+        s.add_all([_bq("gm-73", i) for i in range(60)])
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        assert (await post(c, "note", code="gm-73", text="salom dunyo"))[0] == 401
+        await login(c, env, 5)
+        env.bot.sent.clear()
+        assert (await post(c, "note", code="gm-73", text=" "))[0] == 400 and (await post(c, "note", code="gm-99", text="xato bor"))[0] == 400
+        assert (await post(c, "note", code="gm-73", place="Vazifa, 4-savol", text="3 < 5 chizma yo'q"))[0] == 200
+        assert [i for i, _ in env.bot.sent] == [1] and "Konus" in env.bot.sent[0][1] and "3 &lt; 5" in env.bot.sent[0][1]
+        async with env.db() as s:
+            assert "Oxirgi fikrlar" in (await learn_load._card(s, "gm-73"))[0]
+        assert (await post(c, "run/start", kind="nazorat", ref="gm:1"))[1]["empty"]            # bitta mavzuli bo'limda nazorat yo'q
+        assert (await post(c, "me"))[1]["tracks"]["gm"]["sec"][0]["nz"] == 0
+        for _ in range(19):
+            await post(c, "note", code="gm-73", text="yana bitta")
+        assert (await post(c, "note", code="gm-73", text="yigirma birinchi"))[0] == 400
 
 
 def test_three_digit_codes():

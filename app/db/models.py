@@ -893,6 +893,18 @@ class LearnTest(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class LearnNote(Base):
+    """O'quvchi mavzu ichidan yozgan kamchilik yoki taklif. Rahbarga botda boradi."""
+    __tablename__ = "learn_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    topic: Mapped[str] = mapped_column(String(20), index=True)
+    place: Mapped[str] = mapped_column(String(200), default="")      # qaysi ekran yoki savol
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class LearnProgress(Base):
     """Bitta odamning bitta mavzudagi holati (faqat o'ziga ko'rinadi)."""
     __tablename__ = "learn_progress"

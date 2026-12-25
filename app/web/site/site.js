@@ -48,9 +48,10 @@ const pr = (id) => st.prog[id] || [0, 0, 0, 0];
 const pct = (id) => { const p = pr(id); return Math.round(20 * p[0] + 20 * p[1] + 20 * p[2] + .4 * p[3]); };
 const passed = (id) => pr(id)[3] >= 70;
 const secOk = (k, si) => (st.secs[`${k}:${TRACKS[k].secn[si]}`] || 0) >= 70 || !(TRACKS[k].own[si] || TRACKS[k].nz[si]); // nazoratdan o'tilgan yoki nazorat hali yo'q
-const isOpen = (k, n) => n === 1 || (passed(`${k}-${n - 1}`) && (place(k, n).first !== n || secOk(k, place(k, n).si - 1))) || !!st.opened[`${k}-${n}`] || pct(`${k}-${n}`) > 0;
+const isOpen = (k, n) => n === 1 || (meta(`${k}-${n}`).lesson && !meta(`${k}-${n - 1}`).x) || // oldingi mavzuning testi hali yo'q bo'lsa, qulflamaydi
+  (passed(`${k}-${n - 1}`) && (place(k, n).first !== n || secOk(k, place(k, n).si - 1))) || !!st.opened[`${k}-${n}`] || pct(`${k}-${n}`) > 0;
 const total = (k) => { const l = list(k); return !l.length ? 0 : Math.round(l.reduce((a, _, i) => a + pct(`${k}-${i + 1}`), 0) / l.length); };
-function current(k) { const n = list(k).length; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`) && isOpen(k, i)) return i; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`)) return i; return n; }
+function current(k) { const n = list(k).length; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`) && meta(`${k}-${i}`).lesson && isOpen(k, i)) return i; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`) && isOpen(k, i)) return i; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`)) return i; return n; }
 function place(k, n) { let a = 0; for (let i = 0; i < TRACKS[k].sec.length; i++) { const l = TRACKS[k].sec[i][1].length; if (n <= a + l) return {si: i, first: a + 1, name: TRACKS[k].sec[i][0]}; a += l; } }
 const STEPS = [['dars', 'Video dars'], ['misol', 'Yechilgan misollar'], ['mashq', 'Vazifa'], ['test', 'Chiqish testi']];
 function nextStep(id) { const p = pr(id), m = meta(id), has = [m.lesson, m.ex, m.v, m.x], full = [p[0] >= 1, p[1] >= 1, p[2] >= 1, p[3] >= 70];
@@ -129,7 +130,7 @@ function vMap(k) {
   if (!list(k).length) return page(`${crumb([["O'quv yo'li", 'yol'], [esc(TRACKS[k].name)]])}<h1 style="margin:6px 0 4px">${esc(TRACKS[k].name)}</h1><p class="m" style="margin-bottom:22px">${esc(TRACKS[k].sub)}</p>${slot('list', 'Mavzular tez orada', "Bu yo'lning ish rejasi tayyorlanmoqda")}<div style="margin-top:18px">${btn('yol', "Boshqa yo'lni tanlash")}</div>`);
   const t = TRACKS[k], p = total(k), weak = list(k).map((x, i) => [x, `${k}-${i + 1}`]).filter(([, id]) => pr(id)[3] && pr(id)[3] <= 80).slice(0, 2);
   return page(`${crumb([["O'quv yo'li", 'yol'], [esc(t.name)]])}<div class="row sb" style="margin:6px 0 20px"><div><h1 style="font-size:clamp(29px,3.6vw,42px)">${esc(t.name)}</h1><p class="m">${esc(t.sub)}</p></div><div class="row" style="flex:0 1 260px"><div style="flex:1">${bar(p)}</div><b class="f" style="font-size:27px">${p}%</b></div></div>
-  <div class="side"><div id="maps" data-k="${k}"></div><aside class="gr">${todayCard(k)}${revCard()}${t.exams.length || mixed(k) >= 10 ? `<div class="card"><b>Sinov imtihoni</b><p class="m s" style="margin:6px 0 14px">Butun yo'l bo'yicha vaqtli test.</p>${btn('variant', 'Tanlash', 'o full')}</div>` : ''}${st.user ? weekCard() : `<div class="card"><b>Natija saqlansin desangiz</b><p class="m s" style="margin:6px 0 14px">Telegram orqali kiring. Parol kerak emas.</p>${btn('kirish', 'Kirish', 'o full')}</div>`}
+  <div class="side"><div><div id="maps" data-k="${k}"></div>${k === 'gm' && list(k).length < 5 ? `<div style="margin-top:18px">${slot('list', 'Qolgan mavzular tez orada', 'Geometriya rejasi tayyorlanmoqda')}</div>` : ''}</div><aside class="gr">${todayCard(k)}${revCard()}${t.exams.length || mixed(k) >= 10 ? `<div class="card"><b>Sinov imtihoni</b><p class="m s" style="margin:6px 0 14px">Butun yo'l bo'yicha vaqtli test.</p>${btn('variant', 'Tanlash', 'o full')}</div>` : ''}${st.user ? weekCard() : `<div class="card"><b>Natija saqlansin desangiz</b><p class="m s" style="margin:6px 0 14px">Telegram orqali kiring. Parol kerak emas.</p>${btn('kirish', 'Kirish', 'o full')}</div>`}
   ${weak.length ? `<div class="card"><b>Qaytarish kerak</b><div style="margin-top:14px">${weak.map(([x, id]) => `<div class="li"><div class="x"><b>${esc(x)}</b><small>testda ${pr(id)[3]}%</small></div><a class="btn o sm" href="#${id}-mashq">Vazifa</a></div>`).join('')}</div></div>` : ''}</aside></div>`);
 }
 function drawMaps() {
@@ -213,8 +214,9 @@ async function vRun(id, h) {
   const t = h === 'mashq' ? 'Vazifa' : 'Chiqish testi'; if (!meta(id)[h === 'mashq' ? 'v' : 'x']) return empty(id, h, t); if (!need(`${id}-${h}`)) return '';
   return await runQ(h, codeOf(id), id, t) || empty(id, h, t);
 }
+let RES = null;
 async function vResult(tok) {
-  const r = await api('run/result', {run: tok}), w = weakOf(r.items).slice(0, 4), yech = `<div class="run" style="margin-top:40px"><h2>Savollar yechimi</h2>${review(r.items)}</div>`;
+  const r = await api('run/result', {run: tok}); RES = {run: tok, ref: r.ref || ''}; const w = weakOf(r.items).slice(0, 4), yech = `<div class="run" style="margin-top:40px"><h2>Savollar yechimi</h2>${review(r.items)}</div>`;
   const weak = (t) => w.length ? `<div class="card" style="text-align:left;margin-bottom:16px"><b>${t}</b><div style="margin-top:14px">${w.map(([x, v]) => `<div class="li"><div class="x"><b>${esc(x)}</b><small>${v.n} ta xato</small></div><a class="btn o sm" href="#${slug(v.c)}">Mavzuni ochish</a></div>`).join('')}</div></div>` : '';
   const topc = (t, s) => `<div class="run c">${ring(r.p, r.p >= 70)}<h1 style="font-size:36px;margin-top:20px">${t}</h1><p class="m" style="margin:8px auto 24px">${r.n} savoldan ${r.g} tasi to'g'ri.${s || ''}</p>`;
   const nums = `<p class="m s" style="margin:0 auto 10px">Raqam ustiga bosing, shu savolning yechimi ochiladi.</p><div class="map res">${r.items.map((q, i) => `<button class="${q.m === q.a ? 'k' : q.m == null ? '' : 'b'}" data-rev="${i}" aria-label="${i + 1}-savol yechimi">${i + 1}</button>`).join('')}</div>`;
@@ -291,7 +293,7 @@ V.markaz = async () => { const S = (await info()).site || {}, M = S.markaz || {}
 let CE = null;
 V.sertifikat = () => page(`<div class="run"><h1>Sertifikatni tekshirish</h1><p class="m" style="margin:10px 0 24px">Sertifikatdagi QR kod botda ochiladi. Kodni qo'lda ham tekshirsa bo'ladi.</p><form id="cert" class="row" style="align-items:end" novalidate><label class="fl" style="flex:1;min-width:200px">Sertifikat kodi<input type="text" id="c-code" autocomplete="off" maxlength="40" placeholder="masalan 12_a1b2c3d4" value="${esc(CE?.code || '')}"></label><button class="btn">Tekshirish</button></form><div class="err" id="c-err" role="alert" style="margin-top:10px"></div>
   ${CE ? (CE.found ? `<div class="card k row" style="margin-top:12px">${ic('shield')}<b>Haqiqiy sertifikat</b></div><div class="card" style="margin-top:14px">${[['Raqami', CE.no], ['Egasi', CE.name], ['Turi', CE.kind], ['Natija', CE.score], ["O'rin", CE.place], ['Sana', CE.date]].filter((x) => x[1]).map((x) => `<div class="li"><span class="m" style="width:96px">${x[0]}</span><b class="x">${esc(x[1])}</b></div>`).join('')}</div>${CE.moc ? '<p class="note" style="margin-top:12px">Bu markaz sinov imtihonining natijasi. Rasmiy Milliy sertifikatni faqat davlat beradi.</p>' : ''}` : `<div class="card y" style="margin-top:12px"><b>Bunday sertifikat topilmadi</b><p style="margin-top:4px">Kodni tekshirib, qaytadan yozing.</p></div>`) : ''}</div>`);
-V.maxfiylik = () => page(`<div class="run"><h1>Maxfiylik</h1><div class="st0" style="margin-top:22px;--g:22px">${[["Nima saqlanadi", "Ism, telefon raqam, maqsad va test natijalari. Boshqa hech narsa so'ralmaydi."], ["Kim ko'radi", "Natijangizni faqat o'zingiz ko'rasiz. Kimgadir yuborish faqat sizning tugmangiz bilan bo'ladi."], ["Kirish", "Parol yo'q. Kirishni Telegramdagi botda o'zingiz tasdiqlaysiz."], ["O'chirish", "Profil sahifasida yoki botda /ochir buyrug'i bilan ma'lumotingizni o'chirasiz."]].map((x) => `<div><h3>${x[0]}</h3><p style="margin-top:6px">${x[1]}</p></div>`).join('')}</div><p class="note" style="margin-top:26px">Bu qisqa bayon. Ochilishdan oldin rasmiy matn tekshirib qo'yiladi.</p></div>`);
+V.maxfiylik = () => page(`<div class="run"><h1>Maxfiylik</h1><div class="st0" style="margin-top:22px;--g:22px">${[["Nima saqlanadi", "Ism, telefon raqam, maqsad va test natijalari. Boshqa hech narsa so'ralmaydi."], ["Kim ko'radi", "Natijangizni faqat o'zingiz ko'rasiz. Kimgadir yuborish faqat sizning tugmangiz bilan bo'ladi. Mavzudan yozgan kamchilik va takliflaringiz ismingiz bilan markaz rahbariga boradi."], ["Kirish", "Parol yo'q. Kirishni Telegramdagi botda o'zingiz tasdiqlaysiz."], ["O'chirish", "Profil sahifasida yoki botda /ochir buyrug'i bilan ma'lumotingizni o'chirasiz."]].map((x) => `<div><h3>${x[0]}</h3><p style="margin-top:6px">${x[1]}</p></div>`).join('')}</div><p class="note" style="margin-top:26px">Bu qisqa bayon. Ochilishdan oldin rasmiy matn tekshirib qo'yiladi.</p></div>`);
 
 
 /* ---------- kirish va kabinet ---------- */
@@ -344,12 +346,24 @@ async function resolve(h) {
     return !m[3] ? vTopic(m[1], +m[2]) : m[3] === 'dars' ? vLesson(id) : m[3] === 'misol' ? vExample(id) : m[3] === 'xato' ? vMist(id) : vRun(id, m[3]); }
   return page(`<div class="run c"><h1>Sahifa topilmadi</h1><div style="margin-top:20px">${btn('bosh', 'Bosh sahifa')}</div></div>`);
 }
+// mavzu ichidagi har sahifada: kamchilik yoki taklif yozish
+const fbOf = (h) => /^\w\w-\d+(-(dars|misol|mashq|test|xato))?$/.test(h) && TRACKS[h.slice(0, 2)] ? h.split('-').slice(0, 2).join('-') : RES && h === 'natija-' + RES.run && /^\w\w-\d/.test(RES.ref) && slug(RES.ref) !== 'yol' ? slug(RES.ref) : '';
+function fbar(h) { const b = $('#fb'), id = fbOf(h); b.hidden = !id || !meta(id).lesson; b.innerHTML = b.hidden ? '' : `<button class="lk" data-fb="${id}">Kamchilik yoki taklif yozish</button>`; }
+function fbAsk(id, was = '') {
+  if (!need(location.hash.slice(1))) return;
+  const h = location.hash.slice(1).split('-'), nm = STEPS.find((x) => x[0] === h[2])?.[1] || (h[0] === 'natija' ? 'Natija sahifasi' : 'Mavzu sahifasi');
+  const place = Q ? `${nm}, ${Q.i + 1}-savol: ${Q.qs[Q.i].q.slice(0, 120)}` : ['dars', 'misol'].includes(h[2]) ? `${nm}, ${step + 1}-ekran` : nm;
+  dlg.innerHTML = `<h3 id="dlgt">Kamchilik yoki taklif</h3><p class="m s" style="margin:8px 0 4px">${esc(place)}</p><textarea id="fbt" maxlength="1000" aria-labelledby="dlgt" placeholder="Nima tushunarsiz, xato yoki yetishmayapti?">${esc(was)}</textarea><div class="err" id="fbe" role="alert"></div><div class="gr" style="gap:10px;margin-top:14px"><button class="btn" id="fbs">Yuborish</button><button class="btn o" id="fbx">Yopish</button></div>`;
+  $('#fbx').onclick = () => dlg.close();
+  $('#fbs').onclick = async (e) => { e.target.disabled = true; try { await api('note', {code: codeOf(id), place, text: $('#fbt').value}); ask('Rahmat, yuborildi', "Yozganingizni ustoz o'qiydi.", [['Davom etish', null]]); } catch (x) { $('#fbe').textContent = x.message; e.target.disabled = false; } };
+  dlg.showModal(); $('#fbt').focus();
+}
 let prev = null, turn = 0;
 async function route() {
   const h = location.hash.slice(1) || 'bosh', me = ++turn; if (h !== prev) { step = 0; if (h !== 'ariza') sent = false; } if (Q?.moved && st.user) { Q = null; for (const k in TC) delete TC[k]; await refresh().catch(() => {}); if (me !== turn) return; } Q = null; clearInterval(tick);
   let html; try { html = await resolve(h); } catch (e) { html = page(`<div class="run c"><h1 style="font-size:30px">Ochilmadi</h1><p class="m" style="margin:10px auto 20px">${esc(e.message)}</p><button class="btn" data-again>Qayta urinish</button></div>`); if (e.login) return need(h); }
   if (me !== turn || !html) return; const same = h === prev; prev = h; shell(h.split('-')[0]); view.innerHTML = html;
-  drawMaps(); if ($('#vp')) { const id = h.replace(/-dars$/, ''); mountVideo(id, TC[id]); } if ($('#clk')) { clock(); tick = setInterval(clock, 1000); }
+  drawMaps(); fbar(h); if ($('#vp')) { const id = h.replace(/-dars$/, ''); mountVideo(id, TC[id]); } if ($('#clk')) { clock(); tick = setInterval(clock, 1000); }
   if (!same) { scrollTo(0, 0); view.focus({preventScroll: true}); }
 }
 const redo = () => { const y = scrollY; route().then(() => scrollTo(0, y)); };
@@ -359,6 +373,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
   if (d.topic) { const [k, n] = d.topic.split('-'); if (!isOpen(k, +n)) { e.preventDefault(); const ws = waitSec(k), c = current(k); if (ws) return ask(`Avval ${ws}-bo'lim nazorati`, "Nazoratdan 70% olsangiz, keyingi bo'lim ochiladi.", [["Nazoratga o'tish", () => go(`${k}-nazorat-${ws}`)], ['Baribir shu mavzuni ochish', () => force(d.topic), 'o']]); return ask(`Avval ${c}-mavzu`, `«${esc(list(k)[c - 1])}» testidan 70% olsangiz, navbatdagi mavzu ochiladi.`, [[`${c}-mavzuga o'tish`, () => go(`${k}-${c}`)], ['Baribir shu mavzuni ochish', () => force(d.topic), 'o']]); } return; }
   if (d.go) return go(d.go);
+  if (d.fb) return fbAsk(d.fb);
   if (d.rev) { const x = $('#rv' + d.rev); x.open = true; return x.scrollIntoView({behavior: 'smooth', block: 'start'}); }
   if (d.fan) { F.fan = d.fan; return; }
   if (d.force) return force(d.force);
