@@ -337,12 +337,12 @@ async def test_bulk_load(env):
         await s.commit()
         old = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar()
     assert old > 0
-    txt = ("#TARTIB m1\nbolim: Yangi bo'lim\nm1-02 |\nm1-190 | Yangi mavzu\n#MAVZU m1-190\n" + "".join(_q(i) for i in range(12))
-           + "#MAVZU m2-06\n" + _q(5) + "#MAVZU m1-02\n#SAVOL\nsavol: chala\n#MAVZU bi-88\nnomi: Yo'q\n#MARKAZ\nmanzil: Sinov ko'chasi\nxarita: javascript:1\n#KURS\nnomi: Kimyo\nnarx: 1 so'm")
+    txt = ("#TARTIB m1\nbolim: Yangi bo'lim\nm1-02 |\nm1-990 | Yangi mavzu\n#MAVZU m1-990\n" + "".join(_q(i) for i in range(12))
+           + "#MAVZU m2-06\n" + _q(5) + "#MAVZU m1-02\n#SAVOL\nsavol: chala\n#MAVZU bi-999\nnomi: Yo'q\n#MARKAZ\nmanzil: Sinov ko'chasi\nxarita: javascript:1\n#KURS\nnomi: Kimyo\nnarx: 1 so'm")
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         z.writestr("a/hammasi.txt", txt)
-        z.writestr("m1-190 konspekt.pdf", b"%PDF-1.4 x")
+        z.writestr("m1-990 konspekt.pdf", b"%PDF-1.4 x")
         z.writestr("nomsiz.pdf", b"%PDF")
     bot = LoadBot({"zip": b.getvalue()})
     doc = NS(file_name="k.zip", file_id="zip", file_size=100, mime_type="application/zip")
@@ -350,7 +350,7 @@ async def test_bulk_load(env):
     assert not out                                           # faqat rahbar
     await learn_load.got_doc(NS(document=doc, from_user=boss, answer=ans, caption=None), bot)
     rep, kw = out[-1]
-    assert "❌ <code>m1-02</code>" in rep and "✅ <code>m1-190</code>" in rep and "bunday mavzu yo'lda yo'q" in rep and "yashirinadi" in rep and "nomsiz.pdf" in rep
+    assert "❌ <code>m1-02</code>" in rep and "✅ <code>m1-990</code>" in rep and "bunday mavzu yo'lda yo'q" in rep and "yashirinadi" in rep and "nomsiz.pdf" in rep
     data = kw["reply_markup"].inline_keyboard[0][0].callback_data
     n = len(out)
     await learn_load.confirm(NS(data=data, from_user=other, answer=ans, message=msg), bot)
@@ -359,8 +359,8 @@ async def test_bulk_load(env):
     assert "Mavzu: 2" in out[-1][0] and "PDF: 1" in out[-1][0] and bot.gone == [9]
     async with env.db() as s:
         act = [t.code for t in (await s.execute(select(LearnTopic).where(LearnTopic.track == "m1", LearnTopic.active).order_by(LearnTopic.pos))).scalars()]
-        assert act == ["m1-02", "m1-190"]
-        new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-190"))).scalar_one()
+        assert act == ["m1-02", "m1-990"]
+        new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-990"))).scalar_one()
         top = (await s.execute(select(func.max(LearnTopic.sec_n)).where(LearnTopic.track == "m1"))).scalar()
         assert new.sec_n == top == 14                        # yangi bo'lim eski bo'lim raqamini egallamaydi
         assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar() == 1
@@ -371,7 +371,7 @@ async def test_bulk_load(env):
 
     # botdagi video va matnli havola
     async def rep_(*a, **k): out.append((a[0], k))
-    v = NS(video=NS(file_id="vid", file_name=None), caption="M1 190 dars", from_user=boss, answer=ans, reply=rep_)
+    v = NS(video=NS(file_id="vid", file_name=None), caption="M1 990 dars", from_user=boss, answer=ans, reply=rep_)
     await learn_load.got_video(v)
     assert "Video qo'yildi" in out[-1][0]
     v.caption = "kodsiz"
@@ -379,10 +379,10 @@ async def test_bulk_load(env):
     assert "Qaysi mavzu" in out[-1][0]
     env.app["bot"] = bot
     async with TestClient(TestServer(env.app)) as c:
-        _, r = await post(c, "topic", code="m1-190")
-        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vm1-190" and "vid" not in str(r["video"])
-        assert r["pdf"] == "/s/pdf/m1-190"
-        g = await c.get("/s/pdf/m1-190")
+        _, r = await post(c, "topic", code="m1-990")
+        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vm1-990" and "vid" not in str(r["video"])
+        assert r["pdf"] == "/s/pdf/m1-990"
+        g = await c.get("/s/pdf/m1-990")
         assert g.status == 200 and g.content_type == "application/pdf" and (await g.read()).startswith(b"%PDF")
         assert (await c.get("/s/pdf/m1-02")).status == 404
         _, i = await post(c, "info")
@@ -390,7 +390,7 @@ async def test_bulk_load(env):
     sent = []
 
     async def av(fid, **k): sent.append((fid, k))
-    assert await learn_load.send_video(NS(answer_video=av, answer=ans), "vm1-190") and sent[0][0] == "vid" and sent[0][1]["protect_content"]
+    assert await learn_load.send_video(NS(answer_video=av, answer=ans), "vm1-990") and sent[0][0] == "vid" and sent[0][1]["protect_content"]
     assert not await learn_load.send_video(NS(answer_video=av, answer=ans), "vali")
 
     async def clear(): out.append(("clear", {}))
