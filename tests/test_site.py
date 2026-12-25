@@ -267,7 +267,7 @@ async def test_seed_runs_once(env):
         await s.commit()
     await learn_api.ensure_seed()
     async with env.db() as s:
-        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == 62
+        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == 300
         assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"
 
 
@@ -359,7 +359,7 @@ async def test_bulk_load(env):
         assert act == ["m1-02", "m1-90"]
         new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-90"))).scalar_one()
         top = (await s.execute(select(func.max(LearnTopic.sec_n)).where(LearnTopic.track == "m1"))).scalar()
-        assert new.sec_n == top == 5                         # yangi bo'lim eski bo'lim raqamini egallamaydi
+        assert new.sec_n == top == 14                        # yangi bo'lim eski bo'lim raqamini egallamaydi
         assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar() == 1
         assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06"))).scalar() == old + 1
         t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-06"))).scalar_one()
@@ -399,3 +399,20 @@ def test_zip_bad():
     assert LF.read("a.zip", b"yomon").errors and LF.read("a.txt", b"\xff\xfe\x00").errors
     assert LF.read("a.txt", b"salom").empty
     assert LF.parse_text("#MARKAZ\nmanzil:\n#KURS\nnomi:").empty          # bo'sh qolip eskisini o'chirmaydi
+
+
+async def test_plan_applied_once(env):
+    """To'liq ro'yxat eski bazaga kod bo'yicha qo'yiladi, kontent joyida qoladi va qayta ishga tushganda rahbar o'zgartirgani buzilmaydi."""
+    async with env.db() as s:
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
+        assert len(rows) == 300 and all(t.active for t in rows.values()) and {t["code"] for t in L.seed()["topics"]} <= set(rows)
+        assert rows["m2-06"].content["lesson"] and rows["m2-06"].title == "Tenglama va sistemalar"
+        sec: dict = {}
+        for t in sorted(rows.values(), key=lambda t: t.pos):
+            sec.setdefault((t.track, t.sec_n), set()).add(t.sec)
+        assert all(len(v) == 1 for v in sec.values())
+        rows["m1-01"].title = "Rahbar nomi"
+        await s.commit()
+    await learn_api.ensure_seed()
+    async with env.db() as s:
+        assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Rahbar nomi"

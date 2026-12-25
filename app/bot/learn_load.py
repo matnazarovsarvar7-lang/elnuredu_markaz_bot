@@ -19,6 +19,7 @@ from sqlalchemy import func, select, update
 from app import services as S
 from app.db.models import LearnQuestion, LearnTopic, Setting
 from app.db.session import Session
+from app.learn_api import apply_order
 from app.logic import learn as L
 from app.logic import learnfile as LF
 
@@ -96,7 +97,9 @@ async def info_cb(c: CallbackQuery) -> None:
     for k, l in st.items():
         lines = [f"<code>{t.code}</code> {escape(t.title)}" + (f": {', '.join(miss)}" if what == "miss" else "")
                  for t, miss in l if miss or what == "codes"]
-        await c.message.answer(f"<b>{L.TRACKS[k][0]}</b>\n" + ("\n".join(lines) or "Hammasi to'liq ✅"))
+        lines = lines or ["Hammasi to'liq ✅"]
+        for i in range(0, len(lines), 45):                   # Telegram xabari 4096 belgidan oshmasin
+            await c.message.answer((f"<b>{L.TRACKS[k][0]}</b>\n" if not i else "") + "\n".join(lines[i:i + 45]))
 
 
 # ======================= fayllar =======================
@@ -244,27 +247,7 @@ async def got_other(m: Message) -> None:
 async def save(s, p: LF.Pack, pdf_ids: dict[str, str]) -> dict:
     """Tekshirilgan paketni yozadi. Berilgan qism eskisini almashtiradi; eski savollar natijalar uchun saqlanib, yopiladi."""
     rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
-    for track, secs in p.order.items():
-        base = list(L.TRACKS).index(track) * 1000
-        # bo'lim raqami — doimiy belgi (nazorat natijasi shunga bog'langan): nomi o'zgarmasa, raqami ham o'zgarmaydi
-        nums = {t.sec: t.sec_n for t in rows.values() if t.track == track}
-        top = max(nums.values(), default=0)
-        for t in rows.values():
-            if t.track == track:
-                t.active = False
-        i = 0
-        for sec, l in secs:
-            if sec not in nums:
-                top += 1
-                nums[sec] = top
-            sn = nums[sec]
-            for code, name in l:
-                t = rows.get(code)
-                if not t:
-                    t = rows[code] = LearnTopic(code=code, track=track, title=name, content={}, sec=sec, sec_n=sn, pos=0)
-                    s.add(t)
-                t.sec, t.sec_n, t.pos, t.active, t.title = sec, sn, base + i, True, name or t.title
-                i += 1
+    apply_order(s, rows, p.order)
     nq = 0
     for x in p.good:
         t = rows[x.code]

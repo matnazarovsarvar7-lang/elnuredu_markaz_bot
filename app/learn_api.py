@@ -9,6 +9,7 @@ import re
 import secrets
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from aiohttp import web
 from sqlalchemy import func, select
@@ -27,17 +28,60 @@ TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati",
           "variant": "To'liq variant", "namuna": "Namuna savollar"}
 
 
+PLAN = 2                                                      # content/mavzular.txt o'zgarsa, oshiriladi
+
+
+def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
+    """Mavzular tartibi: kod doimiy (dars, savol, natija unga bog'langan), nomi va o'rni o'zgaradi. Ro'yxatda yo'g'i yashirinadi."""
+    for track, secs in order.items():
+        base = list(L.TRACKS).index(track) * 1000
+        # bo'lim raqami — doimiy belgi (nazorat natijasi shunga bog'langan): nomi o'zgarmasa, raqami ham o'zgarmaydi
+        nums = {t.sec: t.sec_n for t in rows.values() if t.track == track}
+        top = max(nums.values(), default=0)
+        for t in rows.values():
+            if t.track == track:
+                t.active = False
+        i = 0
+        for sec, l in secs:
+            if sec not in nums:
+                top += 1
+                nums[sec] = top
+            for code, name in l:
+                t = rows.get(code)
+                if not t:
+                    t = rows[code] = LearnTopic(code=code, track=track, title=name, content={}, sec=sec, sec_n=0, pos=0)
+                    s.add(t)
+                t.sec, t.sec_n, t.pos, t.active, t.title = sec, nums[sec], base + i, True, name or t.title
+                i += 1
+
+
+async def _plan(s) -> None:
+    """To'liq mavzular ro'yxati (content/mavzular.txt) har versiyada bir marta qo'yiladi; rahbar keyin /kontent orqali o'zgartira oladi."""
+    from app.logic import learnfile as LF
+    row = await s.get(Setting, "learn:plan")
+    if row and (row.value or {}).get("v", 0) >= PLAN:
+        return
+    p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
+    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, p.order)
+    if row:
+        row.value = {"v": PLAN}
+    else:
+        s.add(Setting(key="learn:plan", value={"v": PLAN}))
+    await s.commit()
+
+
 async def ensure_seed() -> None:
-    """Birinchi ishga tushishda mavzular tuzilmasi va namuna mavzu bazaga yoziladi. Keyin tegilmaydi."""
+    """Birinchi ishga tushishda mavzular va namuna mavzu bazaga yoziladi, keyin to'liq ro'yxat qo'yiladi."""
     async with Session() as s:
         if (await s.execute(select(func.count(LearnTopic.id)))).scalar():
-            return
+            return await _plan(s)
         d = L.seed()
         for i, t in enumerate(d["topics"]):
             s.add(LearnTopic(**t, pos=i, content=d["content"].get(t["code"], {})))
         for q in d["questions"]:
             s.add(LearnQuestion(**q))
         await s.commit()
+        await _plan(s)
 
 
 async def _topics(s) -> list[LearnTopic]:

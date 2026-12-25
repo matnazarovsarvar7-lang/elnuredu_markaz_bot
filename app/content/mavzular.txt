@@ -1,0 +1,349 @@
+#TARTIB m1
+bolim: Natural sonlar
+m1-01 | Natural sonlar va xonalar
+m1-14 | Qo'shish va ayirish
+m1-15 | Ko'paytirish va bo'lish
+m1-16 | Amallar tartibi
+m1-17 | Qoldiqli bo'lish
+m1-18 | Bo'linish belgilari
+m1-19 | Yaxlitlash va chamalash
+m1-20 | Arifmetik masalalar
+m1-21 | Tub va murakkab sonlar
+m1-02 | EKUB va EKUK
+m1-22 | Kvadrat va kub
+bolim: Kasrlar
+m1-23 | Kasr tushunchasi
+m1-24 | Kasrlarni taqqoslash
+m1-03 | Oddiy kasrlarni qo'shish va ayirish
+m1-25 | Sonning qismi va qismi bo'yicha son
+m1-26 | Aralash sonlar
+m1-27 | Kasrlarni ko'paytirish va bo'lish
+m1-04 | O'nli kasrlar
+m1-28 | O'nli kasrlar ustida amallar
+bolim: Nisbat va foiz
+m1-06 | Nisbat
+m1-29 | Proporsiya
+m1-30 | To'g'ri va teskari proporsionallik
+m1-31 | Miqyos
+m1-05 | Foiz
+m1-32 | Foizli hayotiy masalalar
+m1-33 | Birgalikda ishlash
+m1-34 | Aralashma masalalari
+bolim: Algebraga kirish
+m1-35 | Ketma-ketlik va qonuniyat
+m1-07 | Harfiy ifodalar
+m1-36 | Sodda tenglamalar
+m1-37 | Ko'p amalli tenglamalar
+m1-08 | Tenglama tuzib yechish
+m1-38 | Musbat va manfiy sonlar
+m1-39 | O'xshash hadlar
+m1-40 | Kasr-chiziqli tenglamalar
+bolim: Harakat masalalari
+m1-41 | Tezlik, vaqt, masofa
+m1-42 | Qarama-qarshi harakat
+m1-09 | Quvib yetish
+m1-43 | O'rtacha tezlik
+m1-44 | Daryo va poyezd masalalari
+bolim: O'lchov, perimetr va yuza
+m1-45 | O'lchov birliklari
+m1-46 | Kesma, nur, to'g'ri chiziq
+m1-10 | Perimetr
+m1-47 | To'g'ri to'rtburchak va kvadrat yuzi
+m1-48 | Uchburchak yuzi
+m1-49 | Murakkab shakllar yuzi
+bolim: Burchak, hajm va shakllar
+m1-50 | Kub va parallelepiped
+m1-51 | Hajm
+m1-52 | Yoyilmalar
+m1-11 | Burchaklar
+m1-53 | Uchburchak va to'rtburchak burchaklari
+m1-54 | Koordinata tekisligi
+m1-55 | Aylana va doira
+bolim: Ma'lumotlar va ehtimollik
+m1-56 | Jadval va diagrammalar
+m1-57 | Sanash masalalari
+m1-58 | O'rtacha arifmetik
+m1-59 | To'plam va Venn diagrammasi
+m1-60 | Kombinatorika qoidalari
+m1-12 | Ehtimollik
+bolim: Mantiq va tanqidiy fikrlash
+m1-13 | Mantiqiy jadvallar
+m1-61 | Rost va yolg'on
+m1-62 | Tarozi va quyish
+m1-63 | Sonli boshqotirmalar
+m1-64 | Dirixle prinsipi
+m1-65 | Fazoviy tasavvur
+m1-66 | Matn va dalil tahlili
+#TARTIB m2
+bolim: Sonlar va amallar
+m2-01 | Butun sonlar va bo'linish
+m2-18 | Ratsional sonlar
+m2-19 | Haqiqiy sonlar
+m2-20 | Nisbat, proporsiya, foiz
+m2-21 | Murakkab foiz va aralashma
+m2-22 | Kompleks sonlar
+bolim: Algebraik ifodalar
+m2-23 | Butun ko'rsatkichli daraja
+m2-24 | Qisqa ko'paytirish formulalari
+m2-25 | Ko'paytuvchilarga ajratish
+m2-26 | Ko'phadlarni bo'lish
+m2-02 | Algebraik kasrlar
+m2-03 | Arifmetik ildiz
+m2-27 | Ratsional ko'rsatkichli daraja
+m2-04 | Logarifm
+m2-28 | Logarifmik ifodalar
+bolim: Trigonometriya
+m2-29 | Burchak va birlik aylana
+m2-05 | Asosiy ayniyatlar
+m2-30 | Keltirish formulalari
+m2-31 | Qo'shish va ikkilangan burchak
+m2-32 | Yarim burchak va ko'paytma formulalari
+m2-33 | Teskari trigonometrik funksiyalar
+bolim: Tenglamalar
+m2-06 | Tenglama va sistemalar
+m2-34 | Modulli tenglamalar
+m2-35 | Ratsional va yuqori darajali tenglamalar
+m2-36 | Matnli masalalar
+m2-37 | Irratsional tenglamalar
+m2-38 | Ko'rsatkichli tenglamalar
+m2-39 | Logarifmik tenglamalar
+m2-40 | Trigonometrik tenglamalar
+m2-41 | Parametrli tenglamalar
+bolim: Tengsizliklar
+m2-42 | Chiziqli tengsizlik va sistemalar
+m2-43 | Kvadrat tengsizlik
+m2-07 | Intervallar usuli
+m2-44 | Modulli va irratsional tengsizliklar
+m2-45 | Ko'rsatkichli, logarifmik tengsizliklar
+m2-46 | Trigonometrik tengsizliklar
+bolim: Funksiya va progressiya
+m2-47 | Funksiya tushunchasi
+m2-08 | Funksiya xossalari
+m2-48 | Chiziqli va kvadrat funksiya
+m2-49 | Grafiklarni almashtirish
+m2-50 | Ko'rsatkichli va logarifmik funksiya
+m2-51 | Trigonometrik funksiyalar
+m2-52 | Teskari va murakkab funksiya
+m2-09 | Arifmetik progressiya
+m2-53 | Geometrik progressiya
+bolim: Hosila va integral
+m2-54 | Funksiya limiti
+m2-10 | Hosila va qoidalar
+m2-55 | Murakkab funksiya hosilasi
+m2-56 | Urinma va harakat
+m2-57 | O'sish, kamayish, ekstremum
+m2-58 | Eng katta va eng kichik qiymat
+m2-59 | Boshlang'ich funksiya
+m2-11 | Aniq integral
+m2-60 | Yuza va hajm
+bolim: Uchburchaklar
+m2-61 | Burchaklar va parallel chiziqlar
+m2-12 | Uchburchak elementlari
+m2-62 | To'g'ri burchakli uchburchak
+m2-63 | Sinuslar va kosinuslar teoremasi
+m2-64 | O'xshashlik
+m2-65 | Uchburchak yuzi
+bolim: Ko'pburchak va aylana
+m2-66 | Parallelogramm, romb, to'rtburchak
+m2-67 | Trapetsiya
+m2-13 | Ko'pburchaklar
+m2-14 | Aylana, vatar, urinma
+m2-68 | Doira va uning qismlari
+m2-69 | Ichki va tashqi chizilgan aylanalar
+bolim: Koordinata va vektorlar
+m2-70 | Tekislikda koordinatalar
+m2-71 | To'g'ri chiziq va aylana tenglamasi
+m2-15 | Vektorlar
+m2-72 | Fazoda koordinata va vektorlar
+bolim: Stereometriya
+m2-73 | Fazoda to'g'ri chiziq va tekislik
+m2-74 | Perpendikulyarlik, burchak, masofa
+m2-16 | Prizma va parallelepiped
+m2-75 | Piramida
+m2-76 | Muntazam ko'pyoqlar va kesimlar
+m2-77 | Silindr
+m2-78 | Konus
+m2-79 | Shar va sfera
+m2-80 | Jismlar kombinatsiyasi
+bolim: Ma'lumotlar va ehtimollik
+m2-81 | To'plamlar
+m2-82 | Mulohazalar
+m2-83 | Statistika
+m2-17 | Kombinatorika
+m2-84 | Nyuton binomi
+m2-85 | Ehtimollik
+m2-86 | Matematik modellashtirish
+#TARTIB fz
+bolim: Kinematika
+fz-18 | Fizik kattaliklar va vektorlar
+fz-01 | To'g'ri chiziqli tekis harakat
+fz-19 | O'rtacha tezlik
+fz-20 | Tekis tezlanuvchan harakat
+fz-21 | Erkin tushish va vertikal otish
+fz-22 | Gorizontal va burchak ostida otish
+fz-23 | Aylana bo'ylab harakat
+bolim: Dinamika
+fz-02 | Nyuton qonunlari
+fz-24 | Tortishish va og'irlik
+fz-25 | Sun'iy yo'ldoshlar
+fz-26 | Elastiklik va ishqalanish
+fz-27 | Qiya tekislik va bog'langan jismlar
+bolim: Statika va suyuqliklar
+fz-03 | Muvozanat shartlari
+fz-28 | Oddiy mexanizmlar
+fz-29 | Bosim
+fz-30 | Atmosfera bosimi
+fz-05 | Arximed kuchi
+fz-31 | Suyuqlik oqimi
+bolim: Impuls va energiya
+fz-04 | Impuls va uning saqlanishi
+fz-32 | Mexanik ish va quvvat
+fz-33 | Energiya va uning saqlanishi
+fz-34 | Elastik va noelastik to'qnashuv
+bolim: Tebranish va to'lqinlar
+fz-06 | Garmonik tebranish
+fz-35 | Mayatniklar
+fz-36 | Majburiy tebranish va rezonans
+fz-37 | Mexanik to'lqinlar va tovush
+bolim: Molekulyar fizika va issiqlik
+fz-07 | Molekulyar-kinetik nazariya
+fz-38 | Ideal gaz bosimi va harorat
+fz-39 | Gaz holati tenglamasi
+fz-08 | Izojarayonlar
+fz-40 | Bug' va namlik
+fz-41 | Suyuqlik va qattiq jism xossalari
+fz-42 | Ichki energiya va issiqlik miqdori
+fz-09 | Termodinamika birinchi qonuni
+fz-43 | Issiqlik mashinalari
+bolim: Elektrostatika
+fz-10 | Zaryad va Kulon qonuni
+fz-44 | Elektr maydon kuchlanganligi
+fz-45 | Potensial va kuchlanish
+fz-46 | Kondensatorlar
+bolim: O'zgarmas tok
+fz-11 | Tok kuchi va Om qonuni
+fz-47 | O'tkazgichlarni ulash
+fz-48 | To'liq zanjir uchun Om qonuni
+fz-49 | Tok ishi va quvvati
+fz-50 | Turli muhitlarda tok
+bolim: Magnetizm
+fz-12 | Magnit maydon va Amper kuchi
+fz-51 | Lorens kuchi
+fz-13 | Elektromagnit induksiya
+fz-52 | O'zinduksiya
+bolim: Elektromagnit tebranishlar
+fz-53 | Tebranish konturi
+fz-14 | O'zgaruvchan tok
+fz-54 | Transformator
+fz-55 | Elektromagnit to'lqinlar
+bolim: Optika va nisbiylik
+fz-56 | Yorug'likning qaytishi
+fz-57 | Yorug'likning sinishi
+fz-15 | Linzalar
+fz-58 | Ko'z va optik asboblar
+fz-16 | To'lqin optikasi
+fz-59 | Fotometriya
+fz-60 | Maxsus nisbiylik nazariyasi
+bolim: Kvant, atom va yadro
+fz-61 | Fotoeffekt
+fz-17 | Atom tuzilishi
+fz-62 | Yadro va bog'lanish energiyasi
+fz-63 | Radioaktivlik
+fz-64 | Yadro reaksiyalari
+#TARTIB bi
+bolim: Kirish va xilma-xillik
+bi-16 | Biologiya fani va usullari
+bi-17 | Tiriklikning tuzilish darajalari
+bi-01 | Organizmlar sistematikasi
+bi-18 | Viruslar
+bi-02 | Bakteriyalar
+bi-19 | Zamburug'lar va lishayniklar
+bi-20 | Bir hujayralilar
+bolim: O'simliklar
+bi-03 | O'simlik to'qimalari
+bi-21 | Ildiz
+bi-22 | Novda va poya
+bi-23 | Barg
+bi-24 | Gul va to'pgul
+bi-25 | Changlanish va qo'sh urug'lanish
+bi-26 | Urug' va meva
+bi-27 | Suvo'tlar
+bi-28 | Yo'sinlar va qirqquloqlar
+bi-29 | Ochiq urug'lilar
+bi-30 | Yopiq urug'lilar oilalari
+bolim: Hayvonlar
+bi-31 | Bo'shliqichlilar
+bi-32 | Yassi va to'garak chuvalchanglar
+bi-33 | Halqali chuvalchanglar
+bi-34 | Mollyuskalar
+bi-35 | Bo'g'imoyoqlilar
+bi-36 | Lansetnik va baliqlar
+bi-37 | Suvda va quruqlikda yashovchilar
+bi-38 | Sudralib yuruvchilar
+bi-39 | Qushlar
+bi-40 | Sutemizuvchilar
+bi-04 | Umurtqalilarni solishtirish
+bolim: Hujayraning kimyoviy tarkibi
+bi-41 | Suv va mineral moddalar
+bi-42 | Uglevodlar va lipidlar
+bi-05 | Oqsillar va fermentlar
+bi-43 | Nuklein kislotalar va ATF
+bolim: Hujayra tuzilishi
+bi-44 | Hujayra nazariyasi va membrana
+bi-06 | Sitoplazma va organoidlar
+bi-45 | Yadro va xromosomalar
+bi-46 | Hujayralarni solishtirish
+bolim: Moddalar almashinuvi
+bi-07 | Energiya almashinuvi
+bi-47 | Fotosintez
+bi-48 | Xemosintez
+bi-09 | Oqsil biosintezi
+bolim: Ko'payish va rivojlanish
+bi-08 | Mitoz va hujayra sikli
+bi-49 | Meyoz
+bi-50 | Jinssiz va jinsiy ko'payish
+bi-51 | Gametogenez va urug'lanish
+bi-52 | Individual rivojlanish
+bolim: Genetika va seleksiya
+bi-10 | Monoduragay chatishtirish
+bi-53 | Diduragay chatishtirish
+bi-54 | Allel genlar ta'siri
+bi-55 | Noallel genlar ta'siri
+bi-56 | Birikkan irsiylanish
+bi-57 | Jins va jinsga birikkan irsiylanish
+bi-58 | Odam genetikasi
+bi-59 | O'zgaruvchanlik va mutatsiya
+bi-11 | Seleksiya
+bi-60 | Biotexnologiya va gen injeneriyasi
+bolim: Odam: harakat, qon, nafas, hazm
+bi-61 | To'qimalar va a'zolar tizimi
+bi-12 | Tayanch-harakat tizimi
+bi-62 | Qon va immunitet
+bi-63 | Yurak va qon aylanish
+bi-64 | Nafas olish
+bi-65 | Hazm qilish
+bi-66 | Vitaminlar va ovqatlanish
+bolim: Odam: ayirish, nerv va boshqaruv
+bi-67 | Ayirish tizimi
+bi-68 | Teri
+bi-13 | Nerv tizimi
+bi-69 | Oliy nerv faoliyati
+bi-70 | Sezgi a'zolari
+bi-71 | Endokrin tizim
+bi-72 | Ko'payish va salomatlik
+bolim: Tur va evolyutsiya
+bi-14 | Tur va populyatsiya
+bi-73 | Populyatsiya genetikasi
+bi-74 | Evolyutsion ta'limot
+bi-75 | Evolyutsiya omillari
+bi-76 | Moslanish va tur hosil bo'lishi
+bi-77 | Evolyutsiya dalillari va yo'nalishlari
+bolim: Ekosistema va biosfera
+bi-78 | Yerda hayot taraqqiyoti
+bi-79 | Odam evolyutsiyasi
+bi-80 | Ekologik omillar
+bi-81 | Organizmlar munosabati
+bi-15 | Oziq zanjiri va energiya oqimi
+bi-82 | Ekosistemalar almashinuvi
+bi-83 | Biosfera va moddalar aylanishi
+bi-84 | Tabiatni muhofaza qilish
