@@ -124,6 +124,8 @@ def fields(kind: str, lines: list[str]) -> tuple[dict, dict]:
             continue
         m = re.match(rf"^\s*({keys})\s*:\s*(.*)$", ln, re.I)
         o = re.match(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$", ln) if kind in ASK and "savol" in out and cur != "yechim" else None
+        if m and cur == "yechim" and m.group(1).lower() == "javob" and ("javob" in out or not re.match(r"^[A-Ea-e]\)?\.?$", m.group(2).strip())):
+            m = None                                     # yechim oxiridagi «Javob: 27» — harf emas, yechimning o'zi
         if m:
             cur, val = m.group(1).lower(), m.group(2).strip()
             if cur == "chizma":

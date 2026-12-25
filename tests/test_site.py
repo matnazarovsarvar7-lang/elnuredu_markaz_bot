@@ -426,6 +426,18 @@ def test_file_errors(body, err):
     assert err in " ".join(p.topics["m1-02"].errors), p.topics["m1-02"].errors
 
 
+def test_solution_keeps_answer_line():
+    """Yechimdagi «Javob: …» qatori yechimda qoladi va to'g'ri javob harfini o'zgartirmaydi."""
+    q = LF.parse_text(LF.TEMPLATE).topics["m2-87"].questions[1]
+    assert q["solution"].endswith("30 − 3 = 27\nJavob: 27") and q["answer"] == 3
+    b = "#VAZIFA\nsavol: x\nA) 1\nB) 2\nC) 3\nD) 4\n"
+    one = lambda t: LF.parse_text("#MAVZU m2-87\n" + b + t).topics["m2-87"].questions[0]                # noqa: E731
+    q = one("javob: B\nyechim: Bir gap.\nJavob: D nuqta\nJavob: C")
+    assert q["answer"] == 1 and q["solution"] == "Bir gap.\nJavob: D nuqta\nJavob: C"
+    q = one("yechim: Bir gap.\nJavob: 2 sm\njavob: B")                                               # harf yechimdan keyin yozilgan
+    assert q["answer"] == 1 and q["solution"] == "Bir gap.\nJavob: 2 sm"
+
+
 def test_links():
     ok, bad = LF.links("m1-01 https://youtu.be/abcdefghijk?si=1\nfz-02: https://www.youtube.com/watch?app=desktop&v=ABCDEFGHIJ_\nsalom")
     assert ok == {"m1-01": "abcdefghijk", "fz-02": "ABCDEFGHIJ_"} and bad == ["salom"]
