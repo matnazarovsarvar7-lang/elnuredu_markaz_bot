@@ -959,4 +959,5 @@ class WebLogin(Base):
     status: Mapped[str] = mapped_column(String(20), default="yangi")  # yangi | ok | rad
     tg_id: Mapped[int | None] = mapped_column(BigInteger)
     name: Mapped[str] = mapped_column(String(80), default="")
+    rozi: Mapped[str | None] = mapped_column(String(10))           # shartlarga rozilik: katta | vasiy
     expires_at: Mapped[datetime] = mapped_column(DateTime)

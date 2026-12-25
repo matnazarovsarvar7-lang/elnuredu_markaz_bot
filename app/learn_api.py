@@ -19,6 +19,7 @@ from app.db.models import (Certificate, LearnNote, LearnProgress, LearnQuestion,
                            Student)
 from app.db.session import Session
 from app.logic import learn as L
+from app.logic import terms as T
 
 KINDS = {"mashq", "test", "nazorat", "daraja", "variant", "imtihon", "takror", "namuna"}
 GUEST = {"namuna", "daraja"}
@@ -182,7 +183,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
         tg = ses.tg_id
         pref = await _pref(s, tg)
         name = await _name(s, tg, ses.name)
-        out["user"] = {"name": name, "ini": "".join(w[0] for w in name.split()[:2]).upper(), "goal": pref.get("goal", "")}
+        out["user"] = {"name": name, "ini": "".join(w[0] for w in name.split()[:2]).upper(), "goal": pref.get("goal", ""), "terms": bool(await T.get(s, tg))}
         ps = (await s.execute(select(LearnProgress).where(LearnProgress.tg_id == tg))).scalars().all()
         out["prog"] = {p.topic: L.shares(p) for p in ps}
         out["opened"] = [p.topic for p in ps if p.opened]

@@ -20,9 +20,11 @@ from app.logic import figures
 from app.logic import learn as L
 from app.logic import learnfile as LF
 from app.logic import onboard as OB
+from app.logic import terms as T
 from tests.test_goal import _init
 
 H = {"X-Elnur": "1"}
+ROZI = {"v": T.VERSION, "rozi": "katta"}
 N_ALL = sum(len(l) for ss in LF.parse_text((Path(learn_api.__file__).parent / "content/mavzular.txt").read_text("utf-8")).order.values()
             for _, l in ss)
 
@@ -74,7 +76,7 @@ async def confirm(sess, link, tg, right=True):
 
 
 async def login(c, env, tg):
-    _, r = await post(c, "login/start")
+    _, r = await post(c, "login/start", **ROZI)
     await confirm(env.db, r["link"], tg)
     _, p = await post(c, "login/poll")
     assert p["status"] == "ok"
@@ -140,7 +142,7 @@ async def test_api_needs_header_and_login(env):
 
 async def test_login_flow(env):
     async with TestClient(TestServer(env.app)) as c, TestClient(TestServer(make_app(env.bot))) as thief:
-        _, r = await post(c, "login/start")
+        _, r = await post(c, "login/start", **ROZI)
         assert (await post(c, "login/poll"))[1]["status"] == "yangi"
         await confirm(env.db, r["link"], 77)
         assert (await post(thief, "login/poll"))[1]["status"] == "eskirdi"  # boshqa brauzer kira olmaydi
@@ -152,7 +154,7 @@ async def test_login_flow(env):
             assert len(tok.key) == 64 and tok.tg_id == 77
         await post(c, "logout")
         assert (await post(c, "me"))[1]["user"] is None
-        _, r = await post(c, "login/start")
+        _, r = await post(c, "login/start", **ROZI)
         await confirm(env.db, r["link"], 77, right=False)
         assert (await post(c, "login/poll"))[1]["status"] == "rad"
 
@@ -160,7 +162,7 @@ async def test_login_flow(env):
 async def test_login_inside_telegram(env):
     async with TestClient(TestServer(env.app)) as c:
         assert (await post(c, "login/init", init="hash=soxta"))[0] == 400
-        assert (await post(c, "login/init", init=_init(55)))[0] == 200
+        assert (await post(c, "login/init", init=_init(55), **ROZI))[0] == 200
         assert (await post(c, "me"))[1]["user"]
 
 

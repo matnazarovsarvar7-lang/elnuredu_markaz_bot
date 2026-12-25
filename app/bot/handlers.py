@@ -98,6 +98,9 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
     if state:
         await state.clear()   # boshlangan har qanday amal bekor bo'ladi
     arg = (m.text or "").split(maxsplit=1)[1] if len((m.text or "").split()) > 1 else ""
+    from app.bot.terms import hold
+    if arg and await hold(m, arg):                           # shartlarga rozilik, keyin shu havola davom etadi
+        return
     if arg.startswith("i") and arg[1:].isdigit():            # do'st taklifi (Nur): jim qayd qilinadi, oqim davom etadi
         from app.bot.nur import register_invite
         await register_invite(m.from_user.id, int(arg[1:]))

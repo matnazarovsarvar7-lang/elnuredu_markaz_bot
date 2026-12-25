@@ -1,6 +1,6 @@
 """Kirish eshigi (8-bosqich): umumiy profil, rozilik, voronka, ma'lumotni o'chirish.
 
-Saqlash: Setting `prof:<tg>` = {name, phone, consent_at, created}. Faqat shu odamning o'ziga ko'rinadi.
+Saqlash: Setting `prof:<tg>` = {name, phone, consent_at, created}. Rozilik: app/logic/terms.py (`rozi:<tg>`).
 Eng kam ma'lumot: ism-familiya va telefon. Boshqa odamniki hech qachon qaytmaydi.
 """
 from __future__ import annotations
@@ -76,7 +76,7 @@ async def funnel(s) -> dict:
 async def erase(s, tg: int) -> int:
     """Odamning o'z so'rovi bilan: profil, maqsad, rasm va mashq holati o'chadi.
     Rasmiy imtihon natijalari markazda qoladi (muddat — rahbar qarori)."""
-    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}"]
+    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}", f"rozi:{tg}"]
     n = (await s.execute(delete(Setting).where(Setting.key.in_(keys)))).rowcount or 0
     n += (await s.execute(delete(Setting).where(Setting.key.like(f"prac:{tg}:%")))).rowcount or 0
     for M in (LearnProgress, LearnNote, LearnRun, WebSession, WebLogin):          # o'quv yo'li natijalari va saytdagi kirishlar

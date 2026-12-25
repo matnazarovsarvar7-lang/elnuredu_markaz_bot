@@ -3,7 +3,7 @@
 - Yangi foydalanuvchi birinchi soniyadan «farzandingiz o'qiydimi?» deb so'ralmaydi — avval jozibali tanishuv.
 - Telefon markaz ro'yxatida topilsa (xodim / ota-ona / o'quvchi) — o'z roli menyusi ochiladi.
 - Topilmasa — umumiy profil yaratiladi va kabinet (imtihonsiz ham) ochiladi.
-- Shaxsiy ma'lumot: faqat ism va telefon; rozilik so'raladi; /ochir bilan o'chiriladi.
+- Shaxsiy ma'lumot: faqat ism va telefon; shartlarga rozilik (app/bot/terms.py) oldin so'raladi; /ochir bilan o'chiriladi.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from app.bot.cabinet import _uname, cabinet_url
 from app.config import settings
 from app.db.session import Session
 from app.logic import onboard as OB
+from app.logic import terms as T
 
 router = Router(name="onboard")
 log = logging.getLogger(__name__)
@@ -38,14 +39,6 @@ WELCOME = (f"✨ <b>{settings.center_name}</b>\n\n"
            "• 📊 imtihon natijangiz va xatolaringiz tahlili — faqat o'zingizga\n"
            "• 🏆 sertifikat, mashq arxivi, do'st taklifi uchun mukofot\n\n"
            "Boshlaymizmi? Bu 1 daqiqa.")
-
-CONSENT = ("🔒 <b>Ma'lumotlaringiz xavfsizligi</b>\n\n"
-           "Faqat <b>ism-familiya</b> va <b>telefon raqamingiz</b> so'raladi.\n"
-           "• Natijalaringiz faqat sizga ko'rinadi; boshqa qatnashchilar sizni ko'rmaydi.\n"
-           "• Natijangizni kimgadir yuborish — faqat sizning xohishingiz bilan.\n"
-           "• Ma'lumotlaringizni istalgan vaqtda /ochir buyrug'i bilan o'chirasiz.\n\n"
-           "Davom etish orqali shu shartlarga rozilik bildirasiz.")
-
 
 async def _bump(step: str) -> None:
     try:
@@ -85,6 +78,11 @@ async def entry(m: Message, bot: Bot) -> bool:
     """/start (roli yo'q foydalanuvchi): profil bor — kabinet; yo'q — salomlashuv. Imtihon ro'yxati o'zgarmaydi."""
     async with Session() as s:
         prof = await OB.get(s, m.from_user.id)
+        agreed = await T.get(s, m.from_user.id)
+    if prof and not agreed:                                   # shartlar kengaytirilgan: avval kirganlardan ham bir marta so'raladi
+        from app.bot.terms import ask
+        await ask(m)
+        return True
     if prof:
         await m.answer("🏠", reply_markup=ReplyKeyboardRemove())
         await open_cabinet(m, bot, prof["name"])
@@ -97,23 +95,21 @@ async def entry(m: Message, bot: Bot) -> bool:
     return True
 
 
-@router.callback_query(F.data == "obw:go")
-async def go(c: CallbackQuery) -> None:
+@router.callback_query(F.data.in_(("obw:go", "obw:ok")))              # obw:ok — eski xabarlardagi «Roziman» tugmasi
+async def go(c: CallbackQuery, state: FSMContext) -> None:
+    from app.bot import terms
     await c.answer()
     await _bump("go")
-    await c.message.edit_text(CONSENT, reply_markup=IM(inline_keyboard=[
-        [IB(text="✅ Roziman, davom etaman", callback_data="obw:ok")]]))
-
-
-@router.callback_query(F.data == "obw:ok")
-async def ok(c: CallbackQuery, state: FSMContext) -> None:
-    await c.answer()
-    await _bump("consent")
     await c.message.edit_reply_markup(reply_markup=None)
+    if await terms.needs(c.from_user.id):
+        return await terms.ask(c.message, "new")
+    await ask_name(c.message, state)
+
+
+async def ask_name(m: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(Ob.name)
-    await c.message.answer("✍️ <b>Ism va familiyangizni</b> yozing.\nMasalan: <i>Aliyev Vali</i>",
-                           reply_markup=ReplyKeyboardRemove())
+    await m.answer("✍️ <b>Ism va familiyangizni</b> yozing.\nMasalan: <i>Aliyev Vali</i>", reply_markup=ReplyKeyboardRemove())
 
 
 @router.message(Ob.name, F.text, ~F.text.startswith("/"))
@@ -125,7 +121,7 @@ async def got_name(m: Message, state: FSMContext) -> None:
     await state.set_state(Ob.phone)
     await _bump("name")
     await m.answer(f"Tanishganimizdan xursandman, <b>{name}</b>! 🤝\n\n📱 Endi telefon raqamingizni pastdagi tugma orqali "
-                   "yuboring — u faqat sizga ko'rinadi.",
+                   "yuboring. U markaz siz bilan bog'lanishi uchun kerak, boshqa qatnashchilarga ko'rinmaydi.",
                    reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📱 Raqamni yuborish", request_contact=True)]],
                                                     resize_keyboard=True, one_time_keyboard=True))
 
@@ -168,7 +164,10 @@ async def phone_text(m: Message) -> None:
 @router.callback_query(F.data == "obw:apply")
 async def apply(c: CallbackQuery, state: FSMContext) -> None:
     await c.answer()
+    from app.bot import terms
     from app.bot.leads import apply_start
+    if await terms.needs(c.from_user.id):
+        return await terms.ask(c.message, "apply")
     await apply_start(c.message, state)
 
 

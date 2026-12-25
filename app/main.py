@@ -6,6 +6,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from app.bot.handlers import router
+from app.bot.terms import router as terms_router
 from app.bot.payments import router as pay_router
 from app.bot.edit import router as edit_router
 from app.bot.manage import router as manage_router
@@ -198,6 +199,7 @@ async def main() -> None:
     dp.include_router(nav.router)
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)
+    dp.include_router(terms_router)
     dp.include_router(onboard_router)
     from app.bot.weblogin import router as weblogin_router
     dp.include_router(weblogin_router)

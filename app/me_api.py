@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from app import online_api as OA
 from app.db.models import Setting
 from app.logic import onboard as OB
+from app.logic import terms as T
 
 
 async def _me(req: web.Request):
@@ -31,6 +32,7 @@ async def data(req: web.Request) -> web.Response:
     async with OA.Session() as s:
         row = await s.get(Setting, OB.key(tg))
         v = (row.value if row else None) or {}
+        ag = await T.get(s, tg)
         goal = bool(await s.get(Setting, f"goal:{tg}"))
         photo = bool(await s.get(Setting, f"cphoto:{tg}"))
         prac = (await s.execute(select(func.count()).select_from(Setting).where(
@@ -38,7 +40,7 @@ async def data(req: web.Request) -> web.Response:
     phone = str(v.get("phone") or "")
     return web.json_response({
         "ok": True, "name": v.get("name") or "", "phone_tail": phone[-4:] if phone else "",
-        "consent": str(v.get("consent_at") or "")[:10], "has_profile": bool(v),
+        "consent": str((ag or v).get("at" if ag else "consent_at") or "")[:10], "has_profile": bool(v),
         "goal": goal, "photo": photo, "practice": prac},
         headers={"Cache-Control": "no-store"})
 

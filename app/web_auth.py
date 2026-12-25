@@ -18,6 +18,7 @@ from sqlalchemy import delete, select
 
 from app.db.models import WebLogin, WebSession
 from app.db.session import Session
+from app.logic import terms as T
 
 log = logging.getLogger(__name__)
 SES, TMP = "elnur_s", "elnur_l"
@@ -83,6 +84,10 @@ def guard(fn, need: bool = False, rate: tuple | None = None):
         ses = await session(req)
         if need and not ses:
             return err("Avval kiring", 401, login=True)
+        if ses and (need or req.path.endswith("/run/start")) and req.path.rsplit("/", 1)[-1] not in ("terms", "erase"):
+            async with Session() as s:
+                if not await T.get(s, ses.tg_id):
+                    return err("Avval shartlarga rozilik bering", 403, terms=True)
         try:
             r = await fn(req, d, ses)
         except web.HTTPException:
@@ -97,7 +102,14 @@ def guard(fn, need: bool = False, rate: tuple | None = None):
     return run
 
 
-async def _open_session(s, req, tg: int, name: str) -> web.Response:
+def _rozi(d: dict) -> str | None:
+    """So'rovdagi rozilik: amaldagi matnga va to'g'ri belgilangan bo'lsa."""
+    return d.get("rozi") if d.get("v") == T.VERSION and d.get("rozi") in T.AGES else None
+
+
+async def _open_session(s, req, tg: int, name: str, rozi: str | None) -> web.Response:
+    if rozi:
+        await T.agree(s, tg, rozi, "sayt")
     tok = secrets.token_urlsafe(32)
     await s.execute(delete(WebSession).where(WebSession.expires_at < datetime.now()))
     s.add(WebSession(key=h(tok), tg_id=tg, name=name[:80], expires_at=datetime.now() + timedelta(days=DAYS)))
@@ -110,13 +122,16 @@ async def _open_session(s, req, tg: int, name: str) -> web.Response:
 
 async def login_start(req, d, ses):
     from app.bot.cabinet import _uname
+    rozi = _rozi(d)
+    if not rozi:
+        return {"error": "Avval shartlarga rozilik bering", "terms": True}
     uname = await _uname(req.app["bot"])
     if not uname:
         return {"error": "Bot hozir javob bermayapti. Birozdan keyin urining."}
     sec, code, num = secrets.token_urlsafe(24), secrets.token_hex(8), secrets.randbelow(90) + 10
     async with Session() as s:
         await s.execute(delete(WebLogin).where(WebLogin.expires_at < datetime.now()))
-        s.add(WebLogin(code=code, secret=h(sec), num=num, status="yangi", expires_at=datetime.now() + timedelta(minutes=MINUTES)))
+        s.add(WebLogin(code=code, secret=h(sec), num=num, status="yangi", rozi=rozi, expires_at=datetime.now() + timedelta(minutes=MINUTES)))
         await s.commit()
     res = web.json_response({"ok": True, "num": num, "link": f"https://t.me/{uname}?start=w{code}", "sec": MINUTES * 60})
     set_cookie(req, res, TMP, sec, MINUTES * 60)
@@ -130,9 +145,9 @@ async def login_poll(req, d, ses):
         if not x or x.expires_at < datetime.now():
             return {"ok": True, "status": "eskirdi"}
         if x.status == "ok" and x.tg_id:
-            tg, name = x.tg_id, x.name
+            tg, name, rozi = x.tg_id, x.name, x.rozi
             await s.delete(x)                                       # bir martalik
-            return await _open_session(s, req, tg, name)
+            return await _open_session(s, req, tg, name, rozi)
         return {"ok": True, "status": x.status}
 
 
@@ -143,7 +158,18 @@ async def login_init(req, d, ses):
     if not u or not u.get("id"):
         return {"error": "Telegram ma'lumoti eskirgan. Bot tugmasidan qayta oching."}
     async with Session() as s:
-        return await _open_session(s, req, int(u["id"]), f"{u.get('first_name', '')} {u.get('last_name', '')}".strip())
+        if not _rozi(d) and not await T.get(s, int(u["id"])):
+            return {"ok": True, "status": "terms"}                  # hali hech narsa saqlanmadi: sahifa avval shartlarni ko'rsatadi
+        return await _open_session(s, req, int(u["id"]), f"{u.get('first_name', '')} {u.get('last_name', '')}".strip(), _rozi(d))
+
+
+async def terms(req, d, ses):
+    """Shartlar matni. Kirib turgan odam rozilik yuborsa, yozib qo'yiladi."""
+    if ses and _rozi(d):
+        async with Session() as s:
+            await T.agree(s, ses.tg_id, _rozi(d), "sayt")
+            await s.commit()
+    return {"ok": True, "v": T.VERSION, "date": T.UPDATED, "data": T.DATA, "sections": T.SECTIONS}
 
 
 async def logout(req, d, ses):
@@ -172,5 +198,6 @@ def add_routes(app: web.Application) -> None:
     app.router.add_post("/s/api/login/start", guard(login_start, rate=("login", 150, 600)))
     app.router.add_post("/s/api/login/poll", guard(login_poll))
     app.router.add_post("/s/api/login/init", guard(login_init, rate=("init", 600, 600)))
+    app.router.add_post("/s/api/terms", guard(terms))
     app.router.add_post("/s/api/logout", guard(logout))
     app.router.add_post("/s/api/erase", guard(erase, True))

@@ -36,6 +36,13 @@ class Ap(StatesGroup):
 
 # ---------- ariza (mehmon) ----------
 @router.message(F.text == K.B_APPLY)
+async def apply_button(m: Message, state: FSMContext) -> None:
+    from app.bot import terms
+    if await terms.needs(m.from_user.id):
+        return await terms.ask(m, "apply")
+    await apply_start(m, state)
+
+
 async def apply_start(m: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(Ap.name)
