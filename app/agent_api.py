@@ -237,6 +237,8 @@ def make_app(bot: Bot) -> web.Application:
     app.router.add_get("/agent/ping", lambda r: web.Response(text="ok"))
     from app.online_api import add_routes
     add_routes(app)                                       # online MOC mini-ilovasi
+    from app import site_api
+    site_api.add_routes(app)                              # ochiq veb-sayt: /
     return app
 
 
