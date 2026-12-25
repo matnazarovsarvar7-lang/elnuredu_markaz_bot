@@ -68,7 +68,7 @@ async def _plan(s) -> None:
     if not todo:
         return
     p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
-    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, {k: p.order[k] for k in todo})
+    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, {k: p.order.get(k, []) for k in todo})
     if "gm" in todo:
         for old, (sub, new) in MOVE.items():
             await s.execute(update(LearnQuestion).where(LearnQuestion.topic == old, LearnQuestion.sub == sub).values(topic=new))
@@ -154,7 +154,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             tr["sec"][-1]["topics"].append({"c": t.code, "t": t.title, "lesson": len(_lesson(t)),
                                             "ex": len(c.get("examples") or []), "q": cnt.get(t.code, 0)})
             tr["sec"][-1]["q"] += cnt.get(t.code, 0)
-        tracks = {k: tracks[k] for k in L.TRACKS if k in tracks}
+        tracks = {k: tracks.get(k, {"sec": []}) for k in L.TRACKS}         # rejasi yo'q yo'l ham ko'rinadi: «Tez orada»
         for k, tr in tracks.items():
             tr["name"], tr["sub"] = L.TRACKS[k]
             tr["level"] = sum(1 for x in tr["sec"] for t in x["topics"] if t["q"]) >= L.MIN_LEVEL

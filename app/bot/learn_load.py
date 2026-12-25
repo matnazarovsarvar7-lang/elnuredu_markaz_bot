@@ -55,7 +55,7 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
         miss = [name for name, ok in (("dars", c.get("lesson")), ("misol", c.get("examples")), ("video", c.get("video") or c.get("tgv")),
                                       ("PDF", c.get("pdf")), (f"savol {n}/20", n >= 20)) if not ok]
         out.setdefault(t.track, []).append((t, miss))
-    return {k: v for k, v in out.items() if v}
+    return out
 
 
 HELP = ("📚 <b>Saytga kontent yuklash</b>\n\n{st}\n\n<b>Shu yerga yuboring:</b>\n"
@@ -76,7 +76,7 @@ async def begin(m: Message, state: FSMContext) -> None:
         st = await status(s)
     rows = []
     for k, l in st.items():
-        rows.append(f"{L.TRACKS[k][0]}: {sum(not [x for x in miss if x not in ('video', 'PDF')] for _, miss in l)} / {len(l)} mavzu to'liq")
+        rows.append(f"{L.TRACKS[k][0]}: reja hali berilmagan" if not l else f"{L.TRACKS[k][0]}: {sum(not [x for x in miss if x not in ('video', 'PDF')] for _, miss in l)} / {len(l)} mavzu to'liq")
     await state.clear()
     await state.set_state(Kon.on)
     await m.answer(HELP.format(st="\n".join(rows)), reply_markup=KB)
@@ -95,6 +95,8 @@ async def info_cb(c: CallbackQuery) -> None:
                                         caption="Shu ko'rinishda to'ldiring. Bitta faylga istalgancha mavzu yozsa bo'ladi.")
         return
     for k, l in st.items():
+        if not l:
+            continue
         lines = [f"<code>{t.code}</code> {escape(t.title)}" + (f": {', '.join(miss)}" if what == "miss" else "")
                  for t, miss in l if miss or what == "codes"]
         lines = lines or ["Hammasi to'liq ✅"]
@@ -164,7 +166,7 @@ async def got_doc(m: Message, bot: Bot) -> None:
     async with Session() as s:
         if not await _boss(s, m.from_user.id):
             return
-        have = dict((await s.execute(select(LearnTopic.code, LearnTopic.title))).all())
+        have = dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.active))).all())
     low = name.lower()
     if (d.mime_type or "").startswith("video/") or low.endswith((".mp4", ".mov", ".mkv")):
         return await _media(m, "tgv", d.file_id, name, have)
@@ -212,7 +214,7 @@ async def got_video(m: Message) -> None:
     async with Session() as s:
         if not await _boss(s, m.from_user.id):
             return
-        have = dict((await s.execute(select(LearnTopic.code, LearnTopic.title))).all())
+        have = dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.active))).all())
     await _media(m, "tgv", m.video.file_id, m.video.file_name or "", have)
 
 
@@ -227,7 +229,7 @@ async def got_text(m: Message, state: FSMContext) -> None:
         st = await _boss(s, m.from_user.id)
         if not st:
             return
-        rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.code.in_(ok or {"-"})))).scalars()}
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active, LearnTopic.code.in_(ok or {"-"})))).scalars()}
         for c, t in rows.items():
             t.content = {**(t.content or {}), "video": ok[c]}
         if rows:

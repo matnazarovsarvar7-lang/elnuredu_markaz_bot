@@ -10,8 +10,8 @@ from pathlib import Path
 
 PASS = 70
 SEED = Path(__file__).resolve().parents[1] / "content" / "seed.json"
-TRACKS = {"m1": ("Matematika 1", "Prezident va ixtisoslashtirilgan maktablar"),
-          "m2": ("Matematika 2", "Algebra, 9–11-sinf va Milliy sertifikat"),
+TRACKS = {"m1": ("Matematika 1", "Kichik sinflar uchun"),
+          "m2": ("Matematika 2", "Asosiy matematika, 5-sinfdan yuqori"),
           "gm": ("Geometriya", "Planimetriya va stereometriya"),
           "fz": ("Fizika", "Mavzulashgan, Milliy sertifikat"),
           "bi": ("Biologiya", "Mavzulashgan, Milliy sertifikat")}
