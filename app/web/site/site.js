@@ -15,42 +15,63 @@ function mx(s) {
 }
 const $ = (s) => document.querySelector(s), view = $('#view'), dlg = $('#dlg');
 
-/* ---------- holat (ko'rsatuvda shu brauzerda; keyin serverda) ---------- */
-const KEY = 'elnur-sayt-1';
-let st = load();
-function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.prog) return {...structuredClone(START), ...v}; } catch (e) {} return structuredClone(START); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+const page = (h) => `<div class="w pg">${h}</div>`;
+
+/* ---------- server bilan aloqa ---------- */
+async function api(path, body = {}) {
+  let r; try { r = await fetch('/s/api/' + path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Elnur': '1'}, body: JSON.stringify(body)}); }
+  catch (e) { throw new Error('Internet aloqasini tekshiring va qayta urining.'); }
+  const d = await r.json().catch(() => ({error: 'Server javob bermadi. Birozdan keyin urining.'}));
+  if (!d.ok) { const e = new Error(d.error || 'Xatolik yuz berdi'); Object.assign(e, d); if (d.login && st.user) { st.user = null; } throw e; }
+  return d;
+}
+const tmp = {get(k) { try { return sessionStorage.getItem('elnur-' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { v ? sessionStorage.setItem('elnur-' + k, v) : sessionStorage.removeItem('elnur-' + k); } catch (e) {} }};
+
+/* ---------- holat: hammasi serverdan ---------- */
+let st = {user: null}, INFO = null; const TC = {};
+const slug = (code) => { const k = code.slice(0, 2), n = TRACKS[k]?.codes.indexOf(code) + 1; return n ? `${k}-${n}` : 'yol'; };
+const codeOf = (id) => { const [k, n] = id.split('-'); return TRACKS[k].codes[n - 1]; };
+async function refresh() {
+  const d = await api('me'), T = {};
+  for (const [k, t] of Object.entries(d.tracks)) { const l = t.sec.flatMap((s) => s.topics); T[k] = {...LOOK[k], name: t.name, sub: t.sub, level: t.level, sec: t.sec.map((s) => [s.name, s.topics.map((x) => x.t)]), secn: t.sec.map((s) => s.n), secq: t.sec.map((s) => s.q), codes: l.map((x) => x.c), topics: l}; }
+  TRACKS = T; st = {...d, prog: {}, opened: {}, secs: d.secs || {}};
+  for (const [c, v] of Object.entries(d.prog || {})) st.prog[slug(c)] = v;
+  for (const c of d.opened || []) st.opened[slug(c)] = 1;
+}
+const info = async () => INFO || (INFO = await api('info').catch(() => ({exams: [], subjects: [], bot: ''})));
+const topicData = async (id) => TC[id] || (TC[id] = await api('topic', {code: codeOf(id)}));
 
 /* ---------- o'quv yo'li hisobi ---------- */
 const list = (k) => TRACKS[k].sec.flatMap((s) => s[1]);
-const pr = (id) => (st.user && st.prog[id]) || [0, 0, 0, 0];
+const meta = (id) => { const [k, n] = id.split('-'); return TRACKS[k].topics[n - 1]; };
+const pr = (id) => st.prog[id] || [0, 0, 0, 0];
 const pct = (id) => { const p = pr(id); return Math.round(20 * p[0] + 20 * p[1] + 20 * p[2] + .4 * p[3]); };
 const passed = (id) => pr(id)[3] >= 70;
 const isOpen = (k, n) => n === 1 || passed(`${k}-${n - 1}`) || !!st.opened[`${k}-${n}`] || pct(`${k}-${n}`) > 0;
 const total = (k) => { const l = list(k); return Math.round(l.reduce((a, _, i) => a + pct(`${k}-${i + 1}`), 0) / l.length); };
 function current(k) { const n = list(k).length; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`) && isOpen(k, i)) return i; for (let i = 1; i <= n; i++) if (!passed(`${k}-${i}`)) return i; return n; }
 function place(k, n) { let a = 0; for (let i = 0; i < TRACKS[k].sec.length; i++) { const l = TRACKS[k].sec[i][1].length; if (n <= a + l) return {si: i, first: a + 1, name: TRACKS[k].sec[i][0]}; a += l; } }
-function setP(id, i, v) { const p = [...pr(id)]; p[i] = Math.max(p[i], v); st.prog[id] = p; save(); }
-const nextStep = (id) => { const p = pr(id); return p[0] < 1 ? ['dars', 'Tushuntirish'] : p[1] < 1 ? ['misol', 'Yechilgan misollar'] : p[2] < 1 ? ['mashq', 'Mashq'] : ['test', 'Mavzu testi']; };
+const STEPS = [['dars', 'Tushuntirish'], ['misol', 'Yechilgan misollar'], ['mashq', 'Mashq'], ['test', 'Mavzu testi']];
+function nextStep(id) { const p = pr(id), m = meta(id), has = [m.lesson, m.ex, m.q >= 10, m.q >= 10], full = [p[0] >= 1, p[1] >= 1, p[2] >= 1, p[3] >= 70];
+  const i = STEPS.findIndex((_, j) => has[j] && !full[j]); return STEPS[i < 0 ? (has[3] ? 3 : 0) : i]; }
 
 /* ---------- umumiy qismlar ---------- */
 const btn = (h, t, c = '', i = '') => `<a class="btn ${c}" href="#${h}">${i ? ic(i) : ''}${t}</a>`;
 const bar = (p) => `<div class="bar" role="img" aria-label="${p}%"><i style="width:${p}%"></i></div>`;
 const slot = (i, t, d, c = '') => `<div class="slot ${c}">${ic(i)}<div><b>${t}</b><span class="s">${d}</span></div></div>`;
 const crumb = (a) => `<nav class="crumb" aria-label="Yo'l">${a.map((x) => x[1] ? `<a href="#${x[1]}">${x[0]}</a>` : `<span>${x[0]}</span>`).join('<span aria-hidden="true">›</span>')}</nav>`;
-const page = (h) => `<div class="w pg">${h}</div>`;
 const MENU = [['yol', "O'quv yo'li"], ['imtihonlar', 'Imtihonlar'], ['kurslar', 'Kurslar'], ['attestatsiya', 'Attestatsiya'], ['markaz', 'Markaz haqida']];
 function shell(r) {
-  $('#top').innerHTML = `<div class="demo"><div class="w"><span>Ko'rsatuv: ichidagi ma'lumotlar namuna</span><a href="#reja">Hamma sahifalar</a></div></div>
+  $('#top').innerHTML = `<div class="demo"><div class="w"><span>Sinov davri: mavzular to'ldirilmoqda</span><a href="#reja">Hamma sahifalar</a></div></div>
   <div class="hd"><div class="w"><a class="logo" href="#bosh"><i>E</i>ELNUR EDU</a>
   <nav aria-label="Asosiy menyu">${MENU.map(([h, t]) => `<a href="#${h}" ${r === h || (h === 'yol' && TRACKS[r]) ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  <div class="r">${st.user ? `<a class="me" href="#kabinet"><i class="av" style="font-style:normal">${esc(st.user.ini)}</i><span>${esc(st.user.name)}</span></a>` : btn('kirish', 'Kirish', 'sm', 'user')}
+  <div class="r">${st.user ? `<a class="me" href="#kabinet"><i class="av" style="font-style:normal">${esc(st.user.ini)}</i><span>${esc(st.user.name.split(' ').slice(0, 2).join(' '))}</span></a>` : btn('kirish', 'Kirish', 'sm', 'user')}
   <button id="burger" aria-label="Menyu" aria-expanded="false">${ic('menu')}</button></div></div></div>`;
   $('#burger').onclick = (e) => { const o = $('.hd').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); };
   $('#foot').innerHTML = `<div class="w"><div><a class="logo" href="#bosh" style="color:#fff"><i>E</i>ELNUR EDU</a><p>O'quv markazi va onlayn tayyorgarlik.</p></div>
   <div><b>O'rganish</b>${Object.keys(TRACKS).map((k) => `<a href="#${k}">${TRACKS[k].name}</a>`).join('')}</div>
   <div><b>Markaz</b><a href="#kurslar">Kurslar</a><a href="#ariza">Kursga yozilish</a><a href="#markaz">Manzil va aloqa</a><a href="#sertifikat">Sertifikatni tekshirish</a></div>
-  <div><b>Muhim</b><a href="#namuna">5 ta namuna savol</a><a href="#maxfiylik">Maxfiylik</a><a href="#reja">Hamma sahifalar</a></div></div>`;
+  <div><b>Muhim</b>${st.sample ? '<a href="#namuna">Namuna savollar</a>' : ''}<a href="#maxfiylik">Maxfiylik</a><a href="#reja">Hamma sahifalar</a></div></div>`;
 }
 function ask(t, d, acts) {
   dlg.innerHTML = `<h3 id="dlgt">${t}</h3><p style="margin:10px 0 20px">${d}</p><div class="gr" style="gap:10px">${acts.map((a, i) => `<button class="btn ${a[2] || ''}" data-i="${i}">${a[0]}</button>`).join('')}</div>`;
@@ -58,7 +79,8 @@ function ask(t, d, acts) {
   dlg.showModal();
 }
 const go = (h) => { if (location.hash === '#' + h) route(); else location.hash = h; };
-function need(h) { if (st.user) return true; st.back = h; save(); location.replace('#kirish'); return false; }
+const sorry = (e) => ask('Bajarilmadi', esc(e.message), [['Yaxshi', null]]);
+function need(h) { if (st.user) return true; tmp.set('back', h); location.replace('#kirish'); return false; }
 
 /* ---------- bosh sahifa ---------- */
 const HERO = (() => {
@@ -74,29 +96,31 @@ const HERO = (() => {
   ${L.map((t, i) => `<g transform="translate(24 ${72 + i * 29})"><circle cx="9" cy="-5" r="10" fill="${i < 2 ? '#1F6B4A' : i === 2 ? '#E9A23B' : '#EDE5D6'}"/>${i < 2 ? '<path d="M4.500 -5l3.500 3.500 6-7" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>' : ''}<text x="32" y="1" style="font:600 17px Inter,sans-serif" fill="#0E2A47">${t}</text><text x="188" y="1" text-anchor="end" style="font:500 16px Inter,sans-serif" fill="#55657A">${i === 3 ? 40 : 20}%</text></g>`).join('')}</g></svg>`;
 })();
 const subCard = (k) => { const t = TRACKS[k], p = st.user ? total(k) : 0;
-  return `<a class="sub ${k}" href="#${k}">${MOTIF[k]}<h3>${t.name}</h3><p>${t.sub}</p><span class="big">${p ? p + '%' : list(k).length + ' mavzu'}</span><span class="btn sm">${p ? 'Davom etish' : "Yo'lni ko'rish"}${ic('arrow')}</span></a>`; };
-const examRow = (e) => `<div class="li" style="flex-wrap:wrap"><div class="x" style="min-width:210px"><b>${e.name}</b><small>${e.when} · ${e.n} savol, ${e.min} daqiqa</small></div><b class="nw">${e.price}</b>${st.exam === e.id ? '<span class="tag k">Yozilgansiz</span>' : `<button class="btn o sm" data-exam="${e.id}">Yozilish</button>`}</div>`;
+  return `<a class="sub ${k}" href="#${k}">${MOTIF[k]}<h3>${esc(t.name)}</h3><p>${esc(t.sub)}</p><span class="big">${p ? p + '%' : list(k).length + ' mavzu'}</span><span class="btn sm">${p ? 'Davom etish' : "Yo'lni ko'rish"}${ic('arrow')}</span></a>`; };
+const som = (n) => n ? String(n).replace(/\B(?=(\d{3})+$)/g, ' ') + " so'm" : 'Bepul';
+const examRow = (e) => `<div class="li" style="flex-wrap:wrap"><div class="x" style="min-width:210px"><b>${esc(e.t)}</b><small>${e.when} · ${e.n} savol, ${e.min} daqiqa</small></div><b class="nw">${som(e.price)}</b>${e.link ? `<a class="btn o sm" href="${esc(e.link)}" target="_blank" rel="noopener">Botda yozilish</a>` : ''}</div>`;
+const exams = (l) => l.length ? `<div class="card">${l.map(examRow).join('')}</div>` : slot('clock', "Hozircha e'lon qilingan imtihon yo'q", "Yangi imtihon e'lon qilinsa, shu yerda chiqadi");
 const V = {};
-V.bosh = () => `<section class="hero"><div class="w"><div><h1>Imtihonga qadam-qadam tayyorlaning</h1><p>Matematika, fizika va biologiya mavzulari tartib bilan. Bir mavzuni tushunasiz, keyin keyingisi ochiladi.</p>
-  <div class="row">${btn('yol', "Yo'lni boshlash", 'g', 'play')}${btn('namuna', "5 ta savolni sinab ko'rish", 't')}</div></div>${HERO}</div></section>
+V.bosh = async () => { const I = await info(); return `<section class="hero"><div class="w"><div><h1>Imtihonga qadam-qadam tayyorlaning</h1><p>Matematika, fizika va biologiya mavzulari tartib bilan. Bir mavzuni tushunasiz, keyin keyingisi ochiladi.</p>
+  <div class="row">${btn('yol', st.user ? 'Davom etish' : "Yo'lni boshlash", 'g', 'play')}${st.sample ? btn('namuna', "Savollarni sinab ko'rish", 't') : ''}</div></div>${HERO}</div></section>
   <section class="w band"><div class="row sb" style="margin-bottom:22px"><h2>Yo'lingizni tanlang</h2><button class="lk" data-go="daraja">Darajamni aniqlash</button></div><div class="gr g2">${Object.keys(TRACKS).map(subCard).join('')}</div></section>
   <section style="background:var(--soft)"><div class="w band"><h2 style="margin-bottom:30px">Bir mavzu qanday o'tadi</h2><div class="steps">${[['book', 'Dars', "Qisqa tushuntirish, video va PDF."], ['list', 'Yechilgan misol', "Har qadami alohida yozilgan."], ['target', 'Mashq', "10 savol. Xato bo'lsa, sababi darrov chiqadi."], ['file', 'Mavzu testi', "10 savol. 70% dan o'tsangiz, keyingi mavzu ochiladi."]].map((x) => `<div><div class="ic">${ic(x[0])}</div><h3>${x[1]}</h3><p class="m" style="margin-top:6px">${x[2]}</p></div>`).join('')}</div></div></section>
-  <section class="w band side"><div><div class="row sb" style="margin-bottom:16px"><h2>Yaqin imtihonlar</h2><a class="lk" href="#imtihonlar">Hammasi</a></div><div class="card">${EXAMS.map(examRow).join('')}</div></div>
-  <div class="card n st0"><h3>Markazda o'qimoqchimisiz?</h3><p class="m">Ariza qoldiring, administrator o'zi bog'lanadi.</p>${btn('ariza', 'Kursga yozilish', 'g full')}</div></section>`;
+  <section class="w band side"><div><div class="row sb" style="margin-bottom:16px"><h2>Yaqin imtihonlar</h2><a class="lk" href="#imtihonlar">Hammasi</a></div>${exams(I.exams.slice(0, 3))}</div>
+  <div class="card n st0"><h3>Markazda o'qimoqchimisiz?</h3><p class="m">Ariza qoldiring, administrator o'zi bog'lanadi.</p>${btn('ariza', 'Kursga yozilish', 'g full')}</div></section>`; };
 
 /* ---------- yo'l ---------- */
 V.yol = () => page(`<h1>Qaysi yo'ldan boshlaysiz?</h1><p class="m" style="margin:10px 0 26px">Har fan oddiydan murakkabga qarab boradi.</p><div class="gr g2">${Object.keys(TRACKS).map(subCard).join('')}</div>
-  <div class="card row" style="margin-top:18px">${ic('target')}<div style="flex:1;min-width:220px"><b>Qayerdan boshlashni bilmaysizmi?</b><div class="m s">8 ta savol sizga mos mavzuni ko'rsatadi</div></div>${btn('daraja', 'Darajamni aniqlash', 'o')}</div>
+  <div class="card row" style="margin-top:18px">${ic('target')}<div style="flex:1;min-width:220px"><b>Qayerdan boshlashni bilmaysizmi?</b><div class="m s">Qisqa sinov sizga mos mavzuni ko'rsatadi</div></div>${btn('daraja', 'Darajamni aniqlash', 'o')}</div>
   <h2 style="margin:clamp(40px,5vw,64px) 0 8px">Ish rejasi</h2><p class="m" style="margin-bottom:22px">Haftasiga bitta mavzu, uch kun 30 daqiqadan. Kenglik haftalar sonini bildiradi. Tezroq o'tgan kutmaydi.</p>
-  <div class="gantt">${Object.entries(TRACKS).map(([k, t]) => { let a = 1; return `<div><h3>${t.name}</h3><span class="m s">${list(k).length} hafta</span></div><div class="t">${t.sec.map(([n, l], i) => { const h = `<a href="#${k}" style="grid-column:${a}/span ${l.length};background:${i % 2 ? t.alt : t.color};${t.dark ? 'color:#0E2A47' : ''}">${n}<small>${l.length > 1 ? l.length + ' mavzu' : '1'}</small></a>`; a += l.length; return h; }).join('')}</div>`; }).join('')}</div>`);
+  <div class="gantt">${Object.entries(TRACKS).map(([k, t]) => { let a = 1; return `<div><h3>${esc(t.name)}</h3><span class="m s">${list(k).length} hafta</span></div><div class="t">${t.sec.map(([n, l], i) => { const h = `<a href="#${k}" style="grid-column:${a}/span ${l.length};background:${i % 2 ? t.alt : t.color};${t.dark ? 'color:#0E2A47' : ''}">${esc(n)}<small>${l.length > 1 ? l.length + ' mavzu' : '1'}</small></a>`; a += l.length; return h; }).join('')}</div>`; }).join('')}</div>`);
 
 function todayCard(k) { const n = current(k), id = `${k}-${n}`, s = nextStep(id), l = list(k), p = pr(id);
   return `<div class="card n"><span class="m s">Bugungi qadam</span><h3 style="margin:6px 0">${esc(l[n - 1])}</h3><p class="m" style="margin-bottom:16px">${s[0] === 'mashq' && p[2] ? `Mashqda ${Math.round(10 - p[2] * 10)} ta savol qoldi, keyin mavzu testi.` : 'Keyingi ish: ' + s[1].toLowerCase() + '.'}</p>${btn(id, st.user && total(k) ? 'Davom etish' : 'Boshlash', 'g full', 'play')}</div>`; }
-const WEEK = [10, 0, 20, 0, 10, 10, 0], DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
-const weekCard = () => `<div class="card"><div class="row sb"><b>Bu hafta</b><a class="lk s" href="#tahlil">Tahlil</a></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center" class="s">${WEEK.map((x, i) => `<div><div style="height:34px;border-radius:9px;display:grid;place-items:center;background:${x ? 'var(--ok)' : 'var(--soft)'};color:var(--card)">${x ? ic('check') : ''}</div>${DAYS[i]}</div>`).join('')}</div></div>`;
+const DAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+const weekCard = () => `<div class="card"><div class="row sb"><b>Bu hafta</b><a class="lk s" href="#tahlil">Tahlil</a></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center" class="s">${st.week.days.map((x, i) => `<div><div style="height:34px;border-radius:9px;display:grid;place-items:center;background:${x ? 'var(--ok)' : 'var(--soft)'};color:var(--card);${i === st.week.today ? 'outline:2px solid var(--gold);outline-offset:1px' : ''}">${x ? ic('check') : ''}</div>${DAYS[i]}</div>`).join('')}</div></div>`;
 function vMap(k) {
-  const t = TRACKS[k], p = total(k), weak = list(k).map((x, i) => [x, `${k}-${i + 1}`]).filter(([, id]) => passed(id) && pr(id)[3] <= 80).slice(0, 2);
-  return page(`${crumb([["O'quv yo'li", 'yol'], [t.name]])}<div class="row sb" style="margin:6px 0 20px"><div><h1 style="font-size:clamp(29px,3.6vw,42px)">${t.name}</h1><p class="m">${t.sub}</p></div><div class="row" style="flex:0 1 260px"><div style="flex:1">${bar(p)}</div><b class="f" style="font-size:27px">${p}%</b></div></div>
+  const t = TRACKS[k], p = total(k), weak = list(k).map((x, i) => [x, `${k}-${i + 1}`]).filter(([, id]) => pr(id)[3] && pr(id)[3] <= 80).slice(0, 2);
+  return page(`${crumb([["O'quv yo'li", 'yol'], [esc(t.name)]])}<div class="row sb" style="margin:6px 0 20px"><div><h1 style="font-size:clamp(29px,3.6vw,42px)">${esc(t.name)}</h1><p class="m">${esc(t.sub)}</p></div><div class="row" style="flex:0 1 260px"><div style="flex:1">${bar(p)}</div><b class="f" style="font-size:27px">${p}%</b></div></div>
   <div class="side"><div id="maps" data-k="${k}"></div><aside class="gr">${todayCard(k)}${st.user ? weekCard() : `<div class="card"><b>Natija saqlansin desangiz</b><p class="m s" style="margin:6px 0 14px">Telegram orqali kiring. Parol kerak emas.</p>${btn('kirish', 'Kirish', 'o full')}</div>`}
   ${weak.length ? `<div class="card"><b>Qaytarish kerak</b><div style="margin-top:14px">${weak.map(([x, id]) => `<div class="li"><div class="x"><b>${esc(x)}</b><small>testda ${pr(id)[3]}%</small></div><a class="btn o sm" href="#${id}-mashq">Mashq</a></div>`).join('')}</div></div>` : ''}</aside></div>`);
 }
@@ -104,202 +128,228 @@ function drawMaps() {
   const box = $('#maps'); if (!box) return; const k = box.dataset.k, W = box.clientWidth - 2; let first = 1;
   box.innerHTML = TRACKS[k].sec.map(([name, l], si) => {
     const cur = current(k), state = l.map((_, i) => { const n = first + i, id = `${k}-${n}`; return {pct: pct(id), cls: passed(id) ? 'd' : n === cur ? 'a' : ''}; });
-    state.sec = st.user ? st.secs[`${k}-${si + 1}`] : null;
-    const all = state.every((s) => s.cls === 'd'), h = `<section class="sec"><header><h3>${si + 1}. ${name}</h3><span>${all ? 'tugadi' : state.some((s) => s.cls === 'a') ? 'hozir shu yerdasiz' : l.length + ' mavzu'}</span></header>${drawSection(k, si, first, l, W, state)}</section>`;
+    state.sec = st.secs[`${k}:${TRACKS[k].secn[si]}`];
+    const all = state.every((s) => s.cls === 'd'), h = `<section class="sec"><header><h3>${si + 1}. ${esc(name)}</h3><span>${all ? 'tugadi' : state.some((s) => s.cls === 'a') ? 'hozir shu yerdasiz' : l.length + ' mavzu'}</span></header>${drawSection(k, si, first, l, W, state)}</section>`;
     first += l.length; return h; }).join('');
 }
 
 /* ---------- mavzu ---------- */
-function vTopic(k, n) {
-  const id = `${k}-${n}`, l = list(k), pl = place(k, n), p = pr(id), C = CONTENT[id], nx = nextStep(id);
-  const rows = [['dars', 'Tushuntirish', C ? `${C.lesson.length} ekran, video va PDF` : 'Matn, video va PDF', 'book', p[0]], ['misol', 'Yechilgan misollar', C ? `${C.examples.length} misol, har qadami bilan` : 'Qadamlari yozilgan misollar', 'list', p[1]],
-    ['mashq', 'Mashq', p[2] && p[2] < 1 ? `10 savoldan ${Math.round(p[2] * 10)} tasi bajarildi` : '10 savol, izohi darrov chiqadi', 'target', p[2]], ['test', 'Mavzu testi', p[3] ? `Eng yaxshi natija ${p[3]}%` : "10 savol, o'tish chegarasi 70%", 'file', p[3] >= 70 ? 1 : p[3] / 100]];
-  return page(`${crumb([[TRACKS[k].name, k], [`${pl.si + 1}-bo'lim, ${pl.name}`, k]])}<div class="row sb" style="margin:4px 0 24px"><h1 style="font-size:clamp(28px,3.6vw,42px)">${n}. ${esc(l[n - 1])}</h1><div class="row"><span class="m s">Mavzu bajarildi</span><b class="f" style="font-size:30px">${pct(id)}%</b></div></div>
+async function vTopic(k, n) {
+  const id = `${k}-${n}`, l = list(k), pl = place(k, n), p = pr(id), m = meta(id), nx = nextStep(id), C = await topicData(id), bad = (C.mistakes || []).length;
+  const rows = [['dars', 'Tushuntirish', m.lesson ? `${m.lesson} ekran` : "Tez orada to'ldiriladi", 'book', p[0]], ['misol', 'Yechilgan misollar', m.ex ? `${m.ex} misol, har qadami bilan` : "Tez orada to'ldiriladi", 'list', p[1]],
+    ['mashq', 'Mashq', m.q < 10 ? "Tez orada to'ldiriladi" : p[2] && p[2] < 1 ? `10 savoldan ${Math.round(p[2] * 10)} tasi bajarildi` : '10 savol, izohi darrov chiqadi', 'target', p[2]], ['test', 'Mavzu testi', m.q < 10 ? "Tez orada to'ldiriladi" : p[3] ? `Eng yaxshi natija ${p[3]}%` : "10 savol, o'tish chegarasi 70%", 'file', p[3] >= 70 ? 1 : p[3] / 100]];
+  return page(`${crumb([[esc(TRACKS[k].name), k], [`${pl.si + 1}-bo'lim, ${esc(pl.name)}`, k]])}<div class="row sb" style="margin:4px 0 24px"><h1 style="font-size:clamp(28px,3.6vw,42px)">${n}. ${esc(l[n - 1])}</h1><div class="row"><span class="m s">Mavzu bajarildi</span><b class="f" style="font-size:30px">${pct(id)}%</b></div></div>
   <div class="side"><div>${rows.map(([h, t, d, i, v]) => { const a = nx[0] === h && v < 1; return `<div class="stp ${v >= 1 ? 'd' : a ? 'a' : ''}"><div class="o">${ic(v >= 1 ? 'check' : i)}</div><a class="card ${a ? 'n' : ''}" href="#${id}-${h}"><div><h3>${t}</h3><p class="m s">${d}</p>${a && v ? `<div style="margin-top:10px">${bar(Math.round(v * 100))}</div>` : ''}</div>${a ? `<span class="btn g sm">${v ? 'Davom etish' : 'Boshlash'}</span>` : v >= 1 ? `<b>${h === 'test' ? p[3] + '%' : '100%'}</b>` : ic('arrow')}</a></div>`; }).join('')}
   <div class="row sb" style="margin-top:22px">${n > 1 ? `<a class="lk" href="#${k}-${n - 1}">${ic('back')}Oldingi mavzu</a>` : '<span></span>'}${n < l.length ? `<a class="lk" href="#${k}-${n + 1}" data-topic="${k}-${n + 1}">Keyingi mavzu${ic('arrow')}</a>` : ''}</div></div>
-  <aside class="gr">${C ? `<div class="card"><b>Shu mavzuda o'rganasiz</b><ul style="margin:10px 0 0;padding-left:20px">${C.goals.map((x) => `<li style="margin:5px 0">${x}</li>`).join('')}</ul></div>` : slot('book', 'Mavzu rejasi', "O'rganiladigan qoidalar ro'yxati shu yerda turadi")}
-  ${mistakes(id) ? `<div class="card y"><b>Mashqdagi xatolaringiz</b><p class="s" style="margin:6px 0 14px">${mistakes(id)} ta savolda xato bor. Testdan oldin qaytaring.</p><a class="btn o sm" href="#${id}-xato">Xatolarni ko'rish</a></div>` : ''}
+  <aside class="gr">${C.goals.length ? `<div class="card"><b>Shu mavzuda o'rganasiz</b><ul style="margin:10px 0 0;padding-left:20px">${C.goals.map((x) => `<li style="margin:5px 0">${esc(x)}</li>`).join('')}</ul></div>` : slot('book', 'Mavzu rejasi', "O'rganiladigan qoidalar ro'yxati shu yerda turadi")}
+  ${bad ? `<div class="card y"><b>Mashqdagi xatolaringiz</b><p class="s" style="margin:6px 0 14px">${bad} ta savolda xato bor. Testdan oldin qaytaring.</p><a class="btn o sm" href="#${id}-xato">Xatolarni ko'rish</a></div>` : ''}
   <div class="card s"><b>Foiz qanday chiqadi</b><div class="row sb" style="margin-top:8px"><span class="m">Dars, misol, mashq</span><b>20% dan</b></div><div class="row sb"><span class="m">Mavzu testi</span><b>40%</b></div></div></aside></div>`);
 }
-const mistakes = (id) => { const r = st.user && st.run[id + '-mashq'], C = CONTENT[id]; return r && C ? r.ans.filter((a, i) => a != null && a !== C.practice[i].a).length : 0; };
-
 const runTop = (back, t, i, n) => `<div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><a class="x44" href="#${back}" aria-label="Yopish">${ic('x')}</a><b style="flex:1">${t}</b><span class="m nw">${i} / ${n}</span></div><div class="segs" style="margin-bottom:26px" aria-hidden="true">${Array.from({length: n}, (_, j) => `<i class="${j < i ? 'y' : ''}"></i>`).join('')}</div>`;
-const empty = (id, h, t) => { const [k, n] = id.split('-'); return page(`<div class="run">${crumb([[TRACKS[k].name, k], [esc(list(k)[n - 1]), id], [t]])}<h1 style="font-size:clamp(28px,3.4vw,40px);margin:4px 0 20px">${t}</h1><div class="gr">
-  ${h === 'dars' ? slot('video', "Video dars o'rni", 'Ustoz videosi shu oynada ochiladi', 'v') + slot('book', "Dars matni o'rni", 'Qoida, chizma va formula, har ekranda bitta fikr') + slot('pdf', "PDF konspekt o'rni", "Ochish va yuklab olish tugmasi bilan")
-    : h === 'misol' ? [1, 2, 3].map((i) => slot('list', `${i}-misol o'rni`, 'Shart, qadamlar, javob va tekshiruv')).join('') : slot(h === 'mashq' ? 'target' : 'file', 'Savollar hali yuklanmagan', "Har mavzuga 30 ta savol: 15 oson, 9 o'rta, 6 qiyin")}
-  <div class="card y"><b>To'ldirilgani qanday ko'rinadi?</b><p style="margin:6px 0 14px">«Tenglama va sistemalar» mavzusi namuna uchun to'ldirilgan.</p>${btn('m2-6-' + h, "Namunani ko'rish")}</div></div></div>`); };
+function empty(id, h, t) { const [k, n] = id.split('-'), full = Object.keys(TRACKS).flatMap((x) => TRACKS[x].codes.map((c, i) => `${x}-${i + 1}`)).find((x) => { const m = meta(x); return h === 'dars' ? m.lesson : h === 'misol' ? m.ex : m.q >= 10; });
+  return page(`<div class="run">${crumb([[esc(TRACKS[k].name), k], [esc(list(k)[n - 1]), id], [t]])}<h1 style="font-size:clamp(28px,3.4vw,40px);margin:4px 0 20px">${t}</h1><div class="gr">
+  ${h === 'dars' ? slot('video', 'Video dars', 'Tez orada', 'v') + slot('book', "Dars matni", 'Qoida, chizma va formula. Tez orada') + slot('pdf', "PDF konspekt", "Tez orada")
+    : h === 'misol' ? slot('list', 'Yechilgan misollar', 'Shart, qadamlar, javob va tekshiruv. Tez orada') : slot(h === 'mashq' ? 'target' : 'file', 'Savollar hali yuklanmagan', "Bu mavzu savollari tez orada qo'shiladi")}
+  ${full ? `<div class="card y"><b>Tayyor mavzuni ko'ring</b><p style="margin:6px 0 14px">«${esc(meta(full).t)}» mavzusi to'ldirilgan.</p>${btn(full + '-' + h, "Ochib ko'rish")}</div>` : ''}</div></div>`); }
 let step = 0;
-function vLesson(id) {
-  const C = CONTENT[id]; if (!C) return empty(id, 'dars', 'Tushuntirish'); const n = C.lesson.length; step = Math.min(step, n - 1); const s = C.lesson[step];
-  return page(`<div class="run">${runTop(id, 'Tushuntirish', step + 1, n)}<div class="gr"><div><h1 style="font-size:clamp(28px,3.6vw,40px)">${s.h}</h1><p style="margin-top:10px;font-size:18px">${s.p}</p></div>${step === 0 ? slot('video', "Video dars o'rni", 'Ustoz videosi shu oynada ochiladi', 'v') : ''}${s.fig ? `<div class="fig">${s.fig}</div>` : ''}<div class="form">${s.f.map((x) => `<div>${mx(x)}</div>`).join('')}</div><p>${mx(s.n)}</p>${step === n - 1 ? slot('pdf', "PDF konspekt o'rni", 'Mavzu qisqacha, chop etish uchun') : ''}
-  <div class="row sb">${step ? '<button class="btn o" data-step="-1">Orqaga</button>' : '<span></span>'}<button class="btn" data-step="1" data-of="${n}" data-end="${id}|0|misol">${step === n - 1 ? 'Tushundim, misollarga' : 'Tushundim, keyingisi'}</button></div></div></div>`);
+async function vLesson(id) {
+  if (!meta(id).lesson) return empty(id, 'dars', 'Tushuntirish'); const C = await topicData(id), n = C.lesson.length; step = Math.min(step, n - 1); const s = C.lesson[step];
+  const vid = /^[\w-]{11}$/.test(C.video) ? `<iframe style="width:100%;aspect-ratio:16/9;border:0;border-radius:18px" src="https://www.youtube-nocookie.com/embed/${C.video}" title="Video dars" allowfullscreen loading="lazy"></iframe>` : slot('video', 'Video dars', 'Tez orada', 'v');
+  return page(`<div class="run">${runTop(id, 'Tushuntirish', step + 1, n)}<div class="gr"><div><h1 style="font-size:clamp(28px,3.6vw,40px)">${esc(s.h)}</h1><p style="margin-top:10px;font-size:18px">${mx(s.p)}</p></div>${step === 0 ? vid : ''}${s.fig ? `<div class="fig">${s.fig}</div>` : ''}${s.f?.length ? `<div class="form">${s.f.map((x) => `<div>${mx(x)}</div>`).join('')}</div>` : ''}${s.n ? `<p>${mx(s.n)}</p>` : ''}${step === n - 1 ? slot('pdf', 'PDF konspekt', 'Tez orada') : ''}
+  <div class="row sb">${step ? '<button class="btn o" data-step="-1">Orqaga</button>' : '<span></span>'}<button class="btn" data-step="1" data-of="${n}" data-end="${id}|dars|misol">${step === n - 1 ? 'Tushundim, misollarga' : 'Tushundim, keyingisi'}</button></div></div></div>`);
 }
-function vExample(id) {
-  const C = CONTENT[id]; if (!C) return empty(id, 'misol', 'Yechilgan misollar'); const n = C.examples.length; step = Math.min(step, n - 1); const s = C.examples[step];
-  return page(`<div class="run">${runTop(id, 'Yechilgan misol', step + 1, n)}<p class="m">${s.d}</p><p class="f" style="font-size:31px;margin:6px 0 22px;line-height:1.4">${mx(s.q)}</p>${s.st.map((x, i) => `<div class="card ${i === s.st.length - 1 ? 'k' : ''}" style="display:flex;gap:16px;align-items:center;margin-top:12px;padding:16px 18px"><i class="av" style="font-style:normal;${i === s.st.length - 1 ? 'background:var(--ok);color:var(--card)' : 'background:var(--warnb);color:var(--warn)'}">${i + 1}</i><div><span class="m s">${x[0]}</span><div class="f" style="font-size:20px;line-height:1.4">${mx(x[1])}</div></div></div>`).join('')}<p style="margin:18px 0 24px"><b>Tekshiruv:</b> ${mx(s.c)}</p>
-  <div class="row sb">${step ? '<button class="btn o" data-step="-1">Orqaga</button>' : '<span></span>'}<button class="btn" data-step="1" data-of="${n}" data-end="${id}|1|mashq">${step === n - 1 ? "O'zim yechib ko'raman" : 'Keyingi misol'}</button></div></div>`);
+async function vExample(id) {
+  if (!meta(id).ex) return empty(id, 'misol', 'Yechilgan misollar'); const C = await topicData(id), n = C.examples.length; step = Math.min(step, n - 1); const s = C.examples[step];
+  return page(`<div class="run">${runTop(id, 'Yechilgan misol', step + 1, n)}<p class="m">${mx(s.d)}</p><p class="f" style="font-size:31px;margin:6px 0 22px;line-height:1.4">${mx(s.q)}</p>${s.st.map((x, i) => `<div class="card ${i === s.st.length - 1 ? 'k' : ''}" style="display:flex;gap:16px;align-items:center;margin-top:12px;padding:16px 18px"><i class="av" style="font-style:normal;${i === s.st.length - 1 ? 'background:var(--ok);color:var(--card)' : 'background:var(--warnb);color:var(--warn)'}">${i + 1}</i><div><span class="m s">${mx(x[0])}</span><div class="f" style="font-size:20px;line-height:1.4">${mx(x[1])}</div></div></div>`).join('')}${s.c ? `<p style="margin:18px 0 0"><b>Tekshiruv:</b> ${mx(s.c)}</p>` : ''}
+  <div class="row sb" style="margin-top:24px">${step ? '<button class="btn o" data-step="-1">Orqaga</button>' : '<span></span>'}<button class="btn" data-step="1" data-of="${n}" data-end="${id}|misol|mashq">${step === n - 1 ? "O'zim yechib ko'raman" : 'Keyingi misol'}</button></div></div>`);
 }
+async function vMist(id) { const [k, n] = id.split('-'), b = (await topicData(id)).mistakes || []; if (!b.length) { location.replace('#' + id); return ''; }
+  return page(`<div class="run">${crumb([[esc(TRACKS[k].name), k], [esc(list(k)[n - 1]), id], ['Xatolar']])}<h1 style="margin:4px 0 8px">Mashqdagi xatolar</h1>${review(b)}<div style="margin-top:20px">${btn(id + '-mashq', 'Mashqqa qaytish')}</div></div>`); }
 
-/* ---------- savollar: mashq, test, nazorat, daraja, namuna, imtihon ---------- */
+/* ---------- savollar: mashq, test, nazorat, daraja, namuna, variant ---------- */
 const L4 = 'ABCDE';
 let Q = null;
-function runQ(o) { // o: key, qs, back, title, live (javob darrov ochiladi), done(ans)
-  Q = o; Q.r = st.run[o.key] || {i: 0, ans: []}; if (Q.r.i >= o.qs.length) Q.r = {i: 0, ans: []}; return qHtml();
+async function runQ(kind, ref, back, title) { // null: savollar hali yo'q
+  const r = await api('run/start', {kind, ref, run: tmp.get('run')}); if (r.empty) return null;
+  if (!st.user) tmp.set('run', r.run);
+  let i = r.qs.findIndex((q) => q.m == null); if (i < 0) i = r.qs.length - 1;
+  Q = {...r, back, title, i, end: r.left == null ? 0 : Date.now() + r.left * 1000}; Q.qs.forEach((q) => q.sent = q.m != null); return kind === 'variant' ? exHtml() : qHtml();
 }
-const optHtml = (q, a, open, i) => q.o.map((t, j) => { const c = open ? (j === q.a ? 'k' : j === a ? 'b' : '') : ''; return `<button class="op ${c}" data-op="${j}" aria-pressed="${!open && a === j}" ${open ? 'disabled' : ''}><i>${L4[j]}</i><span>${mx(t)}</span>${open && j === q.a ? ic('check') : open && j === a ? ic('x') : ''}</button>`; }).join('');
-const why = (q, a) => `<div class="card ${a === q.a ? 'k' : 'y'}" style="margin-top:16px" role="status"><b>${a === q.a ? "To'g'ri" : "Xato qayerda?"}</b><p style="margin-top:6px">${mx(q.s)}</p></div>`;
+const optHtml = (q, open) => q.o.map((t, j) => { const c = open ? (j === q.a ? 'k' : j === q.m ? 'b' : '') : ''; return `<button class="op ${c}" data-op="${j}" aria-pressed="${!open && q.m === j}" ${open ? 'disabled' : ''}><i>${L4[j]}</i><span>${mx(t)}</span>${open && j === q.a ? ic('check') : open && j === q.m ? ic('x') : ''}</button>`; }).join('');
+const why = (q) => `<div class="card ${q.m === q.a ? 'k' : 'y'}" style="margin-top:16px" role="status"><b>${q.m === q.a ? "To'g'ri" : q.m == null ? 'Javob berilmagan' : 'Xato qayerda?'}</b><p style="margin-top:6px">${mx(q.s)}</p></div>`;
 function qHtml() {
-  const {qs, r, live} = Q, i = r.i, q = qs[i], a = r.ans[i], open = live && a != null, last = i === qs.length - 1;
-  return page(`<div class="run">${runTop(Q.back, Q.title, i + 1, qs.length)}${q.fig ? `<div class="fig" style="margin-bottom:18px">${q.fig}</div>` : ''}<p class="q" style="margin-bottom:20px">${mx(q.q)}</p>${optHtml(q, a, open)}${open ? why(q, a) : ''}
-  <div class="row sb" style="margin-top:22px">${!live && i ? '<button class="btn o" data-q="-1">Oldingi</button>' : `<span class="m s">${live ? 'Javob tanlang, izohi darrov chiqadi' : 'Yechimlar test oxirida ochiladi'}</span>`}<button class="btn" data-q="1" ${a == null ? 'disabled' : ''}>${last ? (live ? 'Tugatish' : 'Testni topshirish') : 'Keyingi savol'}</button></div></div>`);
+  const {qs, live, i} = Q, q = qs[i], open = live && q.a != null, last = i === qs.length - 1;
+  return page(`<div class="run">${runTop(Q.back, Q.title, i + 1, qs.length)}${q.fig ? `<div class="fig" style="margin-bottom:18px">${q.fig}</div>` : ''}<p class="q" style="margin-bottom:20px">${mx(q.q)}</p>${optHtml(q, open)}${open ? why(q) : ''}
+  <div class="row sb" style="margin-top:22px">${!live && i ? '<button class="btn o" data-q="-1">Oldingi</button>' : `<span class="m s">${live ? 'Javob tanlang, izohi darrov chiqadi' : 'Yechimlar test oxirida ochiladi'}</span>`}<button class="btn" data-q="1" ${(live ? q.a : q.m) == null ? 'disabled' : ''}>${last ? (live ? 'Tugatish' : 'Testni topshirish') : 'Keyingi savol'}</button></div></div>`);
 }
-function keep() { if (Q.nosave) return; st.run[Q.key] = Q.r; save(); }
-const score = (qs, ans) => qs.filter((q, i) => ans[i] === q.a).length;
-function weakOf(qs, ans) { const m = {}; qs.forEach((q, i) => { if (ans[i] !== q.a) m[q.t] = (m[q.t] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); }
+async function answer(j) {
+  const R = Q, i = R.i, q = R.qs[i]; if (R.busy) return; q.m = j; q.sent = false; const y = scrollY, put = () => { if (Q !== R) return; view.innerHTML = R.kind === 'variant' ? exHtml() : qHtml(); clock(); scrollTo(0, y); view.querySelector('[data-q="1"]:not([disabled])')?.focus({preventScroll: true}); };
+  if (!R.live) put(); else R.busy = true;
+  try { const r = await api('run/answer', {run: R.run, i, a: j, flags: R.flags}); if (q.m === j) q.sent = true; if (R.live) { q.m = r.m; q.a = r.a; q.s = r.s; R.moved = true; } }
+  catch (e) { if (e.over) return finish(); if (R.live) { q.m = null; sorry(e); } }
+  R.busy = false; if (R.live) put();
+}
+async function finish() {
+  const R = Q; if (R.fin) return; R.fin = true;
+  try { for (let i = 0; i < R.qs.length; i++) if (R.qs[i].m != null && !R.qs[i].sent) await api('run/answer', {run: R.run, i, a: R.qs[i].m}).catch((e) => { if (!e.over) throw e; });
+    await api('run/finish', {run: R.run}); if (!st.user) tmp.set('run', ''); const id = R.kind === 'mashq' && slug(R.ref); if (id) delete TC[id]; if (st.user) await refresh(); go(id || 'natija-' + R.run); }
+  catch (e) { R.fin = false; ask('Topshirilmadi', esc(e.message) + ' Javoblaringiz shu sahifada turibdi.', [['Qayta urinish', finish], ['Yopish', null, 'o']]); }
+}
 const ring = (p, ok) => { const C = 2 * Math.PI * 70, A = (.7 * 360 - 90) * Math.PI / 180; return `<svg class="ring" viewBox="0 0 172 172" role="img" aria-label="${p}%"><circle cx="86" cy="86" r="70" fill="none" stroke="var(--soft)" stroke-width="15"/><circle cx="86" cy="86" r="70" fill="none" stroke="${ok ? 'var(--ok)' : 'var(--gold)'}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 86 86)"/><path d="M${86 + 58 * Math.cos(A)} ${86 + 58 * Math.sin(A)}L${86 + 82 * Math.cos(A)} ${86 + 82 * Math.sin(A)}" stroke="var(--ink)" stroke-width="4"/><text x="86" y="100" text-anchor="middle">${p}%</text></svg>`; };
-const review = (qs, ans) => qs.map((q, i) => `<details class="card" style="margin-top:12px;padding:0"><summary style="padding:16px 20px;cursor:pointer;min-height:56px"><span class="tag ${ans[i] === q.a ? 'k' : 'b'}">${ans[i] === q.a ? "To'g'ri" : 'Xato'}</span> ${i + 1}-savol. ${q.t}</summary><div style="padding:0 20px 20px">${q.fig ? `<div class="fig" style="margin-bottom:14px">${q.fig}</div>` : ''}<p style="margin-bottom:14px">${mx(q.q)}</p>${optHtml(q, ans[i], true)}${why(q, ans[i])}</div></details>`).join('');
-
-function vRun(id, h) {
-  const C = CONTENT[id]; if (!C) return empty(id, h, h === 'mashq' ? 'Mashq' : 'Mavzu testi'); if (!need(`${id}-${h}`)) return '';
-  return runQ(h === 'mashq' ? {key: id + '-mashq', qs: C.practice, back: id, title: 'Mashq', live: true, each: (r) => setP(id, 2, r.ans.filter((x) => x != null).length / 10), done: () => go(id)}
-    : {key: id + '-test', qs: C.test, back: id, title: 'Mavzu testi', done: (r) => { const p = score(C.test, r.ans) * 10; setP(id, 3, p); st.last = {id, p, ans: r.ans}; st.hist.unshift({t: list(id.split('-')[0])[id.split('-')[1] - 1], k: 'Mavzu testi', p}); delete st.run[id + '-test']; save(); go(id + '-natija'); }});
+const review = (qs) => qs.map((q, i) => `<details class="card" style="margin-top:12px;padding:0"><summary style="padding:16px 20px;cursor:pointer;min-height:56px"><span class="tag ${q.m === q.a ? 'k' : 'b'}">${q.m === q.a ? "To'g'ri" : q.m == null ? "Bo'sh" : 'Xato'}</span> ${i + 1}-savol${q.t ? '. ' + esc(q.t) : ''}</summary><div style="padding:0 20px 20px">${q.fig ? `<div class="fig" style="margin-bottom:14px">${q.fig}</div>` : ''}<p style="margin-bottom:14px">${mx(q.q)}</p>${optHtml(q, true)}${why(q)}</div></details>`).join('');
+function weakOf(qs) { const m = {}; qs.forEach((q) => { if (q.m !== q.a) (m[q.t || meta(slug(q.c)).t] ||= {n: 0, c: q.c}).n++; }); return Object.entries(m).sort((a, b) => b[1].n - a[1].n); }
+async function vRun(id, h) {
+  const t = h === 'mashq' ? 'Mashq' : 'Mavzu testi'; if (meta(id).q < 10) return empty(id, h, t); if (!need(`${id}-${h}`)) return '';
+  return await runQ(h, codeOf(id), id, t) || empty(id, h, t);
 }
-function vResult(id) {
-  const C = CONTENT[id], r = st.last; if (!C || !r || r.id !== id) { location.replace('#' + id); return ''; }
-  const [k, n0] = id.split('-'), n = +n0, l = list(k), ok = r.p >= 70, w = weakOf(C.test, r.ans), g = r.p / 10, nx = n < l.length;
-  return page(`<div class="run c">${ring(r.p, ok)}<h1 style="font-size:36px;margin-top:20px">${ok ? 'Mavzu tugadi' : `Yana ${7 - g} ta savol kerak edi`}</h1><p class="m" style="margin:8px auto 24px">10 savoldan ${g} tasi to'g'ri. O'tish chegarasi 70%.</p>
-  ${ok && nx ? `<div class="card k" style="margin-bottom:16px"><b>${n + 1}-mavzu ochildi: ${esc(l[n])}</b></div>` : ''}${w.length ? `<div class="card" style="text-align:left"><b>${ok ? 'Shu joylarda xato bor' : 'Avval shuni qaytaring'}</b><div style="margin-top:14px">${w.map(([t, c]) => `<div class="li"><div class="x"><b>${t}</b><small>${c} ta xato</small></div><a class="btn o sm" href="#${id}-dars">Qaytarish</a></div>`).join('')}</div></div>` : ''}
-  <div class="gr" style="margin:20px auto 0;gap:10px;max-width:420px">${ok ? (nx ? `<a class="btn" href="#${k}-${n + 1}">Keyingi mavzuga o'tish</a>` : btn(k, 'Xaritaga qaytish')) : `<a class="btn" href="#${id}-test">Yangi savollar bilan qayta test</a>${nx ? `<button class="btn o" data-force="${k}-${n + 1}">Baribir keyingi mavzuni ochish</button>` : ''}`}</div><p class="note" style="margin:14px auto 0">Natija faqat o'zingizga ko'rinadi.${ok ? '' : " Namunada qayta testda ham shu savollar chiqadi."}</p></div>
-  <div class="run" style="margin-top:40px"><h2>Savollar yechimi</h2>${review(C.test, r.ans)}</div>`);
+async function vResult(tok) {
+  const r = await api('run/result', {run: tok}), w = weakOf(r.items).slice(0, 4), yech = `<div class="run" style="margin-top:40px"><h2>Savollar yechimi</h2>${review(r.items)}</div>`;
+  const weak = (t) => w.length ? `<div class="card" style="text-align:left;margin-bottom:16px"><b>${t}</b><div style="margin-top:14px">${w.map(([x, v]) => `<div class="li"><div class="x"><b>${esc(x)}</b><small>${v.n} ta xato</small></div><a class="btn o sm" href="#${slug(v.c)}">Mavzuni ochish</a></div>`).join('')}</div></div>` : '';
+  const topc = (t, s) => `<div class="run c">${ring(r.p, r.p >= 70)}<h1 style="font-size:36px;margin-top:20px">${t}</h1><p class="m" style="margin:8px auto 24px">${r.n} savoldan ${r.g} tasi to'g'ri.${s || ''}</p>`;
+  if (r.kind === 'test') { const id = slug(r.ref), [k, n0] = id.split('-'), n = +n0, l = list(k), ok = r.p >= 70, nx = n < l.length;
+    return page(`${topc(ok ? 'Mavzu tugadi' : `Yana ${Math.ceil(r.n * .7) - r.g} ta to'g'ri javob kerak edi`, " O'tish chegarasi 70%.")}${ok && nx ? `<div class="card k" style="margin-bottom:16px"><b>${n + 1}-mavzu ochildi: ${esc(l[n])}</b></div>` : ''}${weak(ok ? 'Shu joylarda xato bor' : 'Avval shuni qaytaring')}
+    <div class="gr" style="margin:4px auto 0;gap:10px;max-width:420px">${ok ? (nx ? btn(`${k}-${n + 1}`, "Keyingi mavzuga o'tish") : btn(k, 'Xaritaga qaytish')) : `${btn(id + '-test', 'Qayta test')}${nx ? `<button class="btn o" data-force="${k}-${n + 1}">Baribir keyingi mavzuni ochish</button>` : ''}`}</div><p class="note" style="margin:14px auto 0">Natija faqat o'zingizga ko'rinadi.</p></div>${yech}`); }
+  if (r.kind === 'daraja') { const id = slug(r.start), k = id.split('-')[0]; return page(`${topc('Sizga mos joy topildi')}<div class="card n"><span class="m">Shu mavzudan boshlang</span><h3 style="margin:6px 0 16px;font-size:26px">${id.split('-')[1]}. ${esc(meta(id).t)}</h3>${st.user ? `<button class="btn g" data-force="${id}">Mavzuni ochish</button>` : btn(k, "Yo'l xaritasini ko'rish", 'g')}</div></div>${yech}`); }
+  if (r.kind === 'namuna') return page(`${topc('Namuna tugadi')}<div class="card n"><h3>Har mavzu shunday tushuntiriladi</h3><p class="m" style="margin:8px auto 16px">Kirsangiz, natijangiz saqlanadi.</p>${btn(st.user ? 'yol' : 'kirish', st.user ? "O'quv yo'li" : 'Kirish', 'g')}</div></div>${yech}`);
+  if (r.kind === 'variant') return page(`${topc('Variant yakunlandi')}<div class="map" style="margin-bottom:18px">${r.items.map((q, i) => `<button class="${q.m === q.a ? 'k' : q.m == null ? '' : 'b'}" disabled aria-label="${i + 1}-savol">${i + 1}</button>`).join('')}</div>${weak("Ko'proq xato qilingan joylar")}<p class="note" style="margin:0 auto">Bu mashq natijasi. Rasmiy ball va darajani faqat davlat imtihoni beradi.</p></div>${yech}`);
+  const k = r.ref.slice(0, 2); return page(`${topc(r.kind === 'nazorat' ? "Bo'lim nazorati tugadi" : 'Mashq tugadi')}${weak('Shu joylarda xato bor')}${btn(TRACKS[k] ? k : 'yol', 'Xaritaga qaytish')}</div>${yech}`);
 }
-function vMist(id) { const C = CONTENT[id], r = st.run[id + '-mashq']; if (!C || !r) { location.replace('#' + id); return ''; } const b = C.practice.map((q, i) => [q, r.ans[i]]).filter(([q, a]) => a != null && a !== q.a);
-  return page(`<div class="run">${crumb([[TRACKS[id.split('-')[0]].name, id.split('-')[0]], ['Mavzu', id], ['Xatolar']])}<h1 style="margin:4px 0 8px">Mashqdagi xatolar</h1>${review(b.map((x) => x[0]), b.map((x) => x[1]))}<div style="margin-top:20px">${btn(id + '-mashq', 'Mashqni davom ettirish')}</div></div>`); }
-const place0 = (k, si) => TRACKS[k].sec.slice(0, si - 1).reduce((a, x) => a + x[1].length, 1);
-function vSec(k, si) {
-  const [name, l] = TRACKS[k].sec[si - 1] || []; if (!name) return V.yol(); const has = k === 'm2' && si === 2, qs = [...PRACTICE, ...TEST];
-  return page(`<div class="run">${crumb([[TRACKS[k].name, k], ["Bo'lim nazorati"]])}<h1 style="margin:4px 0 12px">${si}-bo'lim nazorati: ${name}</h1><p class="m">20 ta aralash savol, bo'limning hamma mavzusidan.</p><div class="card" style="margin:22px 0">${l.map((t, i) => `<div class="li"><b class="x">${esc(t)}</b><span class="m">${pct(`${k}-${place0(k, si) + i}`)}%</span></div>`).join('')}</div>
-  ${has ? `<div class="row">${btn(`${k}-nazorat-${si}-test`, 'Nazoratni boshlash', '', 'play')}</div><p class="note" style="margin-top:12px">Namunada savollar «Tenglama va sistemalar» mavzusidan olingan.</p>` : slot('flag', 'Savollar hali yuklanmagan', "Mavzular to'ldirilgach, nazorat ulardan o'zi yig'iladi") + `<div style="margin-top:16px">${btn('m2-nazorat-2', "Namunani ko'rish", 'o')}</div>`}</div>`);
+async function vSec(k, si, run) {
+  const s = TRACKS[k].sec[si - 1]; if (!s) return V.yol(); const l = s[1], first = TRACKS[k].sec.slice(0, si - 1).reduce((a, x) => a + x[1].length, 1), has = TRACKS[k].secq[si - 1] >= 20, h = `${k}-nazorat-${si}`;
+  if (run && has) { if (!need(h + '-test')) return ''; const x = await runQ('nazorat', `${k}:${TRACKS[k].secn[si - 1]}`, h, "Bo'lim nazorati"); if (x) return x; }
+  return page(`<div class="run">${crumb([[esc(TRACKS[k].name), k], ["Bo'lim nazorati"]])}<h1 style="margin:4px 0 12px">${si}-bo'lim nazorati: ${esc(s[0])}</h1><p class="m">20 ta aralash savol, bo'lim mavzularidan.</p><div class="card" style="margin:22px 0">${l.map((t, i) => `<div class="li"><b class="x">${esc(t)}</b><span class="m">${pct(`${k}-${first + i}`)}%</span></div>`).join('')}</div>
+  ${has ? btn(h + '-test', 'Nazoratni boshlash', '', 'play') : slot('flag', 'Savollar hali yetarli emas', "Mavzular to'ldirilgach, nazorat ulardan o'zi yig'iladi")}</div>`);
 }
-const simple = (key, qs, back, title, live, fin) => runQ({key, qs, back, title, live, done: (r) => { st.last = {id: key, ans: r.ans}; delete st.run[key]; save(); fin(r); go(key + '-natija'); }});
-function vDone(key, qs, title, extra) { const r = st.last; if (!r || r.id !== key) { location.replace('#' + key); return ''; } const g = score(qs, r.ans), p = Math.round(100 * g / qs.length);
-  return page(`<div class="run c">${ring(p, p >= 70)}<h1 style="font-size:36px;margin:20px 0 6px">${title}</h1><p class="m" style="margin:0 auto 22px">${qs.length} savoldan ${g} tasi to'g'ri.</p>${extra(r, p)}</div><div class="run" style="margin-top:36px"><h2>Savollar yechimi</h2>${review(qs, r.ans)}</div>`); }
-const SAMPLE = [PRACTICE[0], LEVEL[2], PRACTICE[3], LEVEL[7], EXAM[0]];
-V.namuna = () => runQ({key: 'namuna', qs: SAMPLE, back: 'bosh', title: '5 ta namuna savol', live: true, done: (r) => { st.last = {id: 'namuna', ans: r.ans}; delete st.run.namuna; save(); go('namuna-natija'); }});
-V['namuna-natija'] = () => vDone('namuna', SAMPLE, 'Namuna tugadi', () => `<div class="card n"><h3>To'liq yo'lda har mavzu shunday tushuntiriladi</h3><p class="m" style="margin:8px auto 16px">Kirsangiz, natijangiz saqlanadi.</p>${btn('daraja', 'Darajamni aniqlash', 'g')}</div>`);
-V.daraja = () => page(`<div class="run"><h1>Darajamni aniqlash</h1><p class="m" style="margin:10px 0 24px;font-size:18px">8 ta savol. Oxirida qaysi mavzudan boshlash kerakligini aytamiz.</p><div class="gr g2">${Object.keys(TRACKS).map((k) => `<a class="card row sb" style="text-decoration:none" href="#${k === 'm2' ? 'daraja-m2' : 'daraja-' + k}"><b>${TRACKS[k].name}</b>${k === 'm2' ? ic('arrow') : '<span class="tag">Savollar yuklanadi</span>'}</a>`).join('')}</div></div>`);
-V['daraja-m1'] = V['daraja-fz'] = V['daraja-bi'] = () => page(`<div class="run"><h1 style="margin-bottom:20px">Darajamni aniqlash</h1>${slot('target', 'Savollar hali yuklanmagan', "Bu fan savollari yuklangach, test o'zi yig'iladi")}<div style="margin-top:16px">${btn('daraja-m2', 'Matematika 2 namunasi', 'o')}</div></div>`);
-V['daraja-m2'] = () => simple('daraja-m2', LEVEL, 'daraja', 'Darajamni aniqlash: Matematika 2', false, () => {});
-V['daraja-m2-natija'] = () => vDone('daraja-m2', LEVEL, 'Sizga mos joy topildi', (r) => { const l = list('m2'), i = LEVEL.findIndex((q, j) => r.ans[j] !== q.a), t = i < 0 ? null : LEVEL[i].t, n = i < 0 ? 9 : l.indexOf(t) + 1;
-  return `<div class="card n"><span class="m">Shu mavzudan boshlang</span><h3 style="margin:6px 0 16px;font-size:26px">${n}. ${esc(l[n - 1])}</h3><button class="btn g" data-force="m2-${n}">Mavzuni ochish</button></div>`; });
+const wait = (t, d) => page(`<div class="run"><h1 style="margin-bottom:20px">${t}</h1>${slot('target', 'Savollar hali yuklanmagan', d)}</div>`);
+V.namuna = async () => await runQ('namuna', '', 'bosh', 'Namuna savollar') || wait('Namuna savollar', 'Tez orada');
+V.daraja = () => page(`<div class="run"><h1>Darajamni aniqlash</h1><p class="m" style="margin:10px 0 24px;font-size:18px">10 tagacha savol. Oxirida qaysi mavzudan boshlash kerakligini aytamiz.</p><div class="gr g2">${Object.keys(TRACKS).map((k) => `<a class="card row sb" style="text-decoration:none" href="#daraja-${k}"><b>${esc(TRACKS[k].name)}</b>${TRACKS[k].level ? ic('arrow') : '<span class="tag">Tez orada</span>'}</a>`).join('')}</div></div>`);
+V.variant = () => page(`<div class="run"><h1>To'liq variant</h1><p class="m" style="margin:10px 0 24px">Taymer bilan, imtihon sharoitida. Savollar yo'lning hamma mavzusidan yig'iladi.</p><div class="gr g2">${Object.keys(TRACKS).map((k) => { const n = Math.min(45, TRACKS[k].secq.reduce((a, b) => a + b, 0)); return `<a class="card row sb" style="text-decoration:none" href="#variant-${k}"><b>${esc(TRACKS[k].name)}</b><span class="tag">${n >= 10 ? n + ' savol' : 'Tez orada'}</span></a>`; }).join('')}</div></div>`);
+function exHtml() {
+  const {i, qs, flags} = Q, q = qs[i], n = qs.filter((x) => x.m != null).length, fl = flags.includes(i);
+  return `<div class="exh"><div class="w tl"><b>${esc(Q.title)}</b><span class="clock" role="timer">${ic('clock')}<span id="clk"></span></span><button class="btn g sm" data-finish>Yakunlash</button></div></div>
+  <div class="w pg side" style="padding-top:26px"><div><div class="row sb" style="margin-bottom:14px"><span class="m">${esc(q.t)}</span><button class="btn o sm" data-flag aria-pressed="${fl}">${ic('flag')}${fl ? 'Belgilangan' : 'Keyin qaytaman'}</button></div><p class="q"><b>${i + 1}.</b> ${mx(q.q)}</p>${q.fig ? `<div class="fig" style="margin-top:18px">${q.fig}</div>` : ''}</div>
+  <aside><b>Javobingiz</b><div style="margin:12px 0 16px">${optHtml(q, false)}</div><div class="gr" style="grid-template-columns:1fr 1fr;gap:10px"><button class="btn o" data-ex="${i - 1}" ${i ? '' : 'disabled'}>Oldingi</button><button class="btn" data-ex="${i + 1}" ${i < qs.length - 1 ? '' : 'disabled'}>Keyingi</button></div>
+  <div class="row sb" style="margin:22px 0 10px"><b>Savollar</b><span class="m s">${n} / ${qs.length} belgilandi</span></div><div class="map">${qs.map((x, j) => `<button data-ex="${j}" class="${flags.includes(j) ? 'z' : x.m != null ? 'y' : ''} ${j === i ? 'on' : ''}" aria-label="${j + 1}-savol">${j + 1}</button>`).join('')}</div></aside></div>`;
+}
+let tick = 0;
+function clock() { const e = $('#clk'); if (!e || !Q) return; const s = Math.max(0, Math.round((Q.end - Date.now()) / 1000)); e.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (!s) finish(); }
 
 /* ---------- tahlil ---------- */
-V.tahlil = () => need('tahlil') ? page(`<h1>Haftalik tahlil</h1><p class="m" style="margin:8px 0 24px">Har yakshanba shu tahlil botda ham keladi.</p><div class="side"><div class="gr"><div class="card n"><div class="big3"><div><b>1</b><span class="m">mavzu</span></div><div><b>50</b><span class="m">savol</span></div><div><b>78%</b><span class="m">to'g'ri</span></div></div></div>
-  <div class="card"><b>Kunlar bo'yicha savollar</b><div class="cols" style="margin-top:12px">${WEEK.map((x, i) => `<div class="${x ? '' : 'z'}">${x || ''}<i style="height:${x * 6}px"></i>${DAYS[i]}</div>`).join('')}</div></div></div>
-  <aside class="gr"><div class="card k"><b>Kuchli tomoningiz</b><p style="margin-top:6px">Kvadrat tenglama, 10 dan 9</p></div><div class="card y"><b>Qaytarish kerak</b><p style="margin:6px 0 14px">Ikki noma'lumli sistema, 10 dan 6</p>${btn('m2-6-mashq', 'Mashq', 'o sm')}</div><div class="card"><b>Kelasi hafta</b><p class="m" style="margin-top:6px">7-mavzu, Tengsizliklar va 2-bo'lim nazorati</p></div></aside></div>`) : '';
+V.tahlil = () => { if (!need('tahlil')) return ''; const w = st.week, mxd = Math.max(...w.days, 1), k = Object.keys(TRACKS).sort((a, b) => total(b) - total(a))[0];
+  return page(`<h1>Haftalik tahlil</h1><p class="m" style="margin:8px 0 24px">Dushanbadan bugungacha.</p>${w.n ? `<div class="side"><div class="gr"><div class="card n"><div class="big3"><div><b>${w.topics}</b><span class="m">mavzu tugadi</span></div><div><b>${w.n}</b><span class="m">savol</span></div><div><b>${w.pct}%</b><span class="m">to'g'ri</span></div></div></div>
+  <div class="card"><b>Kunlar bo'yicha savollar</b><div class="cols" style="margin-top:12px">${w.days.map((x, i) => `<div class="${x ? '' : 'z'}">${x || ''}<i style="height:${Math.round(120 * x / mxd)}px"></i>${DAYS[i]}</div>`).join('')}</div></div></div>
+  <aside class="gr">${w.strong ? `<div class="card k"><b>Kuchli tomoningiz</b><p style="margin-top:6px">${esc(w.strong.t)}, ${w.strong.n} dan ${w.strong.ok}</p></div>` : ''}${w.weak ? `<div class="card y"><b>Qaytarish kerak</b><p style="margin:6px 0 14px">${esc(w.weak.t)}, ${w.weak.n} dan ${w.weak.ok}</p>${btn(slug(w.weak.c), 'Mavzuni ochish', 'o sm')}</div>` : ''}${todayCard(k)}</aside></div>` : `${slot('chart', "Bu hafta hali savol yechilmagan", "Mashq yoki testdan keyin tahlil shu yerda chiqadi")}<div style="max-width:420px;margin-top:18px">${todayCard(k)}</div>`}`); };
 
 /* ---------- imtihonlar ---------- */
-V.imtihonlar = () => page(`<h1>Imtihonlar</h1><p class="m" style="margin:10px 0 24px">Vaqti belgilangan, haqiqiy sharoitdagi sinovlar.</p><div class="side"><div class="card">${EXAMS.map(examRow).join('')}</div><aside class="gr"><div class="card n"><h3>Kutmasdan test ishlang</h3><p class="m" style="margin:8px 0 16px">Mashq arxivi va to'liq variant.</p>${btn('imtihon-test', 'Test ekranini ochish', 'g full')}</div>
-  <div class="card"><b>Imtihon kuni</b><p class="m s" style="margin-top:6px">1 soat oldin va boshlanganda bot eslatadi. Telefonda boshlab, kompyuterda davom ettirsa bo'ladi.</p></div></aside></div><p class="note" style="margin-top:14px">Sana va narxlar namuna. Haqiqiylari botdagi e'lon qilingan imtihonlardan olinadi.</p>`);
-let tick = 0;
-function vExam() {
-  if (!need('imtihon-test')) return '';
-  const r = st.run.exam || (st.run.exam = {i: 0, ans: [], fl: {}, end: Date.now() + 150 * 6e4}); save(); Q = {key: 'exam', qs: EXAM, r, exam: true}; const q = EXAM[r.i], a = r.ans[r.i], n = r.ans.filter((x) => x != null).length;
-  return `<div class="exh"><div class="w tl"><b>Matematika, namuna variant</b><span class="clock" role="timer">${ic('clock')}<span id="clk"></span></span><button class="btn g sm" data-finish>Yakunlash</button></div></div>
-  <div class="w pg side" style="padding-top:26px"><div><div class="row sb" style="margin-bottom:14px"><span class="m">${q.t}</span><button class="btn o sm" data-flag aria-pressed="${!!r.fl[r.i]}">${ic('flag')}${r.fl[r.i] ? 'Belgilangan' : 'Keyin qaytaman'}</button></div><p class="q"><b>${r.i + 1}.</b> ${mx(q.q)}</p>${q.fig ? `<div class="fig" style="margin-top:18px">${q.fig}</div>` : ''}</div>
-  <aside><b>Javobingiz</b><div style="margin:12px 0 16px">${optHtml(q, a, false)}</div><div class="gr" style="grid-template-columns:1fr 1fr;gap:10px"><button class="btn o" data-ex="${r.i - 1}" ${r.i ? '' : 'disabled'}>Oldingi</button><button class="btn" data-ex="${r.i + 1}" ${r.i < EXAM.length - 1 ? '' : 'disabled'}>Keyingi</button></div>
-  <div class="row sb" style="margin:22px 0 10px"><b>Savollar</b><span class="m s">${n} / ${EXAM.length} belgilandi</span></div><div class="map">${EXAM.map((_, i) => `<button data-ex="${i}" class="${r.fl[i] ? 'z' : r.ans[i] != null ? 'y' : ''} ${i === r.i ? 'on' : ''}" aria-label="${i + 1}-savol">${i + 1}</button>`).join('')}</div><p class="note" style="margin-top:12px">Namunada 10 savol. Haqiqiy variantda 45 ta.</p></aside></div>`;
-}
-function clock() { const e = $('#clk'), r = st.run.exam; if (!e || !r) return; const s = Math.max(0, Math.round((r.end - Date.now()) / 1000)); e.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if (!s) endExam(); }
-function endExam() { const r = st.run.exam; st.last = {id: 'imtihon-test', ans: r.ans}; st.hist.unshift({t: 'Matematika, namuna variant', k: 'Imtihon', p: Math.round(100 * score(EXAM, r.ans) / EXAM.length)}); delete st.run.exam; save(); go('imtihon-natija'); }
-V['imtihon-test'] = vExam;
-V['imtihon-natija'] = () => vDone('imtihon-test', EXAM, 'Imtihon yakunlandi', (r) => { const w = weakOf(EXAM, r.ans).slice(0, 3); return `<div class="map" style="margin-bottom:18px">${EXAM.map((q, i) => `<button class="${r.ans[i] === q.a ? 'k' : r.ans[i] == null ? '' : 'b'}" disabled aria-label="${i + 1}-savol">${i + 1}</button>`).join('')}</div><div class="card" style="text-align:left"><b>Ball va daraja</b><p class="m" style="margin-top:6px">To'liq 45 savolli variantda taxminiy ball va daraja shu yerda chiqadi. Rasmiy natijani faqat davlat imtihoni beradi.</p>${w.length ? `<div style="margin-top:16px">${w.map(([t, c]) => `<div class="li"><div class="x"><b>${esc(t)}</b><small>${c} ta xato</small></div><a class="btn o sm" href="#m2">Yo'lda o'rganish</a></div>`).join('')}</div>` : ''}</div>`; });
+V.imtihonlar = async () => { const I = await info(); return page(`<h1>Imtihonlar</h1><p class="m" style="margin:10px 0 24px">Vaqti belgilangan, haqiqiy sharoitdagi sinovlar.</p><div class="side"><div>${exams(I.exams)}</div><aside class="gr"><div class="card n"><h3>Kutmasdan test ishlang</h3><p class="m" style="margin:8px 0 16px">Taymerli to'liq variant, istalgan vaqtda.</p>${btn('variant', 'Variant tanlash', 'g full')}</div>
+  <div class="card"><b>Qanday yoziladi</b><p class="m s" style="margin-top:6px">Yozilish va imtihonning o'zi botda bo'ladi. Boshlanishidan 1 soat oldin bot eslatadi.</p></div></aside></div>`); };
 
 /* ---------- markaz sahifalari ---------- */
-const COURSES = ['Matematika', 'Fizika', 'Biologiya', 'Ingliz tili'];
-V.kurslar = () => page(`<h1>Kurslar</h1><p class="m" style="margin:10px 0 24px">Markazda guruhda o'qish uchun. Darajangiz avval sinov bilan aniqlanadi.</p><div class="gr g2">${COURSES.map((c) => `<div class="card st0"><h3 style="font-size:25px">${c}</h3><div class="slot s" style="padding:14px 16px">Kimga, dars kunlari va narxi shu yerda</div><a class="btn o" href="#ariza" data-fan="${c}">Shu kursga yozilish</a></div>`).join('')}</div>`);
-let F = {fan: ''};
-V.ariza = () => st.lead ? page(`<div class="run c"><div class="card k" style="padding:40px 24px"><h1 style="font-size:34px">Ariza to'ldirildi</h1><p style="margin:10px auto 0">Ko'rsatuvda ariza hech qayerga ketmaydi. Sayt ulanganda u botdagi «Arizalar» ro'yxatiga tushadi va administratorga xabar boradi.</p></div><div style="margin-top:20px"><button class="btn o" data-newlead>Yana bitta ariza</button></div></div>`)
-  : page(`<div class="run" style="max-width:560px"><h1>Kursga yozilish</h1><p class="m" style="margin:10px 0 24px">Administrator siz bilan bog'lanadi.</p><form id="lead" class="gr" novalidate><label class="fl">O'quvchining ism-familiyasi<input type="text" id="f-name" autocomplete="name" value="${esc(F.name || '')}"></label><div><b style="font-size:15px">Fan</b><div class="row" style="gap:8px;margin-top:8px">${COURSES.map((c) => `<button type="button" class="pill" data-pick="${c}" aria-pressed="${F.fan === c}">${c}</button>`).join('')}</div></div>
-  <label class="fl">Telefon<input type="tel" id="f-tel" inputmode="tel" autocomplete="tel" placeholder="+998" value="${esc(F.tel || '')}"></label><label class="ck"><input type="checkbox" id="f-ok" ${F.ok ? 'checked' : ''}><span>Ma'lumotim faqat ariza uchun ishlatilishiga roziman. <a href="#maxfiylik">Maxfiylik</a></span></label><div class="err" id="f-err" role="alert"></div><button class="btn g">Ariza yuborish</button></form></div>`);
+V.kurslar = async () => { const l = (await info()).subjects; return page(`<h1>Kurslar</h1><p class="m" style="margin:10px 0 24px">Markazda guruhda o'qish uchun.</p>${l.length ? `<div class="gr g2">${l.map((c) => `<div class="card st0"><h3 style="font-size:25px">${esc(c)}</h3><p class="m">Kunlar, vaqt va narxni administrator aytadi.</p><a class="btn o" href="#ariza" data-fan="${esc(c)}">Shu kursga yozilish</a></div>`).join('')}</div>` : slot('book', "Kurslar ro'yxati tez orada", 'Hozircha ariza qoldirsangiz, administrator aytib beradi') + `<div style="margin-top:16px">${btn('ariza', 'Ariza qoldirish')}</div>`}`); };
+let F = {fan: ''}, sent = false;
+V.ariza = async () => { const l = [...(await info()).subjects, 'Boshqa fan']; return sent ? page(`<div class="run c"><div class="card k" style="padding:40px 24px"><h1 style="font-size:34px">Ariza qabul qilindi</h1><p style="margin:10px auto 0">Administrator siz qoldirgan raqamga qo'ng'iroq qiladi.</p></div><div style="margin-top:20px"><button class="btn o" data-newlead>Yana bitta ariza</button></div></div>`)
+  : page(`<div class="run" style="max-width:560px"><h1>Kursga yozilish</h1><p class="m" style="margin:10px 0 24px">Administrator siz bilan bog'lanadi.</p><form id="lead" class="gr" novalidate><label class="fl">O'quvchining ism-familiyasi<input type="text" id="f-name" autocomplete="name" maxlength="60" value="${esc(F.name || '')}"></label><div><b style="font-size:15px">Fan</b><div class="row" style="gap:8px;margin-top:8px">${l.map((c) => `<button type="button" class="pill" data-pick="${esc(c)}" aria-pressed="${F.fan === c}">${esc(c)}</button>`).join('')}</div></div>
+  <label class="fl">Telefon<input type="tel" id="f-tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+998" value="${esc(F.tel || '')}"></label><input id="f-web" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px"><label class="ck"><input type="checkbox" id="f-ok" ${F.ok ? 'checked' : ''}><span>Ma'lumotim faqat ariza uchun ishlatilishiga roziman. <a href="#maxfiylik">Maxfiylik</a></span></label><div class="err" id="f-err" role="alert"></div><button class="btn g">Ariza yuborish</button></form></div>`); };
 V.attestatsiya = () => page(`<div class="hero" style="border-radius:26px"><div class="w" style="grid-template-columns:minmax(0,1fr);padding-inline:clamp(22px,4vw,48px)"><div><h1>Attestatsiyaga tayyorgarlik</h1><p>O'qituvchilar uchun. Toifangizni tanlaysiz, sinovdan o'tasiz, qaysi mavzuda ball yo'qolayotganini ko'rasiz.</p><div class="row">${btn('imtihonlar', "Sinovlarni ko'rish", 'g')}${btn('kirish', 'Kabinetga kirish', 't')}</div></div></div></div>
   <div class="gr g3" style="margin-top:22px">${[['target', "Maqsad toifa", "Toifa tanlanadi, har natija shunga solishtiriladi."], ['file', 'Sinov imtihoni', "Vaqti va savollar soni haqiqiy imtihonga yaqin."], ['lock', 'Faqat sizga', "Reyting yo'q, natijani boshqa hech kim ko'rmaydi."]].map((x) => `<div class="card st0" style="--g:10px">${ic(x[0])}<h3>${x[1]}</h3><p class="m">${x[2]}</p></div>`).join('')}</div><h2 style="margin:44px 0 18px">Fanlar</h2>${slot('book', "Fanlar ro'yxati yuklanadi", "Qaysi fanlardan attestatsiya sinovi borligi shu yerda chiqadi")}`);
 V.markaz = () => page(`<h1>Markaz haqida</h1><div class="side" style="margin-top:24px"><div class="gr">${slot('camera', "Markaz rasmi o'rni", 'Bino yoki dars jarayoni', 'v')}${slot('book', 'Markaz haqida matn', "2-3 gap: kimlar uchun, nima bilan farq qiladi")}<h2 style="margin-top:20px">Ustozlar</h2><div class="gr g3">${[1, 2, 3].map(() => slot('user', 'Ustoz', 'Rasm, ism, fan')).join('')}</div></div><aside class="gr"><div class="card"><h3 style="margin-bottom:16px">Aloqa</h3>${[['pin', 'Manzil va xarita'], ['phone', 'Telefon'], ['clock', 'Ish vaqti'], ['send', 'Telegram kanal']].map((x) => `<div class="li">${ic(x[0])}<div class="x"><b>${x[1]}</b><small>kiritiladi</small></div></div>`).join('')}</div>${btn('ariza', 'Kursga yozilish', 'g full')}${btn('sertifikat', 'Sertifikatni tekshirish', 'o full')}</aside></div>`);
-V.sertifikat = () => page(`<h1>Sertifikatni tekshirish</h1><p class="m" style="margin:10px 0 24px">QR kod skanerlansa, shu sahifa o'zi ochiladi. Kirish talab qilinmaydi.</p><div class="gr g2" style="align-items:center;gap:28px"><div class="cert"><b>ELNUR EDU</b><h3 style="margin:14px 0">Sertifikat</h3><div class="f">Jasmina Tosheva</div><p style="margin:10px auto 0">Matematika, B daraja</p><p class="s" style="margin:18px auto 0">Namuna</p></div>
-  <div><div class="card k row"><span>${ic('shield')}</span><b>Sertifikat haqiqiy</b></div><div style="margin:18px 0">${[['Egasi', 'Jasmina Tosheva'], ['Imtihon', 'Matematika, 10-yanvar 2027'], ['Daraja', 'B'], ['Bergan', 'ELNUR EDU']].map((x) => `<div class="li"><span class="m" style="width:96px">${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div><p class="note">Bu markaz sinov imtihonining sertifikati, davlat sertifikati emas.</p></div></div>
-  <div class="card n row sb" style="margin-top:28px"><div><h3>Siz ham darajangizni bilib oling</h3><p class="m">5 ta savol, ro'yxatdan o'tmasdan</p></div>${btn('namuna', "Sinab ko'rish", 'g')}</div>`);
+let CE = null;
+V.sertifikat = () => page(`<div class="run"><h1>Sertifikatni tekshirish</h1><p class="m" style="margin:10px 0 24px">Sertifikatdagi QR kod botda ochiladi. Kodni qo'lda ham tekshirsa bo'ladi.</p><form id="cert" class="row" style="align-items:end" novalidate><label class="fl" style="flex:1;min-width:200px">Sertifikat kodi<input type="text" id="c-code" autocomplete="off" maxlength="40" placeholder="masalan 12_a1b2c3d4" value="${esc(CE?.code || '')}"></label><button class="btn">Tekshirish</button></form><div class="err" id="c-err" role="alert" style="margin-top:10px"></div>
+  ${CE ? (CE.found ? `<div class="card k row" style="margin-top:12px">${ic('shield')}<b>Haqiqiy sertifikat</b></div><div class="card" style="margin-top:14px">${[['Raqami', CE.no], ['Egasi', CE.name], ['Turi', CE.kind], ['Natija', CE.score], ["O'rin", CE.place], ['Sana', CE.date]].filter((x) => x[1]).map((x) => `<div class="li"><span class="m" style="width:96px">${x[0]}</span><b class="x">${esc(x[1])}</b></div>`).join('')}</div>${CE.moc ? '<p class="note" style="margin-top:12px">Bu markaz sinov imtihonining natijasi. Rasmiy Milliy sertifikatni faqat davlat beradi.</p>' : ''}` : `<div class="card y" style="margin-top:12px"><b>Bunday sertifikat topilmadi</b><p style="margin-top:4px">Kodni tekshirib, qaytadan yozing.</p></div>`) : ''}</div>`);
 V.maxfiylik = () => page(`<div class="run"><h1>Maxfiylik</h1><div class="st0" style="margin-top:22px;--g:22px">${[["Nima saqlanadi", "Ism, telefon raqam, maqsad va test natijalari. Boshqa hech narsa so'ralmaydi."], ["Kim ko'radi", "Natijangizni faqat o'zingiz ko'rasiz. Kimgadir yuborish faqat sizning tugmangiz bilan bo'ladi."], ["Kirish", "Parol yo'q. Kirishni Telegramdagi botda o'zingiz tasdiqlaysiz."], ["O'chirish", "Profil sahifasida yoki botda /ochir buyrug'i bilan ma'lumotingizni o'chirasiz."]].map((x) => `<div><h3>${x[0]}</h3><p style="margin-top:6px">${x[1]}</p></div>`).join('')}</div><p class="note" style="margin-top:26px">Bu qisqa bayon. Ochilishdan oldin rasmiy matn tekshirib qo'yiladi.</p></div>`);
 
+
 /* ---------- kirish va kabinet ---------- */
-let lg = 0;
-V.kirish = () => { if (st.user) { location.replace('#kabinet'); return ''; }
-  return page(`<div class="run" style="max-width:480px">${lg === 0 ? `<div class="card c" style="padding:36px 26px"><h1 style="font-size:32px">Kabinetga kirish</h1><p class="m" style="margin:10px auto 24px">Parol va SMS kerak emas. Botda bitta tugma bosasiz.</p><button class="btn full" data-lg="1">${ic('send')}Telegram orqali kirish</button><p class="note" style="margin:16px auto 0">Kirish bilan <a href="#maxfiylik">maxfiylik</a> shartlariga rozilik bildirasiz.</p></div>`
-    : lg === 1 ? `<div class="card c" style="padding:36px 26px"><h1 style="font-size:28px">Botda shu raqamni tanlang</h1><div class="f" style="font-size:72px;margin:18px 0">47</div><p class="m" style="margin:0 auto 22px">Raqam mos kelsa, kirgan odam o'zingiz ekaningiz aniq bo'ladi.</p><div class="card" style="text-align:left;background:var(--soft)"><b>ELNUR EDU bot</b><p class="s" style="margin:4px 0 12px">Saytdagi raqam qaysi?</p><div class="gr" style="grid-template-columns:repeat(3,1fr);gap:8px">${[12, 47, 83].map((x) => `<button class="btn o sm" data-num="${x}">${x}</button>`).join('')}</div><div class="err" id="lge" role="alert"></div></div></div>`
-    : `<h1 style="font-size:32px">Maqsadingiz qaysi?</h1><p class="m" style="margin:8px 0 20px">Har natija shu maqsadga solishtiriladi.</p><div>${['Prezident va ixtisoslashtirilgan maktab', 'Milliy sertifikat', 'Attestatsiya (o\'qituvchi)', "Shunchaki o'rganaman"].map((x, i) => `<button class="op" data-goal="${i}"><span>${x}</span>${ic('arrow')}</button>`).join('')}</div>`}</div>`); };
+let LG = null, pollT = 0;
+V.kirish = () => { if (st.user) { if (st.user.goal) { location.replace('#kabinet'); return ''; }
+    return page(`<div class="run" style="max-width:480px"><h1 style="font-size:32px">Maqsadingiz qaysi?</h1><p class="m" style="margin:8px 0 20px">Keyin profilda ko'rinadi.</p><div>${st.goals.map((x) => `<button class="op" data-goal="${esc(x)}"><span>${esc(x)}</span>${ic('arrow')}</button>`).join('')}</div></div>`); }
+  return page(`<div class="run" style="max-width:480px"><div class="card c" style="padding:36px 26px">${!LG || LG.msg ? `<h1 style="font-size:32px">Kabinetga kirish</h1><p class="m" style="margin:10px auto 24px">Parol va SMS kerak emas. Botda bitta tugma bosasiz.</p>${LG ? `<p class="err" style="margin:0 auto 14px" role="alert">${LG.msg}</p>` : ''}<button class="btn full" data-login>${ic('send')}Telegram orqali kirish</button><p class="note" style="margin:16px auto 0">Kirish bilan <a href="#maxfiylik">maxfiylik</a> shartlariga rozilik bildirasiz.</p>`
+    : `<h1 style="font-size:28px">Botda shu raqamni bosing</h1><div class="f" style="font-size:72px;margin:18px 0">${LG.num}</div><a class="btn full" href="${esc(LG.link)}" target="_blank" rel="noopener">${ic('send')}Botni ochish</a><p class="m s" style="margin:16px auto 0" role="status">Botda «Start» bosib, ${LG.num} raqamini tanlang. Keyin shu sahifaga qayting, u o'zi ochiladi.</p><button class="lk" data-login style="margin-top:12px">Yangi raqam olish</button>`}</div></div>`); };
+async function login() { try { LG = await api('login/start'); } catch (e) { LG = {msg: esc(e.message)}; } if (location.hash === '#kirish') { route(); poll(); } }
+async function poll() {
+  clearTimeout(pollT); if (!LG?.link || st.user || location.hash !== '#kirish') return;
+  let r; try { r = await api('login/poll'); } catch (e) { r = {status: 'yangi'}; }
+  if (r.status === 'ok') { LG = null; try { await refresh(); } catch (e) { return sorry(e); } return entered(); }
+  if (r.status === 'rad') LG = {msg: 'Kirish botda bekor qilindi yoki boshqa raqam bosildi.'}; else if (r.status === 'eskirdi') LG = {msg: 'Kirish vaqti tugadi, qaytadan bosing.'};
+  if (LG.msg) return route(); clearTimeout(pollT); pollT = setTimeout(poll, 2000);
+}
+function entered() { for (const k in TC) delete TC[k]; if (!st.user.goal) return go('kirish'); const b = tmp.get('back') || 'kabinet'; tmp.set('back', ''); location.replace('#' + b); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 const TABS = [['kabinet', 'Asosiy'], ['natijalar', 'Natijalarim'], ['sertifikatlar', 'Sertifikatlar'], ['yozma', 'Yozma ish'], ['profil', 'Profil']];
 const cab = (h, b) => need(h) ? page(`<nav class="tabs" aria-label="Kabinet">${TABS.map(([k, t]) => `<a class="pill" href="#${k}" ${k === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${b()}`) : '';
-V.kabinet = () => cab('kabinet', () => { const ks = Object.keys(TRACKS).filter((k) => total(k)), k = ks.sort((a, b) => total(b) - total(a))[0] || 'm2'; return `<h1 style="margin:18px 0 22px">Salom, ${esc(st.user.name.split(' ')[0])}</h1><div class="side"><div class="gr">${todayCard(k)}
-  <div class="card"><h3 style="margin-bottom:16px">Yo'llarim</h3>${(ks.length ? ks : [k]).map((x) => `<div class="li"><div class="x"><div class="row sb" style="margin-bottom:8px"><b>${TRACKS[x].name}</b><span>${total(x)}%</span></div>${bar(total(x))}</div><a class="btn o sm" href="#${x}">Xarita</a></div>`).join('')}<div class="li"><span class="x m">Yana bir fan qo'shish</span><a class="lk" href="#yol">Tanlash</a></div></div></div>
-  <aside class="gr">${weekCard()}<div class="card"><b>Yaqin imtihon</b><p style="margin:8px 0 2px;font-weight:600">${(EXAMS.find((e) => e.id === st.exam) || EXAMS[0]).name}</p><p class="m s" style="margin-bottom:14px">${(EXAMS.find((e) => e.id === st.exam) || EXAMS[0]).when}</p>${st.exam ? '<span class="tag k">Yozilgansiz</span>' : btn('imtihonlar', 'Yozilish', 'o sm')}</div></aside></div>`; });
-V.natijalar = () => cab('natijalar', () => `<h1 style="margin:18px 0 22px">Natijalarim</h1><div class="card">${[...st.hist, {t: 'Trigonometriya', k: 'Mavzu testi', p: 80}, {t: '1. Ifodalar', k: "Bo'lim nazorati", p: 85}, {t: 'Logarifm', k: 'Mavzu testi', p: 90}].map((x) => `<div class="li"><div class="x"><b>${esc(x.t)}</b><small>${x.k}</small></div><div style="width:28%">${bar(x.p)}</div><b class="f" style="font-size:21px;width:58px;text-align:right">${x.p}%</b></div>`).join('')}</div><div class="row" style="margin-top:16px">${btn('tahlil', 'Haftalik tahlil', 'o', 'chart')}</div>`);
-V.sertifikatlar = () => cab('sertifikatlar', () => `<h1 style="margin:18px 0 22px">Sertifikatlar</h1>${slot('award', "Hali sertifikat yo'q", "Imtihonda daraja olsangiz, sertifikat shu yerda va botda chiqadi")}<div style="margin-top:16px">${btn('sertifikat', "Sertifikat namunasini ko'rish", 'o')}</div>`);
+V.kabinet = async () => { const e = (await info()).exams[0]; return cab('kabinet', () => { const ks = Object.keys(TRACKS).filter((k) => total(k)).sort((a, b) => total(b) - total(a)); return `<h1 style="margin:18px 0 22px">Salom, ${esc(st.user.name)}</h1><div class="side"><div class="gr">${ks.length ? todayCard(ks[0]) : `<div class="card n"><h3>Fan tanlab, birinchi mavzuni boshlang</h3><p class="m" style="margin:6px 0 16px">Natijangiz shu yerda yig'iladi.</p>${btn('yol', 'Fan tanlash', 'g', 'play')}</div>`}
+  ${ks.length ? `<div class="card"><h3 style="margin-bottom:16px">Yo'llarim</h3>${ks.map((x) => `<div class="li"><div class="x"><div class="row sb" style="margin-bottom:8px"><b>${esc(TRACKS[x].name)}</b><span>${total(x)}%</span></div>${bar(total(x))}</div><a class="btn o sm" href="#${x}">Xarita</a></div>`).join('')}<div class="li"><span class="x m">Yana bir fan qo'shish</span><a class="lk" href="#yol">Tanlash</a></div></div>` : ''}</div>
+  <aside class="gr">${weekCard()}${e ? `<div class="card"><b>Yaqin imtihon</b><p style="margin:8px 0 2px;font-weight:600">${esc(e.t)}</p><p class="m s" style="margin-bottom:14px">${e.when}</p>${btn('imtihonlar', "Ko'rish", 'o sm')}</div>` : ''}</aside></div>`; }); };
+V.natijalar = () => cab('natijalar', () => `<h1 style="margin:18px 0 22px">Natijalarim</h1>${st.hist.length ? `<div class="card">${st.hist.map((x) => `<div class="li"><div class="x"><a href="#natija-${x.id}" style="font-weight:600">${esc(x.t)}</a><small>${x.k}, ${x.d}</small></div><div style="width:24%">${bar(x.p)}</div><b class="f" style="font-size:21px;width:58px;text-align:right">${x.p}%</b></div>`).join('')}</div>` : slot('chart', "Hali natija yo'q", 'Birinchi mashq yoki testdan keyin shu yerda chiqadi')}<div class="row" style="margin-top:16px">${btn('tahlil', 'Haftalik tahlil', 'o', 'chart')}</div>`);
+V.sertifikatlar = () => cab('sertifikatlar', () => `<h1 style="margin:18px 0 22px">Sertifikatlar</h1>${st.certs.length ? `<div class="card">${st.certs.map((c) => `<div class="li">${ic('award')}<div class="x"><b>${esc(c.kind || c.no)}</b><small>${esc([c.score, c.date].filter(Boolean).join(', '))}</small></div><button class="btn o sm" data-cert="${esc(c.code)}">Ochish</button></div>`).join('')}</div><p class="note" style="margin-top:12px">PDF nusxasi botda yuborilgan.</p>` : slot('award', "Hali sertifikat yo'q", "Imtihonda daraja olsangiz, sertifikat shu yerda va botda chiqadi")}`);
 V.yozma = () => cab('yozma', () => `<div class="row" style="margin:18px 0 6px"><h1>Yozma ish</h1><span class="tag y">Keyingi bosqich</span></div><p class="m" style="margin-bottom:22px">Yechimni yozasiz yoki daftarni rasmga olasiz, tekshiruv har qadamga ball beradi.</p><div class="gr g2"><div class="card"><p style="font-size:18px">Tenglamani yeching:</p><p class="f" style="font-size:23px;margin:6px 0 16px">log₂(x − 1) + log₂(x + 1) = 3</p><div class="f" style="font-size:20px;line-height:2;border-top:1px solid var(--line);padding-top:12px">log₂((x − 1)(x + 1)) = 3<br>x² − 1 = 8<br>x² = 9<br>Javob: −3 va 3</div></div>
   <div class="card"><div class="row sb"><b>Tekshiruv natijasi</b><span class="tag y">Taxminiy</span></div><div class="f" style="font-size:42px;margin:8px 0">3 <span class="m" style="font:500 16px Inter,sans-serif;letter-spacing:0">4 balldan</span></div>${[["Logarifmlarni qo'shish", 1], ['Tenglamani soddalashtirish', 1], ['Ildizlarni topish', 1], ['Aniqlanish sohasini tekshirish', 0]].map((x) => `<div class="li"><span style="color:var(--${x[1] ? 'ok' : 'bad'})">${ic(x[1] ? 'check' : 'x')}</span><span class="x">${x[0]}</span><b>${x[1]}/1</b></div>`).join('')}<div class="card y" style="margin-top:16px;padding:16px">Logarifm ostidagi ifoda musbat bo'lishi kerak: x > 1. Shuning uchun x = −3 yaramaydi. Javob: x = 3.</div></div></div>`);
-V.profil = () => cab('profil', () => `<h1 style="margin:18px 0 22px">Profil</h1><div class="run" style="margin:0"><div class="card">${[['Ism', st.user.name], ['Maqsad', st.user.goal], ['Kirish', 'Telegram orqali']].map((x) => `<div class="li"><span class="m" style="width:100px">${x[0]}</span><b class="x">${esc(x[1])}</b></div>`).join('')}<label class="li ck" style="align-items:center"><span class="x">Haftalik tahlil botda kelsin</span><input type="checkbox" id="p-week" ${st.noweek ? '' : 'checked'}></label></div><div class="row" style="margin-top:18px"><button class="btn o" data-out>Chiqish</button><button class="lk" data-wipe style="color:var(--bad)">Ma'lumotlarimni o'chirish</button></div></div>`);
+V.profil = () => cab('profil', () => `<h1 style="margin:18px 0 22px">Profil</h1><div class="run" style="margin:0"><div class="card"><div class="li"><span class="m" style="width:100px">Ism</span><b class="x">${esc(st.user.name)}</b></div><div class="li"><span class="m" style="width:100px">Kirish</span><b class="x">Telegram orqali</b></div><label class="fl li" style="display:block">Maqsad<select id="p-goal">${st.user.goal ? '' : '<option value="">Tanlang</option>'}${st.goals.map((g) => `<option ${g === st.user.goal ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label></div><div class="row" style="margin-top:18px"><button class="btn o" data-out>Chiqish</button><button class="lk" data-outall>Hamma qurilmadan chiqish</button></div><div style="margin-top:10px"><button class="lk" data-wipe style="color:var(--bad)">Ma'lumotlarimni o'chirish</button></div></div>`);
 
-/* ---------- hamma sahifalar (faqat ko'rsatuvda) ---------- */
-V.reja = () => { const g = (t, d, a) => `<section><h2 style="font-size:25px">${t}</h2><p class="m" style="margin:6px 0 14px">${d}</p><div class="card">${a.map(([h, n, w]) => `<div class="li"><div class="x"><a href="#${h}" style="font-weight:600">${n}</a><small>${w}</small></div>${ic('arrow')}</div>`).join('')}</div></section>`;
-  return page(`<h1>Hamma sahifalar</h1><p class="m" style="margin:10px 0 28px">Har biri ochiladi. Ostida keyin nima bilan to'ldirilishi yozilgan.</p><div class="gr g2" style="gap:32px 24px;align-items:start">
-  ${g("O'quv yo'li", '4 yo\'l, 62 mavzu', [['yol', "Fan tanlash va ish rejasi", "Kerak: ustozlarning ish rejasi"], ['m1', 'Matematika 1 xaritasi', '13 mavzu'], ['m2', 'Matematika 2 xaritasi', '17 mavzu'], ['fz', 'Fizika xaritasi', '17 mavzu'], ['bi', 'Biologiya xaritasi', '15 mavzu'], ['m2-6', "To'ldirilgan mavzu", 'Tenglama va sistemalar'], ['m2-7', "Hali bo'sh mavzu", 'Yuklashdan oldingi ko\'rinish']])}
-  ${g('Bitta mavzu ichi', "Boshidan oxirigacha yurib ko'ring", [['m2-6-dars', 'Tushuntirish', 'Kerak: matn, video, PDF'], ['m2-6-misol', 'Yechilgan misollar', 'Kerak: har mavzuga 3-5 misol'], ['m2-6-mashq', 'Mashq', "Kerak: savollar banki, mavzuga 30 ta"], ['m2-6-test', 'Mavzu testi va natija', "Shu bankdan o'zi yig'iladi"], ['m2-nazorat-2', "Bo'lim nazorati", "Shu bankdan o'zi yig'iladi"], ['daraja', 'Darajamni aniqlash', "Shu bankdan o'zi yig'iladi"]])}
-  ${g('Ochiq sahifalar', 'Kirmasdan ko\'rinadi', [['bosh', 'Bosh sahifa', 'Kerak: logotip'], ['namuna', '5 ta namuna savol', 'Bankdan tanlanadi'], ['imtihonlar', 'Imtihonlar', "Botdagi e'lonlardan olinadi"], ['kurslar', 'Kurslar', 'Kerak: jadval, narx'], ['ariza', 'Kursga yozilish', 'Botdagi arizalarga tushadi'], ['attestatsiya', 'Attestatsiya', "Kerak: fanlar ro'yxati"], ['markaz', 'Markaz haqida', 'Kerak: manzil, telefon, rasm, ustozlar'], ['sertifikat', 'Sertifikatni tekshirish', 'Botdagi sertifikatlardan olinadi'], ['maxfiylik', 'Maxfiylik', 'Kerak: rasmiy matn']])}
-  ${g("O'quvchi kabineti", 'Kirgandan keyin', [['kirish', 'Kirish', 'Bot orqali tasdiqlash'], ['kabinet', 'Asosiy', "O'zi to'ladi"], ['imtihon-test', 'Imtihon ekrani', 'Taymer va savollar xaritasi'], ['natijalar', 'Natijalarim', "O'zi to'ladi"], ['tahlil', 'Haftalik tahlil', "O'zi to'ladi"], ['sertifikatlar', 'Sertifikatlar', "O'zi to'ladi"], ['yozma', 'Yozma ish tekshiruvi', 'Keyingi bosqich'], ['profil', 'Profil', "O'zi to'ladi"]])}</div><div style="margin-top:26px"><button class="btn o" data-reset>Ko'rsatuvni boshidan boshlash</button></div>`); };
+/* ---------- hamma sahifalar (sinov davrida) ---------- */
+V.reja = () => { const all = Object.values(TRACKS).flatMap((t) => t.topics), full = all.filter((t) => t.lesson && t.q >= 10).length, g = (t, d, a) => `<section><h2 style="font-size:25px">${t}</h2><p class="m" style="margin:6px 0 14px">${d}</p><div class="card">${a.map(([h, n, w, k]) => `<div class="li"><div class="x"><a href="#${h}" style="font-weight:600">${n}</a><small>${w}</small></div><span class="tag ${k ? 'k' : 'y'}">${k ? 'Ishlaydi' : "To'ldiriladi"}</span></div>`).join('')}</div></section>`;
+  const f = all.find((t) => t.lesson && t.q >= 10), id = f ? slug(f.c) : 'm1-1', k = id.split('-')[0];
+  return page(`<h1>Hamma sahifalar</h1><p class="m" style="margin:10px 0 28px">${all.length} mavzudan ${full} tasi to'ldirilgan.</p><div class="gr g2" style="gap:32px 24px;align-items:start">
+  ${g("O'quv yo'li", `${Object.keys(TRACKS).length} yo'l, ${all.length} mavzu`, [['yol', 'Fan tanlash va ish rejasi', "Tartib ustozlarning ish rejasiga qarab almashtiriladi", 1], ...Object.keys(TRACKS).map((x) => [x, `${esc(TRACKS[x].name)} xaritasi`, `${TRACKS[x].topics.filter((t) => t.lesson).length} / ${TRACKS[x].topics.length} mavzuda dars bor`, TRACKS[x].topics.every((t) => t.lesson)])])}
+  ${g('Bitta mavzu ichi', f ? `Namuna: ${esc(f.t)}` : 'Hali namuna yo\'q', [[id + '-dars', 'Tushuntirish', 'Kerak: matn, video, PDF'], [id + '-misol', 'Yechilgan misollar', 'Kerak: har mavzuga 3-5 misol'], [id + '-mashq', 'Mashq', "Kerak: mavzuga 30 ta savol"], [id + '-test', 'Mavzu testi va natija', "Shu savollardan yig'iladi", 1], [`${k}-nazorat-2`, "Bo'lim nazorati", "Shu savollardan yig'iladi", 1], ['daraja', 'Darajamni aniqlash', "Shu savollardan yig'iladi", 1], ['variant', "To'liq variant", "Shu savollardan yig'iladi", 1]])}
+  ${g('Ochiq sahifalar', "Kirmasdan ko'rinadi", [['bosh', 'Bosh sahifa', '', 1], ['namuna', 'Namuna savollar', 'Namuna deb belgilangan savollar', st.sample], ['imtihonlar', 'Imtihonlar', "Botdagi e'lonlardan olinadi", 1], ['kurslar', 'Kurslar', 'Kerak: jadval va narx'], ['ariza', 'Kursga yozilish', 'Botdagi arizalarga tushadi', 1], ['attestatsiya', 'Attestatsiya', "Kerak: fanlar ro'yxati"], ['markaz', 'Markaz haqida', 'Kerak: manzil, telefon, rasm, ustozlar'], ['sertifikat', 'Sertifikatni tekshirish', 'Botdagi sertifikatlardan olinadi', 1], ['maxfiylik', 'Maxfiylik', 'Kerak: rasmiy matn']])}
+  ${g("O'quvchi kabineti", 'Kirgandan keyin', [['kirish', 'Kirish', 'Bot orqali tasdiqlash', 1], ['kabinet', 'Asosiy', '', 1], ['natijalar', 'Natijalarim', '', 1], ['tahlil', 'Haftalik tahlil', '', 1], ['sertifikatlar', 'Sertifikatlar', '', 1], ['yozma', 'Yozma ish tekshiruvi', 'Namuna, keyingi bosqich'], ['profil', 'Profil', '', 1]])}</div>`); };
 
 /* ---------- yo'naltirish ---------- */
-function resolve(h) {
+async function resolve(h) {
   let m;
   if (V[h]) return V[h]();
   if (TRACKS[h]) return vMap(h);
-  if ((m = h.match(/^(m1|m2|fz|bi)-nazorat-(\d)(-test|-test-natija)?$/))) { const [, k, s, t] = m, key = `${k}-nazorat-${s}-test`, qs = [...PRACTICE, ...TEST];
-    if (!t || k !== 'm2' || s !== '2') return vSec(k, +s); if (t === '-test') return need(h) ? simple(key, qs, `${k}-nazorat-${s}`, "Bo'lim nazorati", false, (r) => { st.secs[`${k}-${s}`] = score(qs, r.ans) * 5; st.hist.unshift({t: '2. Tenglamalar', k: "Bo'lim nazorati", p: score(qs, r.ans) * 5}); save(); }) : '';
-    return vDone(key, qs, "Bo'lim nazorati tugadi", () => btn(k, 'Xaritaga qaytish')); }
-  if ((m = h.match(/^(m1|m2|fz|bi)-(\d+)(?:-(dars|misol|mashq|test|natija|xato))?$/)) && +m[2] >= 1 && +m[2] <= list(m[1]).length) { const id = `${m[1]}-${m[2]}`;
-    return !m[3] ? vTopic(m[1], +m[2]) : m[3] === 'dars' ? vLesson(id) : m[3] === 'misol' ? vExample(id) : m[3] === 'natija' ? vResult(id) : m[3] === 'xato' ? vMist(id) : vRun(id, m[3]); }
+  if ((m = h.match(/^natija-([0-9a-f]{24})$/))) return vResult(m[1]);
+  if ((m = h.match(/^(daraja|variant)-(\w\w)$/)) && TRACKS[m[2]]) { const [, d, k] = m; if (d === 'variant' && !need(h)) return ''; return await runQ(d, k, d, d === 'daraja' ? 'Darajamni aniqlash' : `${esc(TRACKS[k].name)}, to'liq variant`) || wait(d === 'daraja' ? 'Darajamni aniqlash' : "To'liq variant", "Savollar yuklangach, test o'zi yig'iladi"); }
+  if ((m = h.match(/^(\w\w)-nazorat-(\d+)(-test)?$/)) && TRACKS[m[1]]) return vSec(m[1], +m[2], !!m[3]);
+  if ((m = h.match(/^(\w\w)-(\d+)(?:-(dars|misol|mashq|test|xato))?$/)) && TRACKS[m[1]] && +m[2] >= 1 && +m[2] <= list(m[1]).length) { const id = `${m[1]}-${m[2]}`;
+    return !m[3] ? vTopic(m[1], +m[2]) : m[3] === 'dars' ? vLesson(id) : m[3] === 'misol' ? vExample(id) : m[3] === 'xato' ? vMist(id) : vRun(id, m[3]); }
   return page(`<div class="run c"><h1>Sahifa topilmadi</h1><div style="margin-top:20px">${btn('bosh', 'Bosh sahifa')}</div></div>`);
 }
-let prev = null;
-function route() {
-  const h = location.hash.slice(1) || 'bosh'; if (h !== prev) step = 0; Q = null; clearInterval(tick);
-  const html = resolve(h); if (!html) return; const same = h === prev; prev = h; shell(h.split('-')[0]); view.innerHTML = html;
+let prev = null, turn = 0;
+async function route() {
+  const h = location.hash.slice(1) || 'bosh', me = ++turn; if (h !== prev) { step = 0; if (h !== 'ariza') sent = false; } if (Q?.moved && st.user) { Q = null; for (const k in TC) delete TC[k]; await refresh().catch(() => {}); if (me !== turn) return; } Q = null; clearInterval(tick);
+  let html; try { html = await resolve(h); } catch (e) { html = page(`<div class="run c"><h1 style="font-size:30px">Ochilmadi</h1><p class="m" style="margin:10px auto 20px">${esc(e.message)}</p><button class="btn" data-again>Qayta urinish</button></div>`); if (e.login) return need(h); }
+  if (me !== turn || !html) return; const same = h === prev; prev = h; shell(h.split('-')[0]); view.innerHTML = html;
   drawMaps(); if ($('#clk')) { clock(); tick = setInterval(clock, 1000); }
   if (!same) { scrollTo(0, 0); view.focus({preventScroll: true}); }
 }
-const redo = () => { const y = scrollY; route(); scrollTo(0, y); };
-document.addEventListener('click', (e) => {
+const redo = () => { const y = scrollY; route().then(() => scrollTo(0, y)); };
+const put = () => { const y = scrollY; view.innerHTML = Q.kind === 'variant' ? exHtml() : qHtml(); clock(); scrollTo(0, y); };
+async function force(id) { if (!st.user) return need(id); try { await api('open', {code: codeOf(id)}); await refresh(); go(id); } catch (e) { sorry(e); } }
+document.addEventListener('click', async (e) => {
   const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
-  if (d.topic) { const [k, n] = d.topic.split('-'); if (!isOpen(k, +n)) { e.preventDefault(); const c = current(k); return ask(`Avval ${c}-mavzu`, `«${esc(list(k)[c - 1])}» testidan 70% olsangiz, navbatdagi mavzular ochiladi.`, [[`${c}-mavzuga o'tish`, () => go(`${k}-${c}`)], ['Baribir shu mavzuni ochish', () => { st.opened[d.topic] = 1; save(); go(d.topic); }, 'o']]); } return; }
+  if (d.topic) { const [k, n] = d.topic.split('-'); if (!isOpen(k, +n)) { e.preventDefault(); const c = current(k); return ask(`Avval ${c}-mavzu`, `«${esc(list(k)[c - 1])}» testidan 70% olsangiz, navbatdagi mavzu ochiladi.`, [[`${c}-mavzuga o'tish`, () => go(`${k}-${c}`)], ['Baribir shu mavzuni ochish', () => force(d.topic), 'o']]); } return; }
   if (d.go) return go(d.go);
   if (d.fan) { F.fan = d.fan; return; }
-  if (d.force) { st.opened[d.force] = 1; save(); return go(d.force); }
-  if (d.step) { const n = step + +d.step; if (n >= +d.of) { const [id, i, nx] = d.end.split('|'); if (st.user) setP(id, +i, 1); return go(`${id}-${nx}`); } step = Math.max(0, n); route(); return scrollTo(0, 0); }
-  if (d.op != null && Q) { const j = +d.op; Q.r.ans[Q.r.i] = j; keep(); if (Q.live) Q.each?.(Q.r); if (Q.exam) return redo(); const y = scrollY; view.innerHTML = qHtml(); scrollTo(0, y); view.querySelector('[data-q="1"]')?.focus({preventScroll: true}); return; }
-  if (d.q && Q) { const n = Q.r.i + +d.q; if (n >= Q.qs.length) { const f = Q; f.r.i = n; keep(); return f.done(f.r); } Q.r.i = n; keep(); view.innerHTML = qHtml(); return scrollTo(0, 0); }
-  if (d.ex != null && Q) { Q.r.i = +d.ex; keep(); return redo(); }
-  if ('flag' in d && Q) { Q.r.fl[Q.r.i] = !Q.r.fl[Q.r.i]; keep(); return redo(); }
-  if ('finish' in d) { const n = EXAM.length - Q.r.ans.filter((x) => x != null).length; return ask('Yakunlaysizmi?', n ? `${n} ta savol belgilanmagan.` : 'Hamma savol belgilangan.', [['Yakunlash', endExam], ['Davom etish', null, 'o']]); }
-  if (d.exam) { if (!need('imtihonlar')) return; const x = EXAMS.find((y) => y.id === +d.exam); return ask(x.name, `${x.when}. ${x.n} savol, ${x.min} daqiqa. Narxi: ${x.price}.`, [['Yozilish', () => { st.exam = x.id; save(); redo(); }], ['Bekor qilish', null, 'o']]); }
-  if (d.lg) { lg = +d.lg; return route(); }
-  if (d.num) { if (d.num === '47') { lg = 2; return route(); } $('#lge').textContent = "Raqam mos kelmadi, saytdagi raqamni tanlang."; return; }
-  if (d.goal) { st.user = {name: 'Jasmina T.', ini: 'JT', goal: t.textContent.trim()}; const b = st.back || 'kabinet'; st.back = ''; lg = 0; save(); return location.replace('#' + b); }
+  if (d.force) return force(d.force);
+  if (d.step) { const n = step + +d.step; if (n >= +d.of) { const [id, kind, nx] = d.end.split('|'); if (st.user) { t.disabled = true; try { await api('step', {code: codeOf(id), kind}); await refresh(); } catch (x) { t.disabled = false; return sorry(x); } } return go(`${id}-${nx}`); } step = Math.max(0, n); await route(); return scrollTo(0, 0); }
+  if (d.op != null && Q) return answer(+d.op);
+  if (d.q && Q) { const n = Q.i + +d.q; if (n >= Q.qs.length) { t.disabled = true; return finish(); } Q.i = n; view.innerHTML = qHtml(); return scrollTo(0, 0); }
+  if (d.ex != null && Q) { Q.i = +d.ex; return put(); }
+  if ('flag' in d && Q) { const i = Q.i; Q.flags = Q.flags.includes(i) ? Q.flags.filter((x) => x !== i) : [...Q.flags, i]; put(); return api('run/answer', {run: Q.run, flags: Q.flags}).catch(() => {}); }
+  if ('finish' in d) { const n = Q.qs.filter((x) => x.m == null).length; return ask('Yakunlaysizmi?', n ? `${n} ta savol belgilanmagan.` : 'Hamma savol belgilangan.', [['Yakunlash', finish], ['Davom etish', null, 'o']]); }
+  if ('login' in d) { t.disabled = true; return login(); }
+  if (d.goal) { t.disabled = true; try { await api('goal', {goal: d.goal}); st.user.goal = d.goal; entered(); } catch (x) { t.disabled = false; sorry(x); } return; }
   if (d.pick) { grab(); F.fan = d.pick; return redo(); }
-  if ('newlead' in d) { st.lead = 0; F = {fan: ''}; save(); return route(); }
-  if ('out' in d) { st.user = null; save(); return go('bosh'); }
-  if ('wipe' in d || 'reset' in d) return ask("O'chirilsinmi?", "Shu brauzerdagi namuna natijalar o'chadi.", [["O'chirish", () => { st = structuredClone(START); save(); go('bosh'); }], ['Bekor qilish', null, 'o']]);
+  if (d.cert) { try { CE = {...await api('cert', {code: d.cert}), code: d.cert}; go('sertifikat'); } catch (x) { sorry(x); } return; }
+  if ('newlead' in d) { sent = false; return route(); }
+  if ('again' in d) { t.disabled = true; if (!Object.keys(TRACKS).length) return boot(); return route(); }
+  if ('out' in d || 'outall' in d) { try { await api('logout', {all: 'outall' in d}); for (const k in TC) delete TC[k]; await refresh(); go('bosh'); } catch (x) { sorry(x); } return; }
+  if ('wipe' in d) return ask("Ma'lumotlaringiz o'chirilsinmi?", "Profil, maqsad va o'quv yo'lidagi natijalar o'chadi. Buni qaytarib bo'lmaydi. Rasmiy imtihon natijalari markazda qoladi.", [["O'chirish", async () => { try { await api('erase'); await refresh(); go('bosh'); } catch (x) { sorry(x); } }], ['Bekor qilish', null, 'o']]);
 });
 function grab() { F.name = $('#f-name')?.value; F.tel = $('#f-tel')?.value; F.ok = $('#f-ok')?.checked; }
-document.addEventListener('submit', (e) => { e.preventDefault(); grab(); const tel = (F.tel || '').replace(/\D/g, '');
-  const er = (F.name || '').trim().split(/\s+/).length < 2 ? "Ism va familiyani to'liq yozing." : !F.fan ? 'Fanni tanlang.' : !/^(998)?\d{9}$/.test(tel) ? "Telefonni +998 90 123 45 67 ko'rinishida yozing." : !F.ok ? 'Rozilik belgisini qo\'ying.' : '';
-  if (er) { $('#f-err').textContent = er; return; } F = {fan: ''}; st.lead = 1; save(); route(); scrollTo(0, 0); });
-document.addEventListener('change', (e) => { if (e.target.id === 'p-week') { st.noweek = !e.target.checked; save(); } });
+document.addEventListener('submit', async (e) => { e.preventDefault(); const b = e.target.querySelector('.btn');
+  if (e.target.id === 'cert') { const code = $('#c-code').value.trim(); if (!code) { $('#c-err').textContent = 'Kodni yozing.'; return; } b.disabled = true; try { CE = {...await api('cert', {code}), code}; route(); } catch (x) { $('#c-err').textContent = x.message; b.disabled = false; } return; }
+  grab(); if (!F.fan) { $('#f-err').textContent = 'Fanni tanlang.'; return; } b.disabled = true;
+  try { await api('lead', {name: F.name, tel: F.tel, ok: F.ok, fan: F.fan, web: $('#f-web').value}); F = {fan: ''}; sent = true; await route(); scrollTo(0, 0); } catch (x) { $('#f-err').textContent = x.message; b.disabled = false; } });
+document.addEventListener('change', async (e) => { if (e.target.id === 'p-goal' && e.target.value) { try { await api('goal', {goal: e.target.value}); st.user.goal = e.target.value; } catch (x) { sorry(x); } } });
 addEventListener('hashchange', route);
 let rw = 0; addEventListener('resize', () => { if ($('#maps') && innerWidth !== rw) { rw = innerWidth; drawMaps(); } });
-route();
+async function boot() {
+  let init = ''; if (location.hash.includes('tgWebAppData=')) { init = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''; history.replaceState(null, '', location.pathname + '#yol'); }
+  try { if (init) await api('login/init', {init}).catch(() => {}); await refresh(); if (init && st.user && !st.user.goal) history.replaceState(null, '', '#kirish'), tmp.set('back', 'yol'); await route(); }
+  catch (e) { view.innerHTML = page(`<div class="run c"><h1 style="font-size:30px">Sayt ochilmadi</h1><p class="m" style="margin:10px auto 20px">${esc(e.message)}</p><button class="btn" data-again>Qayta urinish</button></div>`); }
+}
+boot();

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from sqlalchemy import delete
 
-from app.db.models import Setting
+from app.db.models import LearnProgress, LearnRun, Setting, WebLogin, WebSession
 
 FUNNEL_KEY = "funnel"
 STEPS = ("start", "go", "consent", "name", "phone", "done")
@@ -76,7 +76,9 @@ async def funnel(s) -> dict:
 async def erase(s, tg: int) -> int:
     """Odamning o'z so'rovi bilan: profil, maqsad, rasm va mashq holati o'chadi.
     Rasmiy imtihon natijalari markazda qoladi (muddat — rahbar qarori)."""
-    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}"]
+    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}"]
     n = (await s.execute(delete(Setting).where(Setting.key.in_(keys)))).rowcount or 0
     n += (await s.execute(delete(Setting).where(Setting.key.like(f"prac:{tg}:%")))).rowcount or 0
+    for M in (LearnProgress, LearnRun, WebSession, WebLogin):          # o'quv yo'li natijalari va saytdagi kirishlar
+        n += (await s.execute(delete(M).where(M.tg_id == tg))).rowcount or 0
     return n

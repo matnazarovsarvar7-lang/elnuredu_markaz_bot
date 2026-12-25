@@ -1,0 +1,385 @@
+"""O'quv yo'li API'si (/s/api/...): mavzular, mashq va testlar, natijalar, haftalik tahlil.
+
+Hamma so'rov POST + JSON. Kirgan odam sayt sessiyasidan aniqlanadi (app/web_auth.py). To'g'ri javob faqat javob
+berilgandan keyin (mashq) yoki test topshirilgandan keyin (yechim bilan) yuboriladi. Har kim faqat o'zinikini ko'radi.
+"""
+from __future__ import annotations
+
+import re
+import secrets
+from collections import Counter
+from datetime import datetime, timedelta
+
+from aiohttp import web
+from sqlalchemy import func, select
+
+from app import web_auth as WA
+from app.db.models import (Certificate, LearnProgress, LearnQuestion, LearnRun, LearnTopic, MocSeat, Setting, Staff,
+                           Student)
+from app.db.session import Session
+from app.logic import learn as L
+
+KINDS = {"mashq", "test", "nazorat", "daraja", "variant", "namuna"}
+GUEST = {"namuna", "daraja"}
+LIVE = {"mashq", "namuna"}
+GOALS = ("Prezident va ixtisoslashtirilgan maktab", "Milliy sertifikat", "Attestatsiya", "Shunchaki o'rganaman")
+TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati", "daraja": "Darajamni aniqlash",
+          "variant": "To'liq variant", "namuna": "Namuna savollar"}
+
+
+async def ensure_seed() -> None:
+    """Birinchi ishga tushishda mavzular tuzilmasi va namuna mavzu bazaga yoziladi. Keyin tegilmaydi."""
+    async with Session() as s:
+        if (await s.execute(select(func.count(LearnTopic.id)))).scalar():
+            return
+        d = L.seed()
+        for i, t in enumerate(d["topics"]):
+            s.add(LearnTopic(**t, pos=i, content=d["content"].get(t["code"], {})))
+        for q in d["questions"]:
+            s.add(LearnQuestion(**q))
+        await s.commit()
+
+
+async def _topics(s) -> list[LearnTopic]:
+    return list((await s.execute(select(LearnTopic).where(LearnTopic.active).order_by(LearnTopic.pos))).scalars())
+
+
+async def _bank(s, codes: list[str]) -> list[LearnQuestion]:
+    return list((await s.execute(select(LearnQuestion).where(LearnQuestion.topic.in_(codes), LearnQuestion.active)
+                                 .order_by(LearnQuestion.id))).scalars())
+
+
+async def _prog(s, tg: int, code: str) -> LearnProgress:
+    p = (await s.execute(select(LearnProgress).where(LearnProgress.tg_id == tg, LearnProgress.topic == code))).scalar_one_or_none()
+    if not p:
+        p = LearnProgress(tg_id=tg, topic=code, lesson=0, examples=0, practice=0, best=0, opened=False)
+        s.add(p)
+    return p
+
+
+async def _name(s, tg: int, fallback: str) -> str:
+    from app.logic import onboard as OB
+    prof = await OB.get(s, tg)
+    if prof:
+        return prof["name"]
+    for M in (Student, Staff):
+        n = (await s.execute(select(M.full_name).where(M.tg_id == tg).limit(1))).scalar()
+        if n:
+            return n
+    return fallback or "O'quvchi"
+
+
+async def _pref(s, tg: int) -> dict:
+    row = await s.get(Setting, f"lrn:{tg}")
+    return dict(row.value or {}) if row else {}
+
+
+def _iso(d: datetime) -> str:
+    return f"{d:%d.%m}"
+
+
+async def me(req: web.Request, d: dict, ses) -> dict:
+    """Sahifa ochilganda kerak bo'ladigan hamma narsa: tuzilma + (kirgan bo'lsa) o'z natijalari."""
+    async with Session() as s:
+        ts = await _topics(s)
+        cnt = dict((await s.execute(select(LearnQuestion.topic, func.count(LearnQuestion.id))
+                                    .where(LearnQuestion.active).group_by(LearnQuestion.topic))).all())
+        tracks: dict = {}
+        for t in ts:
+            if t.track not in L.TRACKS:
+                continue
+            tr = tracks.setdefault(t.track, {"sec": []})
+            if not tr["sec"] or tr["sec"][-1]["n"] != t.sec_n:
+                tr["sec"].append({"n": t.sec_n, "name": t.sec, "topics": [], "q": 0})
+            c = t.content or {}
+            tr["sec"][-1]["topics"].append({"c": t.code, "t": t.title, "lesson": len(c.get("lesson") or []),
+                                            "ex": len(c.get("examples") or []), "q": cnt.get(t.code, 0)})
+            tr["sec"][-1]["q"] += cnt.get(t.code, 0)
+        for k, tr in tracks.items():
+            tr["name"], tr["sub"] = L.TRACKS[k]
+            tr["level"] = sum(1 for x in tr["sec"] for t in x["topics"] if t["q"]) >= L.MIN_LEVEL
+        sample = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.sample, LearnQuestion.active))).scalar()
+        out = {"ok": True, "user": None, "tracks": tracks, "sample": bool(sample), "goals": list(GOALS)}
+        if not ses:
+            return out
+        tg = ses.tg_id
+        pref = await _pref(s, tg)
+        name = await _name(s, tg, ses.name)
+        out["user"] = {"name": name, "ini": "".join(w[0] for w in name.split()[:2]).upper(), "goal": pref.get("goal", "")}
+        ps = (await s.execute(select(LearnProgress).where(LearnProgress.tg_id == tg))).scalars().all()
+        out["prog"] = {p.topic: L.shares(p) for p in ps}
+        out["opened"] = [p.topic for p in ps if p.opened]
+        runs = (await s.execute(select(LearnRun).where(LearnRun.tg_id == tg).order_by(LearnRun.id.desc()).limit(300))).scalars().all()
+        out["secs"] = {}
+        for r in runs:
+            if r.kind == "nazorat" and r.finished_at:
+                out["secs"][r.ref] = max(out["secs"].get(r.ref, 0), L.percent(r.correct or 0, len(r.qids)))
+        titles = {t.code: t.title for t in ts}
+        out["hist"] = [{"id": r.token, "t": _ref_title(r, titles, tracks), "k": TITLES[r.kind], "d": _iso(r.finished_at),
+                        "p": L.percent(r.correct or 0, len(r.qids))} for r in runs if r.finished_at][:40]
+        out["week"] = await _week(s, ps, runs, titles)
+        out["certs"] = await _certs(s, tg)
+        return out
+
+
+def _ref_title(r: LearnRun, titles: dict, tracks: dict) -> str:
+    if r.ref in titles:
+        return titles[r.ref]
+    k, _, n = r.ref.partition(":")
+    if n and k in tracks:
+        nm = next((x["name"] for x in tracks[k]["sec"] if str(x["n"]) == n), "")
+        return f"{n}. {nm}" if nm else TITLES[r.kind]
+    return L.TRACKS[k][0] if k in L.TRACKS else TITLES[r.kind]
+
+
+async def _week(s, ps, runs, titles) -> dict:
+    now = datetime.now()
+    mon = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    mine = [r for r in runs if r.created_at >= mon]
+    ids = {q for r in mine for q in r.qids}
+    qs = {q.id: q for q in (await s.execute(select(LearnQuestion).where(LearnQuestion.id.in_(ids or {-1})))).scalars()}
+    days, ok, bad = [0] * 7, Counter(), Counter()
+    for r in mine:
+        for qid, pm, a in zip(r.qids, r.perms, r.ans):
+            q = qs.get(qid)
+            if a is None or not q or (r.kind not in LIVE and not r.finished_at):       # test tugamaguncha natija sezilmasin
+                continue
+            days[r.created_at.weekday()] += 1
+            (ok if pm[a] == q.answer else bad)[(q.topic, q.sub or titles.get(q.topic, ""))] += 1
+    n, good = sum(days), sum(ok.values())
+    tot = {k: ok[k] + bad[k] for k in {*ok, *bad}}
+    big = [k for k, v in tot.items() if v >= 3]
+    row = lambda k: {"c": k[0], "t": k[1], "ok": ok[k], "n": tot[k]}                    # noqa: E731
+    strong = max(big, key=lambda k: (ok[k] / tot[k], tot[k]), default=None)
+    weak = min(big, key=lambda k: ok[k] / tot[k], default=None)
+    return {"days": days, "today": now.weekday(), "n": n, "pct": L.percent(good, n),
+            "topics": sum(1 for p in ps if p.passed_at and p.passed_at >= mon),
+            "strong": row(strong) if strong and ok[strong] / tot[strong] >= .7 else None,
+            "weak": row(weak) if weak and ok[weak] / tot[weak] < .7 else None}
+
+
+async def _certs(s, tg: int) -> list:
+    sids = select(Student.id).where(Student.tg_id == tg)
+    zids = select(MocSeat.id).where(MocSeat.tg_id == tg)
+    rows = (await s.execute(select(Certificate).where(Certificate.student_id.in_(sids) | Certificate.seat_id.in_(zids))
+                            .order_by(Certificate.id.desc()).limit(30))).scalars()
+    return [{"code": f"{c.id}_{c.token}", **cert_view(c)} for c in rows]
+
+
+def cert_view(c: Certificate) -> dict:
+    from app.logic.certificate import uz
+    d = c.data or {}
+    big = f"{d['score_big']} {uz(d.get('score_small', ''))}".strip() if d.get("score_big") else ""
+    return {"no": f"ELN-{c.created_at.year}-{c.id:05d}", "name": c.name, "kind": uz(d.get("category", "")), "score": big,
+            "place": c.place, "date": d.get("date", ""), "moc": c.kind.startswith("moc")}
+
+
+async def topic(req, d, ses) -> dict:
+    async with Session() as s:
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == str(d.get("code", ""))[:20], LearnTopic.active))).scalar_one_or_none()
+        if not t:
+            return {"error": "Mavzu topilmadi"}
+        c = t.content or {}
+        out = {"ok": True, **{k: c.get(k) or [] for k in ("goals", "lesson", "examples")},
+               "video": c.get("video") or "", "pdf": c.get("pdf") or ""}
+        if ses:                                              # mashqdagi xatolar: oxirgi mashq bo'yicha
+            r = (await s.execute(select(LearnRun).where(LearnRun.tg_id == ses.tg_id, LearnRun.kind == "mashq", LearnRun.ref == t.code)
+                                 .order_by(LearnRun.id.desc()).limit(1))).scalar_one_or_none()
+            if r:
+                qs = await _run_qs(s, r)
+                bad = [i for i, q in enumerate(qs) if r.ans[i] is not None and r.perms[i][r.ans[i]] != q.answer]
+                out["mistakes"] = [_open(q, r, i) for i, q in enumerate(qs) if i in bad]
+        return out
+
+
+async def step(req, d, ses) -> dict:
+    """Tushuntirish yoki misollar oxirigacha o'qildi."""
+    kind = {"dars": "lesson", "misol": "examples"}.get(d.get("kind"))
+    async with Session() as s:
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == str(d.get("code", ""))[:20]))).scalar_one_or_none()
+        if not kind or not t or not (t.content or {}).get(kind):
+            return {"error": "Bu qadam hali to'ldirilmagan"}
+        setattr(await _prog(s, ses.tg_id, t.code), kind, 1)
+        await s.commit()
+    return {"ok": True}
+
+
+async def open_topic(req, d, ses) -> dict:
+    async with Session() as s:
+        t = (await s.execute(select(LearnTopic.code).where(LearnTopic.code == str(d.get("code", ""))[:20]))).scalar()
+        if not t:
+            return {"error": "Mavzu topilmadi"}
+        (await _prog(s, ses.tg_id, t)).opened = True
+        await s.commit()
+    return {"ok": True}
+
+
+async def goal(req, d, ses) -> dict:
+    g = d.get("goal")
+    if g not in GOALS:
+        return {"error": "Maqsad noto'g'ri"}
+    async with Session() as s:
+        row = await s.get(Setting, f"lrn:{ses.tg_id}")
+        if row:
+            row.value = {**(row.value or {}), "goal": g}
+        else:
+            s.add(Setting(key=f"lrn:{ses.tg_id}", value={"goal": g}))
+        await s.commit()
+    return {"ok": True}
+
+
+# ======================= mashq va testlar =======================
+async def _run_qs(s, r: LearnRun) -> list[LearnQuestion]:
+    m = {q.id: q for q in (await s.execute(select(LearnQuestion).where(LearnQuestion.id.in_(r.qids)))).scalars()}
+    return [m[i] for i in r.qids]
+
+
+def _shown(q: LearnQuestion, pm: list) -> dict:
+    return {"q": q.text, "o": [q.options[j] for j in pm], "t": q.sub or "", "fig": q.figure or ""}
+
+
+def _open(q: LearnQuestion, r: LearnRun, i: int) -> dict:
+    """Savol javobi va yechimi bilan (faqat javob berilgan yoki topshirilgandan keyin)."""
+    return {**_shown(q, r.perms[i]), "c": q.topic, "m": r.ans[i], "a": r.perms[i].index(q.answer), "s": q.solution or ""}
+
+
+async def _choose(s, kind: str, ref: str, seen: set[int]) -> list[LearnQuestion]:
+    ts = await _topics(s)
+    if kind in ("mashq", "test"):
+        rows = await _bank(s, [ref] if any(t.code == ref for t in ts) else [])
+        return L.pick(rows, L.N_TOPIC, seen) if len(rows) >= L.N_TOPIC else []
+    k, _, n = ref.partition(":")
+    if kind == "nazorat":
+        rows = await _bank(s, [t.code for t in ts if t.track == k and str(t.sec_n) == n])
+        return L.pick(rows, L.N_SECTION, seen) if len(rows) >= L.N_SECTION else []
+    if kind == "namuna":
+        return [q for q in await _bank(s, [t.code for t in ts]) if q.sample][:L.N_SAMPLE]
+    codes = [t.code for t in ts if t.track == k]
+    rows = await _bank(s, codes)
+    if kind == "variant":
+        return L.pick(rows, L.N_FULL, seen) if len(rows) >= L.N_TOPIC else []
+    by = {c: L.pick([q for q in rows if q.topic == c], 1, seen) for c in codes}           # daraja: har mavzudan bittadan
+    have = [c for c in codes if by[c]]
+    if len(have) < L.MIN_LEVEL:
+        return []
+    stepn = max(1, len(have) / L.N_LEVEL)
+    return [by[have[int(i * stepn)]][0] for i in range(min(L.N_LEVEL, len(have)))]
+
+
+async def run_start(req, d, ses) -> dict:
+    kind, ref = d.get("kind"), re.sub(r"[^a-z0-9:\-]", "", str(d.get("ref", "")))[:20]
+    if kind not in KINDS:
+        return {"error": "Noto'g'ri so'rov"}
+    tg = ses.tg_id if ses else None
+    if not tg and kind not in GUEST:
+        return {"error": "Avval kiring", "login": True}
+    async with Session() as s:
+        r, seen = None, set()
+        if tg:
+            old = (await s.execute(select(LearnRun).where(LearnRun.tg_id == tg, LearnRun.kind == kind, LearnRun.ref == ref)
+                                   .order_by(LearnRun.id.desc()).limit(20))).scalars().all()
+            r = next((x for x in old if not x.finished_at and (not x.ends_at or x.ends_at > datetime.now())), None)
+            seen = {q for x in (await s.execute(select(LearnRun.qids).where(LearnRun.tg_id == tg).order_by(LearnRun.id.desc()).limit(60))).scalars() for q in x}
+        elif d.get("run"):                                       # kirmagan odam: sahifa yangilansa davom etadi
+            r = await _find(s, d, None)
+            r = None if not r or r.finished_at or r.kind != kind or r.ref != ref else r
+        if not r:
+            qs = await _choose(s, kind, ref, seen)
+            if not qs:
+                return {"ok": True, "empty": True}
+            now = datetime.now()
+            r = LearnRun(token=secrets.token_hex(12), tg_id=tg, kind=kind, ref=ref, qids=[q.id for q in qs],
+                         perms=[L.perm(len(q.options)) for q in qs], ans=[None] * len(qs), flags=[], created_at=now,
+                         ends_at=now + timedelta(minutes=round(len(qs) * 150 / 45)) if kind == "variant" else None)
+            s.add(r)
+            await s.commit()
+        qs = await _run_qs(s, r)
+        live = kind in LIVE
+        return {"ok": True, "run": r.token, "kind": kind, "ref": ref, "live": live, "flags": r.flags or [],
+                "left": max(0, int((r.ends_at - datetime.now()).total_seconds())) if r.ends_at else None,
+                "qs": [{**_shown(q, r.perms[i]), **({"m": r.ans[i]} if r.ans[i] is not None else {}),
+                        **({"a": r.perms[i].index(q.answer), "s": q.solution or ""} if live and r.ans[i] is not None else {})}
+                       for i, q in enumerate(qs)]}
+
+
+async def _find(s, d, ses, lock: bool = False) -> LearnRun | None:
+    q = select(LearnRun).where(LearnRun.token == str(d.get("run", ""))[:40])
+    r = (await s.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
+    return r if r and (r.tg_id is None or (ses and ses.tg_id == r.tg_id)) else None
+
+
+async def run_answer(req, d, ses) -> dict:
+    async with Session() as s:
+        r = await _find(s, d, ses, lock=True)
+        if not r or r.finished_at:
+            return {"error": "Test topilmadi yoki topshirilgan"}
+        if r.ends_at and datetime.now() > r.ends_at + timedelta(seconds=10):
+            return {"error": "Vaqt tugadi", "over": True}
+        if isinstance(d.get("flags"), list):
+            r.flags = sorted({int(x) for x in d["flags"][:len(r.qids)] if isinstance(x, int) and 0 <= x < len(r.qids)})
+        i, a = d.get("i"), d.get("a")
+        out: dict = {"ok": True}
+        if a is not None:
+            if type(i) is not int or not 0 <= i < len(r.qids) or type(a) is not int or not 0 <= a < len(r.perms[i]):
+                return {"error": "Noto'g'ri javob"}
+            live = r.kind in LIVE
+            if not (live and r.ans[i] is not None):               # mashqda birinchi javob hisoblanadi
+                r.ans = [a if j == i else x for j, x in enumerate(r.ans)]
+            if live:
+                q = await s.get(LearnQuestion, r.qids[i])
+                out |= {"m": r.ans[i], "a": r.perms[i].index(q.answer), "s": q.solution or ""}
+            if r.kind == "mashq" and r.tg_id:
+                p = await _prog(s, r.tg_id, r.ref)
+                p.practice = max(p.practice or 0, sum(x is not None for x in r.ans) / len(r.ans))
+        await s.commit()
+        return out
+
+
+async def run_finish(req, d, ses) -> dict:
+    async with Session() as s:
+        r = await _find(s, d, ses, lock=True)
+        if not r:
+            return {"error": "Test topilmadi"}
+        if not r.finished_at:
+            qs = await _run_qs(s, r)
+            r.correct = sum(a is not None and pm[a] == q.answer for q, pm, a in zip(qs, r.perms, r.ans))
+            r.finished_at = datetime.now()
+            if r.kind == "test" and r.tg_id:
+                p, v = await _prog(s, r.tg_id, r.ref), L.percent(r.correct, len(qs))
+                p.best = max(p.best or 0, v)
+                if v >= L.PASS and not p.passed_at:
+                    p.passed_at = r.finished_at
+            await s.commit()
+    return {"ok": True, "run": r.token}
+
+
+async def run_result(req, d, ses) -> dict:
+    async with Session() as s:
+        r = await _find(s, d, ses)
+        if not r or not r.finished_at:
+            return {"error": "Natija topilmadi"}
+        qs = await _run_qs(s, r)
+        items = [_open(q, r, i) for i, q in enumerate(qs)]
+        out = {"ok": True, "kind": r.kind, "ref": r.ref, "g": r.correct, "n": len(qs), "p": L.percent(r.correct, len(qs)), "items": items}
+        if r.kind == "daraja":
+            order = [t.code for t in await _topics(s) if t.track == r.ref]
+            asked = [q.topic for q in qs]
+            start = L.start_topic(order, {x["c"] for x in items if x["m"] != x["a"]})
+            if not start:                                     # hammasi to'g'ri: so'ralgan eng oxirgi mavzudan keyingisi
+                k = max(order.index(c) for c in asked if c in order) if any(c in order for c in asked) else -1
+                start = order[min(k + 1, len(order) - 1)]
+            out["start"] = start
+        return out
+
+
+def add_routes(app: web.Application) -> None:
+    P = lambda path, fn, need=False, rate=None: app.router.add_post("/s/api/" + path, WA.guard(fn, need, rate))   # noqa: E731
+    P("me", me)
+    P("topic", topic)
+    P("step", step, True)
+    P("open", open_topic, True)
+    P("goal", goal, True)
+    P("run/start", run_start, rate=("run", 60, 600))
+    P("run/answer", run_answer)
+    P("run/finish", run_finish)
+    P("run/result", run_result)

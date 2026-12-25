@@ -1,0 +1,969 @@
+{
+ "topics": [
+  {
+   "code": "m1-01",
+   "track": "m1",
+   "sec_n": 1,
+   "sec": "Sonlar",
+   "title": "Natural sonlar"
+  },
+  {
+   "code": "m1-02",
+   "track": "m1",
+   "sec_n": 1,
+   "sec": "Sonlar",
+   "title": "EKUB va EKUK"
+  },
+  {
+   "code": "m1-03",
+   "track": "m1",
+   "sec_n": 1,
+   "sec": "Sonlar",
+   "title": "Oddiy kasrlar"
+  },
+  {
+   "code": "m1-04",
+   "track": "m1",
+   "sec_n": 1,
+   "sec": "Sonlar",
+   "title": "O'nli kasrlar"
+  },
+  {
+   "code": "m1-05",
+   "track": "m1",
+   "sec_n": 1,
+   "sec": "Sonlar",
+   "title": "Foizlar"
+  },
+  {
+   "code": "m1-06",
+   "track": "m1",
+   "sec_n": 2,
+   "sec": "Algebra",
+   "title": "Nisbat va proporsiya"
+  },
+  {
+   "code": "m1-07",
+   "track": "m1",
+   "sec_n": 2,
+   "sec": "Algebra",
+   "title": "Algebraik ifodalar"
+  },
+  {
+   "code": "m1-08",
+   "track": "m1",
+   "sec_n": 2,
+   "sec": "Algebra",
+   "title": "Tenglama tuzish"
+  },
+  {
+   "code": "m1-09",
+   "track": "m1",
+   "sec_n": 2,
+   "sec": "Algebra",
+   "title": "Harakat masalalari"
+  },
+  {
+   "code": "m1-10",
+   "track": "m1",
+   "sec_n": 3,
+   "sec": "Geometriya",
+   "title": "Perimetr, yuza, hajm"
+  },
+  {
+   "code": "m1-11",
+   "track": "m1",
+   "sec_n": 3,
+   "sec": "Geometriya",
+   "title": "Burchak va shakllar"
+  },
+  {
+   "code": "m1-12",
+   "track": "m1",
+   "sec_n": 4,
+   "sec": "Ma'lumot va mantiq",
+   "title": "Ehtimollik"
+  },
+  {
+   "code": "m1-13",
+   "track": "m1",
+   "sec_n": 4,
+   "sec": "Ma'lumot va mantiq",
+   "title": "Mantiqiy masalalar"
+  },
+  {
+   "code": "m2-01",
+   "track": "m2",
+   "sec_n": 1,
+   "sec": "Ifodalar",
+   "title": "Sonlar va amallar"
+  },
+  {
+   "code": "m2-02",
+   "track": "m2",
+   "sec_n": 1,
+   "sec": "Ifodalar",
+   "title": "Ko'phad va kasrlar"
+  },
+  {
+   "code": "m2-03",
+   "track": "m2",
+   "sec_n": 1,
+   "sec": "Ifodalar",
+   "title": "Daraja va ildiz"
+  },
+  {
+   "code": "m2-04",
+   "track": "m2",
+   "sec_n": 1,
+   "sec": "Ifodalar",
+   "title": "Logarifm"
+  },
+  {
+   "code": "m2-05",
+   "track": "m2",
+   "sec_n": 1,
+   "sec": "Ifodalar",
+   "title": "Trigonometriya"
+  },
+  {
+   "code": "m2-06",
+   "track": "m2",
+   "sec_n": 2,
+   "sec": "Tenglamalar",
+   "title": "Tenglama va sistemalar"
+  },
+  {
+   "code": "m2-07",
+   "track": "m2",
+   "sec_n": 2,
+   "sec": "Tenglamalar",
+   "title": "Tengsizliklar"
+  },
+  {
+   "code": "m2-08",
+   "track": "m2",
+   "sec_n": 3,
+   "sec": "Funksiya",
+   "title": "Funksiya va grafiklar"
+  },
+  {
+   "code": "m2-09",
+   "track": "m2",
+   "sec_n": 3,
+   "sec": "Funksiya",
+   "title": "Progressiyalar"
+  },
+  {
+   "code": "m2-10",
+   "track": "m2",
+   "sec_n": 3,
+   "sec": "Funksiya",
+   "title": "Hosila"
+  },
+  {
+   "code": "m2-11",
+   "track": "m2",
+   "sec_n": 3,
+   "sec": "Funksiya",
+   "title": "Integral"
+  },
+  {
+   "code": "m2-12",
+   "track": "m2",
+   "sec_n": 4,
+   "sec": "Geometriya",
+   "title": "Uchburchaklar"
+  },
+  {
+   "code": "m2-13",
+   "track": "m2",
+   "sec_n": 4,
+   "sec": "Geometriya",
+   "title": "Ko'pburchaklar"
+  },
+  {
+   "code": "m2-14",
+   "track": "m2",
+   "sec_n": 4,
+   "sec": "Geometriya",
+   "title": "Aylana va doira"
+  },
+  {
+   "code": "m2-15",
+   "track": "m2",
+   "sec_n": 4,
+   "sec": "Geometriya",
+   "title": "Vektorlar"
+  },
+  {
+   "code": "m2-16",
+   "track": "m2",
+   "sec_n": 4,
+   "sec": "Geometriya",
+   "title": "Fazoviy jismlar"
+  },
+  {
+   "code": "m2-17",
+   "track": "m2",
+   "sec_n": 5,
+   "sec": "Ehtimol",
+   "title": "Kombinatorika va ehtimollik"
+  },
+  {
+   "code": "fz-01",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Kinematika"
+  },
+  {
+   "code": "fz-02",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Dinamika"
+  },
+  {
+   "code": "fz-03",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Statika"
+  },
+  {
+   "code": "fz-04",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Impuls va energiya"
+  },
+  {
+   "code": "fz-05",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Suyuqlik va gazlar"
+  },
+  {
+   "code": "fz-06",
+   "track": "fz",
+   "sec_n": 1,
+   "sec": "Mexanika",
+   "title": "Tebranish va to'lqin"
+  },
+  {
+   "code": "fz-07",
+   "track": "fz",
+   "sec_n": 2,
+   "sec": "Molekulyar fizika",
+   "title": "Molekulyar nazariya"
+  },
+  {
+   "code": "fz-08",
+   "track": "fz",
+   "sec_n": 2,
+   "sec": "Molekulyar fizika",
+   "title": "Gaz qonunlari"
+  },
+  {
+   "code": "fz-09",
+   "track": "fz",
+   "sec_n": 2,
+   "sec": "Molekulyar fizika",
+   "title": "Termodinamika"
+  },
+  {
+   "code": "fz-10",
+   "track": "fz",
+   "sec_n": 3,
+   "sec": "Elektr",
+   "title": "Elektrostatika"
+  },
+  {
+   "code": "fz-11",
+   "track": "fz",
+   "sec_n": 3,
+   "sec": "Elektr",
+   "title": "O'zgarmas tok"
+  },
+  {
+   "code": "fz-12",
+   "track": "fz",
+   "sec_n": 3,
+   "sec": "Elektr",
+   "title": "Magnit maydon"
+  },
+  {
+   "code": "fz-13",
+   "track": "fz",
+   "sec_n": 3,
+   "sec": "Elektr",
+   "title": "Induksiya"
+  },
+  {
+   "code": "fz-14",
+   "track": "fz",
+   "sec_n": 3,
+   "sec": "Elektr",
+   "title": "O'zgaruvchan tok"
+  },
+  {
+   "code": "fz-15",
+   "track": "fz",
+   "sec_n": 4,
+   "sec": "Optika va atom",
+   "title": "Geometrik optika"
+  },
+  {
+   "code": "fz-16",
+   "track": "fz",
+   "sec_n": 4,
+   "sec": "Optika va atom",
+   "title": "To'lqin optikasi"
+  },
+  {
+   "code": "fz-17",
+   "track": "fz",
+   "sec_n": 4,
+   "sec": "Optika va atom",
+   "title": "Atom va yadro"
+  },
+  {
+   "code": "bi-01",
+   "track": "bi",
+   "sec_n": 1,
+   "sec": "Tirik organizmlar",
+   "title": "Sistematika"
+  },
+  {
+   "code": "bi-02",
+   "track": "bi",
+   "sec_n": 1,
+   "sec": "Tirik organizmlar",
+   "title": "Bakteriya, virus, zamburug'"
+  },
+  {
+   "code": "bi-03",
+   "track": "bi",
+   "sec_n": 1,
+   "sec": "Tirik organizmlar",
+   "title": "O'simliklar"
+  },
+  {
+   "code": "bi-04",
+   "track": "bi",
+   "sec_n": 1,
+   "sec": "Tirik organizmlar",
+   "title": "Hayvonlar"
+  },
+  {
+   "code": "bi-05",
+   "track": "bi",
+   "sec_n": 2,
+   "sec": "Hujayra",
+   "title": "Kimyoviy tarkib"
+  },
+  {
+   "code": "bi-06",
+   "track": "bi",
+   "sec_n": 2,
+   "sec": "Hujayra",
+   "title": "Hujayra tuzilishi"
+  },
+  {
+   "code": "bi-07",
+   "track": "bi",
+   "sec_n": 2,
+   "sec": "Hujayra",
+   "title": "Moddalar almashinuvi"
+  },
+  {
+   "code": "bi-08",
+   "track": "bi",
+   "sec_n": 2,
+   "sec": "Hujayra",
+   "title": "Ko'payish"
+  },
+  {
+   "code": "bi-09",
+   "track": "bi",
+   "sec_n": 3,
+   "sec": "Genetika",
+   "title": "Molekulyar irsiyat"
+  },
+  {
+   "code": "bi-10",
+   "track": "bi",
+   "sec_n": 3,
+   "sec": "Genetika",
+   "title": "Genetika masalalari"
+  },
+  {
+   "code": "bi-11",
+   "track": "bi",
+   "sec_n": 3,
+   "sec": "Genetika",
+   "title": "Seleksiya"
+  },
+  {
+   "code": "bi-12",
+   "track": "bi",
+   "sec_n": 4,
+   "sec": "Odam",
+   "title": "Harakat, qon, nafas"
+  },
+  {
+   "code": "bi-13",
+   "track": "bi",
+   "sec_n": 4,
+   "sec": "Odam",
+   "title": "Hazm, ayirish, nerv"
+  },
+  {
+   "code": "bi-14",
+   "track": "bi",
+   "sec_n": 5,
+   "sec": "Tur va muhit",
+   "title": "Tur va evolyutsiya"
+  },
+  {
+   "code": "bi-15",
+   "track": "bi",
+   "sec_n": 5,
+   "sec": "Tur va muhit",
+   "title": "Ekosistema"
+  }
+ ],
+ "content": {
+  "m2-06": {
+   "goals": [
+    "Kvadrat tenglama va diskriminant",
+    "Viyet teoremasi",
+    "Ratsional tenglamalar",
+    "Ikki noma'lumli sistema"
+   ],
+   "lesson": [
+    {
+     "h": "Kvadrat tenglama",
+     "p": "ax² + bx + c = 0 tenglamaning ildizlari parabola x o'qini kesgan joylarda turadi.",
+     "fig": "<svg viewBox=\"0 0 420 230\" role=\"img\" aria-label=\"y = x² − 4x + 3 parabolasi\"><path d=\"M40 150H390M130 12V218\" stroke=\"currentColor\" opacity=\".45\" stroke-width=\"2\"/><path d=\"M130 30Q230 350 330 30\" fill=\"none\" stroke=\"#2A6FA8\" stroke-width=\"4\"/><circle cx=\"180\" cy=\"150\" r=\"7\" fill=\"#E9A23B\"/><circle cx=\"280\" cy=\"150\" r=\"7\" fill=\"#E9A23B\"/><text x=\"162\" y=\"174\">1</text><text x=\"290\" y=\"174\">3</text><text x=\"150\" y=\"24\">y = x² − 4x + 3</text></svg>",
+     "f": [
+      "D = b² − 4ac",
+      "x = [[−b ± √(D)|2a]]"
+     ],
+     "n": "D < 0 bo'lsa haqiqiy ildiz yo'q. D = 0 bo'lsa bitta ildiz bor."
+    },
+    {
+     "h": "Viyet teoremasi",
+     "p": "Ildizlarni topmasdan ham ularning yig'indisi va ko'paytmasini bilish mumkin.",
+     "f": [
+      "x² + px + q = 0",
+      "x₁ + x₂ = −p",
+      "x₁ · x₂ = q"
+     ],
+     "n": "Misol: x² − 5x + 6 = 0 da yig'indi 5, ko'paytma 6. Demak ildizlar 2 va 3."
+    },
+    {
+     "h": "Ratsional tenglama",
+     "p": "Kasr nolga teng bo'lishi uchun surati nol, maxraji esa noldan farqli bo'lishi kerak.",
+     "f": [
+      "[[A|B]] = 0",
+      "A = 0 va B ≠ 0"
+     ],
+     "n": "Topilgan ildizni har doim maxrajga qo'yib tekshiring."
+    },
+    {
+     "h": "Ikki noma'lumli sistema",
+     "p": "Bir noma'lumni yo'qotamiz: tenglamalarni qo'shamiz yoki birini ikkinchisiga qo'yamiz.",
+     "f": [
+      "{{x + y = 10; x − y = 4}}",
+      "2x = 14, x = 7, y = 3"
+     ],
+     "n": "Yig'indi va ko'paytma berilsa: x² + y² = (x + y)² − 2xy."
+    }
+   ],
+   "examples": [
+    {
+     "q": "2x² − 7x + 3 = 0",
+     "d": "Tenglamani yeching",
+     "st": [
+      [
+       "Koeffitsiyentlar",
+       "a = 2, b = −7, c = 3"
+      ],
+      [
+       "Diskriminant",
+       "D = 49 − 24 = 25"
+      ],
+      [
+       "Ildizlar",
+       "x = (7 ± 5) : 4"
+      ],
+      [
+       "Javob",
+       "x = 3 va x = 0,5"
+      ]
+     ],
+     "c": "2 · 9 − 7 · 3 + 3 = 0"
+    },
+    {
+     "q": "[[x² − 4|x + 2]] = 3",
+     "d": "Tenglamani yeching",
+     "st": [
+      [
+       "Shart",
+       "x ≠ −2"
+      ],
+      [
+       "Suratni ajratamiz",
+       "(x − 2)(x + 2) : (x + 2) = x − 2"
+      ],
+      [
+       "Tenglama",
+       "x − 2 = 3"
+      ],
+      [
+       "Javob",
+       "x = 5"
+      ]
+     ],
+     "c": "(25 − 4) : 7 = 3"
+    },
+    {
+     "q": "{{x + y = 7; xy = 12}}",
+     "d": "x² + y² ni toping",
+     "st": [
+      [
+       "Yig'indining kvadrati",
+       "(x + y)² = x² + 2xy + y²"
+      ],
+      [
+       "Qo'yamiz",
+       "49 = x² + y² + 24"
+      ],
+      [
+       "Javob",
+       "x² + y² = 25"
+      ]
+     ],
+     "c": "x = 3, y = 4: 9 + 16 = 25"
+    }
+   ]
+  }
+ },
+ "questions": [
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Viyet teoremasi",
+   "text": "x² − 5x + 6 = 0 tenglama ildizlarining yig'indisini toping.",
+   "options": [
+    "2",
+    "3",
+    "5",
+    "6"
+   ],
+   "answer": 2,
+   "solution": "Viyet teoremasi: x₁ + x₂ = −b = 5. Tekshiruv: ildizlar 2 va 3.",
+   "sample": true
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "2x² − 7x + 3 = 0 tenglamaning diskriminantini toping.",
+   "options": [
+    "1",
+    "25",
+    "49",
+    "73"
+   ],
+   "answer": 1,
+   "solution": "D = b² − 4ac = 49 − 4 · 2 · 3 = 25."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "x² + 4x − 12 = 0 tenglamaning katta ildizini toping.",
+   "options": [
+    "−6",
+    "−2",
+    "2",
+    "6"
+   ],
+   "answer": 2,
+   "solution": "D = 16 + 48 = 64. x = (−4 ± 8) : 2, ildizlar 2 va −6. Kattasi 2."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Sistema",
+   "text": "{{x + y = 10; x − y = 4}} bo'lsa, x · y ni toping.",
+   "options": [
+    "14",
+    "21",
+    "24",
+    "40"
+   ],
+   "answer": 1,
+   "solution": "Qo'shamiz: 2x = 14, x = 7, y = 3. Ko'paytma 21.",
+   "sample": true
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Diskriminant",
+   "text": "c ning qaysi qiymatida x² − 6x + c = 0 tenglama bitta ildizga ega?",
+   "options": [
+    "3",
+    "6",
+    "9",
+    "36"
+   ],
+   "answer": 2,
+   "solution": "D = 36 − 4c = 0, bundan c = 9."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Ratsional tenglama",
+   "text": "[[6|x − 1]] = 2 tenglamani yeching.",
+   "options": [
+    "2",
+    "3",
+    "4",
+    "7"
+   ],
+   "answer": 2,
+   "solution": "6 = 2(x − 1), x − 1 = 3, x = 4. Maxraj nolga teng emas."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Sistema",
+   "text": "x + y = 7 va xy = 12 bo'lsa, x² + y² ning qiymatini toping.",
+   "options": [
+    "25",
+    "37",
+    "49",
+    "73"
+   ],
+   "answer": 0,
+   "solution": "x² + y² = (x + y)² − 2xy = 49 − 24 = 25. 37 chiqqan bo'lsa, xy bir marta ayirilgan."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "3x² = 27 tenglamaning nechta haqiqiy ildizi bor?",
+   "options": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "answer": 2,
+   "solution": "x² = 9, x = 3 va x = −3. Ikkita ildiz."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "x² + 2x + 5 = 0 tenglamaning nechta haqiqiy ildizi bor?",
+   "options": [
+    "0",
+    "1",
+    "2",
+    "4"
+   ],
+   "answer": 0,
+   "solution": "D = 4 − 20 = −16 < 0, haqiqiy ildizi yo'q."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Sistema",
+   "text": "{{2x + y = 11; x − y = 1}} sistemani yeching.",
+   "options": [
+    "(3; 4)",
+    "(4; 3)",
+    "(5; 1)",
+    "(2; 7)"
+   ],
+   "answer": 1,
+   "solution": "Qo'shamiz: 3x = 12, x = 4, y = 3."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Viyet teoremasi",
+   "text": "x² − 8x + 15 = 0 tenglama ildizlarining ko'paytmasini toping.",
+   "options": [
+    "8",
+    "15",
+    "−8",
+    "−15"
+   ],
+   "answer": 1,
+   "solution": "Viyet teoremasi: x₁ · x₂ = c = 15."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "x² + x − 20 = 0 tenglamaning kichik ildizini toping.",
+   "options": [
+    "−5",
+    "−4",
+    "4",
+    "5"
+   ],
+   "answer": 0,
+   "solution": "D = 1 + 80 = 81. x = (−1 ± 9) : 2, ildizlar 4 va −5."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Diskriminant",
+   "text": "3x² − 5x + 2 = 0 tenglamaning diskriminantini toping.",
+   "options": [
+    "−1",
+    "1",
+    "19",
+    "49"
+   ],
+   "answer": 1,
+   "solution": "D = 25 − 4 · 3 · 2 = 1."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Viyet teoremasi",
+   "text": "Ildizlari 2 va −3 bo'lgan tenglamani toping.",
+   "options": [
+    "x² + x − 6 = 0",
+    "x² − x − 6 = 0",
+    "x² + x + 6 = 0",
+    "x² − 5x + 6 = 0"
+   ],
+   "answer": 0,
+   "solution": "Yig'indi −1, ko'paytma −6. Tenglama: x² + x − 6 = 0."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Ratsional tenglama",
+   "text": "[[x² − 9|x − 3]] = 0 tenglamani yeching.",
+   "options": [
+    "−3 va 3",
+    "3",
+    "−3",
+    "ildizi yo'q"
+   ],
+   "answer": 2,
+   "solution": "Surat nol: x = 3 yoki x = −3. x = 3 da maxraj nol, u yaramaydi. Javob −3."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Sistema",
+   "text": "{{x + y = 5; x² − y² = 15}} bo'lsa, x ni toping.",
+   "options": [
+    "1",
+    "3",
+    "4",
+    "5"
+   ],
+   "answer": 2,
+   "solution": "(x − y)(x + y) = 15, x − y = 3. 2x = 8, x = 4."
+  },
+  {
+   "topic": "m2-06",
+   "level": "qiyin",
+   "sub": "Diskriminant",
+   "text": "x² − 4x + k = 0 tenglama ikkita turli haqiqiy ildizga ega. k ning barcha qiymatlarini toping.",
+   "options": [
+    "k < 4",
+    "k > 4",
+    "k = 4",
+    "k ≤ 4"
+   ],
+   "answer": 0,
+   "solution": "D = 16 − 4k > 0, bundan k < 4."
+  },
+  {
+   "topic": "m2-06",
+   "level": "qiyin",
+   "sub": "Diskriminant",
+   "text": "x⁴ − 5x² + 4 = 0 tenglamaning nechta haqiqiy ildizi bor?",
+   "options": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "answer": 3,
+   "solution": "y = x²: y² − 5y + 4 = 0, y = 1 yoki 4. x = ±1 va x = ±2, jami 4 ta."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Sistema",
+   "text": "x + y = 6 va xy = 8 bo'lsa, |x − y| ni toping.",
+   "options": [
+    "1",
+    "2",
+    "4",
+    "14"
+   ],
+   "answer": 1,
+   "solution": "(x − y)² = 36 − 32 = 4, |x − y| = 2."
+  },
+  {
+   "topic": "m2-06",
+   "level": "orta",
+   "sub": "Viyet teoremasi",
+   "text": "Ikki sonning yig'indisi 15, ko'paytmasi 56. Kattasini toping.",
+   "options": [
+    "7",
+    "8",
+    "9",
+    "14"
+   ],
+   "answer": 1,
+   "solution": "x² − 15x + 56 = 0, ildizlar 7 va 8. Kattasi 8."
+  },
+  {
+   "topic": "m2-01",
+   "level": "oson",
+   "sub": "Sonlar va amallar",
+   "text": "2³ · 2⁴ : 2⁵ ni hisoblang.",
+   "options": [
+    "2",
+    "4",
+    "8",
+    "16"
+   ],
+   "answer": 1,
+   "solution": "Darajalar: 3 + 4 − 5 = 2. 2² = 4."
+  },
+  {
+   "topic": "m2-02",
+   "level": "oson",
+   "sub": "Ko'phad va kasrlar",
+   "text": "(x − 3)² ni yoying.",
+   "options": [
+    "x² − 9",
+    "x² − 6x + 9",
+    "x² + 6x + 9",
+    "x² − 3x + 9"
+   ],
+   "answer": 1,
+   "solution": "(a − b)² = a² − 2ab + b²."
+  },
+  {
+   "topic": "m2-03",
+   "level": "oson",
+   "sub": "Daraja va ildiz",
+   "text": "√(50) − √(18) ni soddalashtiring.",
+   "options": [
+    "√(32)",
+    "2√(2)",
+    "8√(2)",
+    "2"
+   ],
+   "answer": 1,
+   "solution": "5√(2) − 3√(2) = 2√(2).",
+   "sample": true
+  },
+  {
+   "topic": "m2-04",
+   "level": "oson",
+   "sub": "Logarifm",
+   "text": "log₂ 32 ni toping.",
+   "options": [
+    "4",
+    "5",
+    "6",
+    "16"
+   ],
+   "answer": 1,
+   "solution": "2⁵ = 32, javob 5."
+  },
+  {
+   "topic": "m2-05",
+   "level": "oson",
+   "sub": "Trigonometriya",
+   "text": "sin 30° + cos 60° ni hisoblang.",
+   "options": [
+    "0",
+    "[[1|2]]",
+    "1",
+    "√(3)"
+   ],
+   "answer": 2,
+   "solution": "[[1|2]] + [[1|2]] = 1."
+  },
+  {
+   "topic": "m2-06",
+   "level": "oson",
+   "sub": "Tenglama va sistemalar",
+   "text": "x² = 49 tenglamani yeching.",
+   "options": [
+    "7",
+    "−7",
+    "±7",
+    "24,5"
+   ],
+   "answer": 2,
+   "solution": "x = 7 va x = −7."
+  },
+  {
+   "topic": "m2-07",
+   "level": "oson",
+   "sub": "Tengsizliklar",
+   "text": "3x − 5 > 7 tengsizlikni yeching.",
+   "options": [
+    "x > 4",
+    "x < 4",
+    "x > 12",
+    "x > [[2|3]]"
+   ],
+   "answer": 0,
+   "solution": "3x > 12, x > 4."
+  },
+  {
+   "topic": "m2-09",
+   "level": "oson",
+   "sub": "Progressiyalar",
+   "text": "3, 7, 11, ... arifmetik progressiyaning 10-hadini toping.",
+   "options": [
+    "36",
+    "39",
+    "40",
+    "43"
+   ],
+   "answer": 1,
+   "solution": "a₁₀ = 3 + 9 · 4 = 39.",
+   "sample": true
+  },
+  {
+   "topic": "m2-12",
+   "level": "orta",
+   "sub": "Uchburchaklar",
+   "text": "ABC uchburchakda ∠C = 90°, AC = 6, BC = 8. C uchidan gipotenuzaga tushirilgan CH balandlikni toping.",
+   "options": [
+    "4,2",
+    "4,8",
+    "5",
+    "5,2"
+   ],
+   "answer": 1,
+   "solution": "AB = √(36 + 64) = 10. Yuza 6 · 8 : 2 = 24. CH = 2 · 24 : 10 = 4,8.",
+   "figure": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 250\" role=\"img\" aria-label=\"To'g'ri burchakli uchburchak\"><path d=\"M50 210V50L370 210Z\" fill=\"#E9A23B2e\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M50 192h18v18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M50 210L114 82\" stroke=\"#E9A23B\" stroke-width=\"4\"/><text x=\"32\" y=\"44\">A</text><text x=\"28\" y=\"228\">C</text><text x=\"378\" y=\"224\">B</text><text x=\"118\" y=\"74\">H</text><text x=\"26\" y=\"136\">6</text><text x=\"205\" y=\"234\">8</text></svg>",
+   "sample": true
+  }
+ ]
+}

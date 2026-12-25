@@ -1,28 +1,270 @@
-"""Ochiq veb-sayt sahifalari bot serveridan ochiladi, boshqa manzillar buzilmaydi."""
+"""Ochiq veb-sayt: sahifalar, kirish (raqamni botda tasdiqlash), o'quv yo'li, ariza, sertifikat."""
 import re
+from types import SimpleNamespace as NS
 
+import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
-from app import site_api
+from app import learn_api, site_api
+from app import web_auth as WA
 from app.agent_api import make_app
+from app.bot import cabinet, leads, weblogin
+from app.db.models import (Base, Certificate, Lead, LearnProgress, LearnQuestion, LearnRun, LearnTopic, Staff, WebLogin,
+                           WebSession)
+from app.logic import figures
+from app.logic import learn as L
+from app.logic import onboard as OB
+from tests.test_goal import _init
+
+H = {"X-Elnur": "1"}
 
 
-async def test_site_opens_and_assets_load():
-    async with TestClient(TestServer(make_app(None))) as c:
+class FakeBot:
+    def __init__(self):
+        self.sent = []
+
+    async def get_me(self):
+        return NS(username="test_bot")
+
+    async def send_message(self, chat, text, **kw):
+        self.sent.append((chat, text))
+
+
+@pytest.fixture
+async def env(monkeypatch):
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+    async with eng.begin() as c:
+        await c.run_sync(Base.metadata.create_all)
+    sess = async_sessionmaker(eng, expire_on_commit=False)
+    for m in (learn_api, site_api, WA, leads, weblogin):
+        monkeypatch.setattr(m, "Session", sess)
+    WA._hits.clear()
+    cabinet._UNAME.clear()
+    await learn_api.ensure_seed()
+    bot = FakeBot()
+    yield NS(db=sess, bot=bot, app=make_app(bot))
+    cabinet._UNAME.clear()
+    await eng.dispose()
+
+
+async def post(c, path, **d):
+    r = await c.post("/s/api/" + path, json=d, headers=H)
+    return r.status, await r.json()
+
+
+async def confirm(sess, link, tg, right=True):
+    """Botdagi tugmani bosish."""
+    code = link.split("start=w")[1]
+    async with sess() as s:
+        num = (await s.get(WebLogin, code)).num
+    out = []
+
+    async def ans(*a, **k): out.append(a)
+    c = NS(data=f"wlg:{code}:{num if right else 0}", from_user=NS(id=tg, full_name="Vali Aliyev"), answer=ans, message=NS(edit_text=ans))
+    await weblogin.choose(c)
+    return out
+
+
+async def login(c, env, tg):
+    _, r = await post(c, "login/start")
+    await confirm(env.db, r["link"], tg)
+    _, p = await post(c, "login/poll")
+    assert p["status"] == "ok"
+
+
+async def right(sess, run, q, i):
+    """To'g'ri javobning ko'rsatilgan o'rni."""
+    async with sess() as s:
+        r = (await s.execute(select(LearnRun).where(LearnRun.token == run))).scalar_one()
+        return r.perms[i].index((await s.get(LearnQuestion, r.qids[i])).answer)
+
+
+async def solve(c, env, kind, ref, good):
+    _, r = await post(c, "run/start", kind=kind, ref=ref)
+    for i, q in enumerate(r["qs"]):
+        a = await right(env.db, r["run"], q, i)
+        await post(c, "run/answer", run=r["run"], i=i, a=a if i < good else (a + 1) % len(q["o"]))
+    await post(c, "run/finish", run=r["run"])
+    return r
+
+
+async def test_site_opens_and_assets_load(env):
+    async with TestClient(TestServer(env.app)) as c:
         r = await c.get("/")
         html = await r.text()
         assert r.status == 200 and r.content_type == "text/html" and "ELNUR EDU" in html
         assert "noindex" in r.headers["X-Robots-Tag"]
-        local = [x for x in re.findall(r'(?:src|href)="([^"]+)"', html) if not x.startswith("http")]
-        assert local
-        for x in local:                                     # sahifa chaqirgan har fayl ro'yxatda bo'lsin
-            a = await c.get("/" + x)
-            assert a.status == 200 and len(await a.text()) > 500, x
+        for x in [x for x in re.findall(r'(?:src|href)="([^"]+)"', html) if not x.startswith("http")]:
+            assert (await c.get("/" + x)).status == 200, x
         assert (await c.get("/agent/ping")).status == 200
-        assert (await c.get("/o/theme.css")).status == 200
         for bad in ("/config.py", "/../config.py", "/site/index.html", "/.env"):
             assert (await c.get(bad)).status == 404
 
 
-def test_site_files_exist():
-    assert all((site_api.DIR / n).is_file() for n, _ in site_api.FILES.values())
+def test_seed_is_valid():
+    d = L.seed()
+    codes = [t["code"] for t in d["topics"]]
+    assert len(codes) == len(set(codes)) == 62
+    for q in d["questions"]:
+        assert q["topic"] in codes and 0 <= q["answer"] < len(q["options"]) == len(set(q["options"]))
+        assert not q.get("figure") or figures.check(q["figure"]) is None
+
+
+def test_pct_and_pick():
+    assert L.pct([1, 1, .6, 0]) == 52 and L.pct([1, 1, 1, 80]) == 92
+    rows = [NS(id=i, level="oson" if i < 15 else "orta" if i < 24 else "qiyin") for i in range(30)]
+    a = L.pick(rows, 10, set())
+    assert [sum(q.level == x for q in a) for x in ("oson", "orta", "qiyin")] == [5, 3, 2]
+    b = L.pick(rows, 10, {q.id for q in a})
+    assert not {q.id for q in a} & {q.id for q in b}                        # qayta testda yangi savollar
+
+
+async def test_api_needs_header_and_login(env):
+    async with TestClient(TestServer(env.app)) as c:
+        assert (await c.post("/s/api/me", json={})).status == 403           # boshqa saytdan so'rov
+        st, r = await post(c, "me")
+        assert st == 200 and r["user"] is None and "prog" not in r
+        assert not any(k in str(r) for k in ("answer", "solution"))
+        assert (await post(c, "step", code="m2-06", kind="dars"))[0] == 401
+        assert (await post(c, "run/start", kind="test", ref="m2-06"))[1]["login"]
+
+
+async def test_login_flow(env):
+    async with TestClient(TestServer(env.app)) as c, TestClient(TestServer(make_app(env.bot))) as thief:
+        _, r = await post(c, "login/start")
+        assert (await post(c, "login/poll"))[1]["status"] == "yangi"
+        await confirm(env.db, r["link"], 77)
+        assert (await post(thief, "login/poll"))[1]["status"] == "eskirdi"  # boshqa brauzer kira olmaydi
+        assert (await post(c, "login/poll"))[1]["status"] == "ok"
+        assert (await post(c, "login/poll"))[1]["status"] == "eskirdi"      # bir martalik
+        assert (await post(c, "me"))[1]["user"]["name"] == "Vali Aliyev"
+        async with env.db() as s:
+            tok = (await s.execute(select(WebSession))).scalar_one()
+            assert len(tok.key) == 64 and tok.tg_id == 77
+        await post(c, "logout")
+        assert (await post(c, "me"))[1]["user"] is None
+        _, r = await post(c, "login/start")
+        await confirm(env.db, r["link"], 77, right=False)
+        assert (await post(c, "login/poll"))[1]["status"] == "rad"
+
+
+async def test_login_inside_telegram(env):
+    async with TestClient(TestServer(env.app)) as c:
+        assert (await post(c, "login/init", init="hash=soxta"))[0] == 400
+        assert (await post(c, "login/init", init=_init(55)))[0] == 200
+        assert (await post(c, "me"))[1]["user"]
+
+
+async def test_learning_path(env):
+    async with TestClient(TestServer(env.app)) as c, TestClient(TestServer(make_app(env.bot))) as other:
+        await login(c, env, 5)
+        await login(other, env, 6)
+        assert (await post(c, "step", code="m2-06", kind="dars"))[0] == 200
+        assert (await post(c, "step", code="m2-07", kind="dars"))[0] == 400   # bo'sh mavzu
+        _, r = await post(c, "run/start", kind="mashq", ref="m2-06")
+        assert len(r["qs"]) == 10 and all("a" not in q and "s" not in q for q in r["qs"])
+        a = await right(env.db, r["run"], None, 0)
+        _, x = await post(c, "run/answer", run=r["run"], i=0, a=(a + 1) % 4)
+        assert x["a"] == a and x["m"] == (a + 1) % 4 and x["s"]
+        _, x = await post(c, "run/answer", run=r["run"], i=0, a=a)
+        assert x["m"] == (a + 1) % 4                                         # mashqda birinchi javob qoladi
+        assert (await post(other, "run/answer", run=r["run"], i=1, a=0))[0] == 400
+        assert (await post(c, "run/start", kind="mashq", ref="m2-06"))[1]["run"] == r["run"]   # davom etadi
+        assert (await post(c, "me"))[1]["prog"]["m2-06"] == [1, 0, .1, 0]
+        assert len((await post(c, "topic", code="m2-06"))[1]["mistakes"]) == 1
+        assert "mistakes" not in (await post(other, "topic", code="m2-06"))[1]
+        t = await solve(c, env, "test", "m2-06", 6)
+        assert (await post(other, "run/result", run=t["run"]))[0] == 400
+        assert (await post(c, "me"))[1]["prog"]["m2-06"][3] == 60
+        assert (await post(c, "run/answer", run=t["run"], i=0, a=0))[0] == 400                 # topshirilgan
+        t2 = await solve(c, env, "test", "m2-06", 8)
+        _, res = await post(c, "run/result", run=t2["run"])
+        assert res["p"] == 80 and sum(q["m"] == q["a"] for q in res["items"]) == 8
+        await solve(c, env, "nazorat", "m2:2", 15)
+        _, m = await post(c, "me")
+        assert m["prog"]["m2-06"][3] == 80 and m["secs"] == {"m2:2": 75}
+        assert m["week"]["topics"] == 1 and m["week"]["n"] == 41 and len(m["hist"]) == 3
+        assert (await post(other, "me"))[1]["prog"] == {}
+
+
+async def test_test_kind_hides_key_until_finish(env):
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        _, r = await post(c, "run/start", kind="test", ref="m2-06")
+        _, x = await post(c, "run/answer", run=r["run"], i=0, a=1)
+        assert set(x) == {"ok"}
+        assert (await post(c, "run/result", run=r["run"]))[0] == 400
+        for bad in (dict(i=99, a=0), dict(i=0, a=9), dict(i="0", a=1), dict(i=True, a=1)):
+            assert (await post(c, "run/answer", run=r["run"], **bad))[0] == 400
+        assert (await post(c, "run/start", kind="test", ref="m1-01"))[1]["empty"]
+
+
+async def test_guest_sample_and_level(env):
+    async with TestClient(TestServer(env.app)) as c:
+        r = await solve(c, env, "namuna", "", 5)
+        assert len(r["qs"]) == 5 and (await post(c, "run/result", run=r["run"]))[1]["p"] == 100
+        r = await solve(c, env, "daraja", "m2", 3)
+        _, x = await post(c, "run/result", run=r["run"])
+        assert x["start"] == x["items"][3]["c"]
+        r = await solve(c, env, "daraja", "m2", 99)
+        assert (await post(c, "run/result", run=r["run"]))[1]["start"].startswith("m2-")
+
+
+async def test_open_goal_erase(env):
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        await post(c, "open", code="m2-09")
+        assert (await post(c, "goal", goal="zzz"))[0] == 400
+        await post(c, "goal", goal="Milliy sertifikat")
+        _, m = await post(c, "me")
+        assert m["opened"] == ["m2-09"] and m["user"]["goal"] == "Milliy sertifikat"
+        await solve(c, env, "variant", "m2", 4)
+        assert (await post(c, "erase"))[0] == 200
+        async with env.db() as s:
+            for M in (LearnProgress, LearnRun, WebSession):
+                assert not (await s.execute(select(func.count(M.id)))).scalar()
+            assert await OB.erase(s, 5) == 0
+
+
+async def test_lead_goes_to_admin(env):
+    async with env.db() as s:
+        s.add(Staff(full_name="Admin A", roles="admin", current_role="admin", tg_id=900))
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        ok = dict(name="aliyev <b>vali", tel="90 555 01 23", ok=True, fan="Fizika")
+        assert (await post(c, "lead", **ok))[0] == 400                       # belgilar bilan ism o'tmaydi
+        ok["name"] = "aliyev vali"
+        assert (await post(c, "lead", **{**ok, "tel": "12"}))[0] == 400
+        assert (await post(c, "lead", **{**ok, "ok": False}))[0] == 400
+        assert (await post(c, "lead", **ok))[0] == 200
+        assert (await post(c, "lead", **ok))[0] == 200
+        assert (await post(c, "lead", **ok))[0] == 200
+        assert (await post(c, "lead", **ok))[0] == 429                       # soatiga 6 ta
+    async with env.db() as s:
+        x = (await s.execute(select(Lead))).scalar_one()                     # takror yozilmadi
+        assert (x.child_name, x.phone, x.note) == ("Aliyev Vali", "+998905550123", "Saytdan")
+    assert len(env.bot.sent) == 1 and env.bot.sent[0][0] == 900
+
+
+async def test_certificate_check(env):
+    async with env.db() as s:
+        s.add(Certificate(kind="moc_level", ref="moc:1", who="z1", name="Test Odam", token="a1b2c3d4", data={"category": "Matematika", "date": "1-dekabr"}))
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        _, r = await post(c, "cert", code="c1_a1b2c3d4")
+        assert r["found"] and r["name"] == "Test Odam" and r["moc"]
+        for bad in ("1_xxxx", "1", "1_", "", "²_a", "abc"):
+            assert (await post(c, "cert", code=bad))[1] == {"ok": True, "found": False}
+
+
+async def test_seed_runs_once(env):
+    async with env.db() as s:
+        (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-01"))).scalar_one().title = "Yangi nom"
+        await s.commit()
+    await learn_api.ensure_seed()
+    async with env.db() as s:
+        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == 62
+        assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"

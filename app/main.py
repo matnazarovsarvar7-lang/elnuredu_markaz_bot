@@ -160,6 +160,8 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     await init_db()
     await ensure_owner()
+    from app.learn_api import ensure_seed
+    await ensure_seed()
     from app.db.session import Session as _Sess
     from app import payroll as _PR, services as _S
     async with _Sess() as _s:                      # dam olish kunlari va oylik sanasi — sinxron tekshiruvlar uchun
@@ -188,6 +190,8 @@ async def main() -> None:
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)
     dp.include_router(onboard_router)
+    from app.bot.weblogin import router as weblogin_router
+    dp.include_router(weblogin_router)
     dp.include_router(online_router)
     dp.include_router(olymp_router)
     dp.include_router(scan_router)

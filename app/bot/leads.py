@@ -90,6 +90,24 @@ async def apply_phone(m: Message, state: FSMContext, bot: Bot) -> None:
                            "Bog'lanib, holatini belgilang.", reply_markup=_lead_kb(lead.id))
 
 
+async def site_lead(bot: Bot, tg: int | None, name: str, phone: str, subject: str | None) -> None:
+    """Saytdan kelgan ariza (tekshirilgan ma'lumot bilan): shu ro'yxatga tushadi, adminlarga xabar boradi.
+    Shu raqam va ismdan ochiq ariza bo'lsa takror yozilmaydi."""
+    async with Session() as s:
+        if (await s.execute(select(Lead.id).where(Lead.phone == phone, Lead.child_name == name,
+                                                  Lead.status.in_(("yangi", "boglanildi"))))).first():
+            return
+        lead = Lead(tg_id=tg, phone=phone, child_name=name, subject=subject, note="Saytdan")
+        s.add(lead)
+        await s.flush()
+        admins = [x.tg_id for x in await S.staff_with_role(s, "admin") if x.tg_id]
+        await s.commit()
+    from html import escape
+    for a in admins:
+        await send(bot, a, f"🧲 <b>Yangi ariza (saytdan)</b>\n{escape(name)}\nFan: {escape(subject or '—')}\nTel: {phone}\n"
+                           "Bog'lanib, holatini belgilang.", reply_markup=_lead_kb(lead.id))
+
+
 async def add_lead(bot: Bot, tg: int, name: str, phone_raw: str, subject: str | None) -> dict:
     """Admin/rahbar telefon orqali kelgan qiziquvchini ro'yxatga oladi (Mini App). Shu raqamdan ochiq ariza bo'lsa — takror qo'shilmaydi."""
     name = " ".join((name or "").split())

@@ -28,11 +28,11 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .gr{display:grid;gap:18px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .side{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
 @media(max-width:900px){.side,.g3{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:660px){.g2{grid-template-columns:minmax(0,1fr)}.sub svg.art{width:36%}.tl{flex-wrap:nowrap}.tl>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:660px){.g2{grid-template-columns:minmax(0,1fr)}}
 
 /* ko'rsatuv tasmasi */
 .demo{background:var(--gold);color:#0E2A47;font-size:14px;font-weight:500}
-.demo .w{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px}.demo a{font-weight:700;white-space:nowrap;padding:10px 0}
+.demo .w{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px}.demo a{flex:none;font-weight:700;white-space:nowrap;padding:10px 0}
 
 /* tepa menyu */
 .hd{background:var(--card);border-bottom:1px solid var(--line)}
@@ -146,3 +146,4 @@ dialog{border:0;border-radius:22px;padding:26px;background:var(--card);color:var
 .gantt .t a[style*="span 1;"]{padding-inline:5px;font-size:12px}.gantt .t small{display:block;font-weight:500;opacity:.92}
 @media(max-width:860px){.gantt{grid-template-columns:minmax(0,1fr)}.gantt .t{grid-template-columns:minmax(0,1fr)}.gantt .t a{grid-column:auto!important;min-height:44px;display:flex;justify-content:space-between;gap:10px;align-items:center}}
 @media(prefers-reduced-motion:no-preference){.btn,.op{transition:filter .15s,border-color .15s}.ln{stroke-dasharray:1;animation:dr 2.2s ease-out both}@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}}
+@media(max-width:660px){.sub svg.art{width:36%}.tl{flex-wrap:nowrap}.tl>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tl .btn,.tl .clock{flex:none}}

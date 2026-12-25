@@ -73,6 +73,9 @@ async def open_cabinet(m: Message, bot: Bot, name: str, first: bool = False) -> 
                 text="🏠 Kabinet", web_app=WebAppInfo(url=url)))
         except Exception:
             log.exception("menu button")
+    from app.bot.weblogin import site_url
+    if site_url():
+        kb.append([IB(text="📚 O'quv yo'li", web_app=WebAppInfo(url=site_url()))])
     kb.append([IB(text="✍️ Kursga yozilish", callback_data="obw:apply")])
     await m.answer(head + "\n\nMaqsadingizni belgilang, imtihonlarni ko'ring, natijangizni kuzating.",
                    reply_markup=IM(inline_keyboard=kb))

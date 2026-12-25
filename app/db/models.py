@@ -847,3 +847,89 @@ class GroupTeacher(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), index=True)
     teacher_id: Mapped[int | None] = mapped_column(ForeignKey("staff.id"))
     since: Mapped[datetime] = mapped_column(DateTime)
+
+
+# ======================= O'quv yo'li va ochiq sayt =======================
+class LearnTopic(Base):
+    """O'quv yo'lidagi mavzu. code o'zgarmaydi (natijalar shunga bog'langan), tartib — pos, sec_n orqali almashtiriladi."""
+    __tablename__ = "learn_topics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)      # m2-06
+    track: Mapped[str] = mapped_column(String(20), index=True)      # m1 | m2 | fz | bi
+    sec_n: Mapped[int] = mapped_column(Integer)
+    sec: Mapped[str] = mapped_column(String(80))
+    pos: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(120))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    content: Mapped[dict] = mapped_column(JSON, default=dict)       # {goals, lesson, examples, video, pdf}
+
+
+class LearnQuestion(Base):
+    """Savollar banki. Javob kaliti sahifaga oldindan yuborilmaydi."""
+    __tablename__ = "learn_questions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    topic: Mapped[str] = mapped_column(String(20), index=True)
+    level: Mapped[str] = mapped_column(String(20), default="oson")  # oson | orta | qiyin
+    sub: Mapped[str | None] = mapped_column(String(120))            # kichik mavzu (zaif joy tahlili)
+    text: Mapped[str] = mapped_column(Text)
+    options: Mapped[list] = mapped_column(JSON)
+    answer: Mapped[int] = mapped_column(Integer)
+    solution: Mapped[str | None] = mapped_column(Text)
+    figure: Mapped[str | None] = mapped_column(Text)
+    sample: Mapped[bool] = mapped_column(Boolean, default=False)    # kirmasdan ko'rinadigan namuna savol
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class LearnProgress(Base):
+    """Bitta odamning bitta mavzudagi holati (faqat o'ziga ko'rinadi)."""
+    __tablename__ = "learn_progress"
+    __table_args__ = (UniqueConstraint("tg_id", "topic"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    topic: Mapped[str] = mapped_column(String(20))
+    lesson: Mapped[float] = mapped_column(Float, default=0)
+    examples: Mapped[float] = mapped_column(Float, default=0)
+    practice: Mapped[float] = mapped_column(Float, default=0)
+    best: Mapped[int] = mapped_column(Integer, default=0)           # mavzu testining eng yaxshi natijasi, %
+    opened: Mapped[bool] = mapped_column(Boolean, default=False)    # «baribir ochish»
+    passed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class LearnRun(Base):
+    """Bitta mashq yoki test. tg_id bo'sh — kirmagan odam (namuna savollar)."""
+    __tablename__ = "learn_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True)
+    tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    kind: Mapped[str] = mapped_column(String(20))                   # mashq | test | nazorat | daraja | variant | namuna
+    ref: Mapped[str] = mapped_column(String(20), default="")        # mavzu kodi | m2:2 | m2
+    qids: Mapped[list] = mapped_column(JSON)
+    perms: Mapped[list] = mapped_column(JSON)
+    ans: Mapped[list] = mapped_column(JSON)
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    correct: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class WebSession(Base):
+    """Saytga kirgan brauzer. Kalitning o'zi emas, xeshi saqlanadi."""
+    __tablename__ = "web_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class WebLogin(Base):
+    """Saytga kirish so'rovi: saytdagi raqam botda tanlansa tasdiqlanadi. 5 daqiqa yashaydi."""
+    __tablename__ = "web_logins"
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    secret: Mapped[str] = mapped_column(String(64))                 # brauzer kalitining xeshi
+    num: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="yangi")  # yangi | ok | rad
+    tg_id: Mapped[int | None] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
