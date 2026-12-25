@@ -538,7 +538,7 @@ async def test_plan_applied_once(env):
     """Ro'yxat bir marta qo'yiladi; qayta ishga tushganda rahbar o'zgartirgani buzilmaydi, versiya oshsa faqat o'sha yo'l yangilanadi."""
     async with env.db() as s:
         rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active))).scalars()}
-        assert len(rows) == N_ALL and not [c for c in rows if c[:2] == "m1"] and [c for c in rows if c[:2] == "gm"] == ["gm-73"]
+        assert len(rows) == N_ALL and not [c for c in rows if c[:2] == "m1"] and [c for c in rows if c[:2] == "gm"] == ["gm-73", "gm-91", "gm-92", "gm-93", "gm-94"]
         sec: dict = {}
         for t in rows.values():
             sec.setdefault((t.track, t.sec_n), set()).add(t.sec)
@@ -578,7 +578,7 @@ async def test_plan_upgrades_old_base(env):
     async with TestClient(TestServer(env.app)) as c:
         await login(c, env, 5)
         _, m = await post(c, "me")
-        assert list(m["tracks"]) == list(L.TRACKS) and [t["c"] for x in m["tracks"]["gm"]["sec"] for t in x["topics"]] == ["gm-73"] and m["prog"]["m2-06"][3] == 80
+        assert list(m["tracks"]) == list(L.TRACKS) and [t["c"] for x in m["tracks"]["gm"]["sec"] for t in x["topics"]] == ["gm-73", "gm-91", "gm-92", "gm-93", "gm-94"] and m["prog"]["m2-06"][3] == 80
 
 
 async def test_note_reaches_boss(env):
@@ -595,7 +595,10 @@ async def test_note_reaches_boss(env):
         assert [i for i, _ in env.bot.sent] == [1] and "Konus" in env.bot.sent[0][1] and "3 &lt; 5" in env.bot.sent[0][1]
         async with env.db() as s:
             assert "Oxirgi fikrlar" in (await learn_load._card(s, "gm-73"))[0]
-        assert (await post(c, "run/start", kind="nazorat", ref="gm:1"))[1]["empty"]            # bitta mavzuli bo'limda nazorat yo'q
+        async with env.db() as s:                                                              # bitta mavzuli bo'limda nazorat yo'q
+            await s.execute(delete(LearnTopic).where(LearnTopic.code.in_(["gm-91", "gm-92", "gm-93", "gm-94"])))
+            await s.commit()
+        assert (await post(c, "run/start", kind="nazorat", ref="gm:1"))[1]["empty"]
         assert (await post(c, "me"))[1]["tracks"]["gm"]["sec"][0]["nz"] == 0
         for _ in range(19):
             await post(c, "note", code="gm-73", text="yana bitta")
