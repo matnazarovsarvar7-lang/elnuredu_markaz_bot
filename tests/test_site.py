@@ -187,9 +187,11 @@ async def test_learning_path(env):
         t2 = await solve(c, env, "test", "m2-06", 8)
         _, res = await post(c, "run/result", run=t2["run"])
         assert res["p"] == 80 and sum(q["m"] == q["a"] for q in res["items"]) == 8
-        await solve(c, env, "nazorat", "m2:2", 15)
+        async with env.db() as s:
+            sec = "m2:%d" % (await s.execute(select(LearnTopic.sec_n).where(LearnTopic.code == "m2-06"))).scalar()
+        await solve(c, env, "nazorat", sec, 15)
         _, m = await post(c, "me")
-        assert m["prog"]["m2-06"][3] == 80 and m["secs"] == {"m2:2": 75}
+        assert m["prog"]["m2-06"][3] == 80 and m["secs"] == {sec: 75}
         assert m["week"]["topics"] == 1 and m["week"]["n"] == 41 and len(m["hist"]) == 3
         assert (await post(other, "me"))[1]["prog"] == {}
 
@@ -270,7 +272,7 @@ async def test_seed_runs_once(env):
         await s.commit()
     await learn_api.ensure_seed()
     async with env.db() as s:
-        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == N_ALL
+        assert (await s.execute(select(func.count(LearnTopic.id)).where(LearnTopic.active))).scalar() == N_ALL
         assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"
 
 
@@ -408,10 +410,12 @@ async def test_plan_applied_once(env):
     """To'liq ro'yxat eski bazaga kod bo'yicha qo'yiladi, kontent joyida qoladi va qayta ishga tushganda rahbar o'zgartirgani buzilmaydi."""
     async with env.db() as s:
         rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
-        assert len(rows) == N_ALL and all(t.active for t in rows.values()) and {t["code"] for t in L.seed()["topics"]} <= set(rows)
+        assert sum(t.active for t in rows.values()) == N_ALL and not rows["m2-12"].active and {t["code"] for t in L.seed()["topics"]} <= set(rows)
         assert rows["m2-06"].content["lesson"] and rows["m2-06"].title == "Tenglama va sistemalar"
+        lost = select(func.count(LearnQuestion.id)).where(LearnQuestion.active, LearnQuestion.topic.in_([c for c, t in rows.items() if not t.active]))
+        assert not (await s.execute(lost)).scalar()            # yashiringan mavzuda savol qolmaydi
         sec: dict = {}
-        for t in sorted(rows.values(), key=lambda t: t.pos):
+        for t in sorted((t for t in rows.values() if t.active), key=lambda t: t.pos):
             sec.setdefault((t.track, t.sec_n), set()).add(t.sec)
         assert all(len(v) == 1 for v in sec.values())
         rows["m1-01"].title = "Rahbar nomi"

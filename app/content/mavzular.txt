@@ -75,104 +75,221 @@ m1-64 | Dirixle prinsipi
 m1-65 | Fazoviy tasavvur
 m1-66 | Matn va dalil tahlili
 #TARTIB m2
-bolim: Sonlar va amallar
-m2-01 | Butun sonlar va bo'linish
-m2-18 | Ratsional sonlar
+bolim: Natural sonlar
+m2-87 | Natural sonlar va ular ustida amallar
+m2-01 | Bo'linish belgilari va tub sonlar
+m2-88 | Tub ko'paytuvchilar, EKUB va EKUK
+m2-89 | Bo'luvchilar soni va yig'indisi
+m2-90 | Qoldiqli bo'lish va oxirgi raqam
+bolim: Kasrlar, nisbat va foiz
+m2-91 | Oddiy kasrlar
+m2-92 | O'nli va davriy kasrlar
 m2-19 | Haqiqiy sonlar
+m2-18 | Ratsional sonlar
 m2-20 | Nisbat, proporsiya, foiz
-m2-21 | Murakkab foiz va aralashma
-m2-22 | Kompleks sonlar
-bolim: Algebraik ifodalar
-m2-23 | Butun ko'rsatkichli daraja
+bolim: Daraja va ko'phadlar
+m2-23 | Daraja va uning xossalari
+m2-93 | Darajali ifodalar
+m2-94 | Birhadlar va algebraik ifodalar
+m2-95 | Ko'phadlar ustida amallar
 m2-24 | Qisqa ko'paytirish formulalari
+m2-96 | Kublar formulalari
+bolim: Ko'paytuvchilar va algebraik kasrlar
 m2-25 | Ko'paytuvchilarga ajratish
-m2-26 | Ko'phadlarni bo'lish
+m2-97 | Murakkab ifodalarni ajratish
 m2-02 | Algebraik kasrlar
-m2-03 | Arifmetik ildiz
-m2-27 | Ratsional ko'rsatkichli daraja
-m2-04 | Logarifm
-m2-28 | Logarifmik ifodalar
-bolim: Trigonometriya
-m2-29 | Burchak va birlik aylana
-m2-05 | Asosiy ayniyatlar
-m2-30 | Keltirish formulalari
-m2-31 | Qo'shish va ikkilangan burchak
-m2-32 | Yarim burchak va ko'paytma formulalari
-m2-33 | Teskari trigonometrik funksiyalar
-bolim: Tenglamalar
-m2-06 | Tenglama va sistemalar
-m2-34 | Modulli tenglamalar
-m2-35 | Ratsional va yuqori darajali tenglamalar
-m2-36 | Matnli masalalar
-m2-37 | Irratsional tenglamalar
-m2-38 | Ko'rsatkichli tenglamalar
-m2-39 | Logarifmik tenglamalar
-m2-40 | Trigonometrik tenglamalar
-m2-41 | Parametrli tenglamalar
-bolim: Tengsizliklar
+m2-98 | Kasr ifodalarni soddalashtirish
+bolim: Chiziqli tenglama va funksiya
+m2-99 | Chiziqli tenglamalar
+m2-100 | Chiziqli tenglamalar sistemasi
+m2-101 | Tenglama tuzib yechish
 m2-42 | Chiziqli tengsizlik va sistemalar
+m2-102 | Chiziqli funksiya
+bolim: Kvadrat ildiz va kvadrat tenglama
+m2-03 | Arifmetik kvadrat ildiz
+m2-103 | Ildizli ifodalar
+m2-104 | Kvadrat tenglama
+m2-105 | Viyet teoremasi
+m2-06 | Tenglama va sistemalar
+bolim: Ratsional tenglamalar
+m2-35 | Ratsional tenglamalar
+m2-106 | Yuqori darajali tenglamalar sistemasi
+m2-26 | Ko'phadlar va Bezu teoremasi
+m2-22 | Kompleks sonlar
+bolim: Kvadrat funksiya va tengsizliklar
+m2-48 | Kvadrat funksiya
 m2-43 | Kvadrat tengsizlik
 m2-07 | Intervallar usuli
-m2-44 | Modulli va irratsional tengsizliklar
-m2-45 | Ko'rsatkichli, logarifmik tengsizliklar
-m2-46 | Trigonometrik tengsizliklar
-bolim: Funksiya va progressiya
+m2-41 | Parametrli tenglama va tengsizliklar
+bolim: Modul va irratsional ifodalar
+m2-34 | Modulli ifodalar va tenglamalar
+m2-107 | Modulli tengsizliklar
+m2-27 | Ratsional ko'rsatkichli daraja
+m2-37 | Irratsional tenglamalar
+m2-44 | Irratsional tengsizliklar
+bolim: Progressiya va matnli masalalar
+m2-09 | Arifmetik progressiya
+m2-108 | Arifmetik progressiya yig'indisi
+m2-53 | Geometrik progressiya
+m2-36 | Harakat va ish masalalari
+m2-21 | Murakkab foiz va aralashma
+bolim: Funksiya va uning xossalari
 m2-47 | Funksiya tushunchasi
 m2-08 | Funksiya xossalari
-m2-48 | Chiziqli va kvadrat funksiya
 m2-49 | Grafiklarni almashtirish
-m2-50 | Ko'rsatkichli va logarifmik funksiya
-m2-51 | Trigonometrik funksiyalar
 m2-52 | Teskari va murakkab funksiya
-m2-09 | Arifmetik progressiya
-m2-53 | Geometrik progressiya
-bolim: Hosila va integral
+bolim: Ko'rsatkichli va logarifmik ifodalar
+m2-109 | Ko'rsatkichli funksiya
+m2-38 | Ko'rsatkichli tenglamalar
+m2-45 | Ko'rsatkichli tengsizliklar
+m2-04 | Logarifm
+m2-28 | Logarifmik ifodalar
+m2-50 | Logarifmik funksiya
+m2-39 | Logarifmik tenglamalar
+m2-110 | Logarifmik tengsizliklar
+bolim: Trigonometrik ifodalar
+m2-29 | Burchak va birlik aylana
+m2-111 | Trigonometrik funksiya qiymatlari
+m2-05 | Asosiy ayniyatlar
+m2-30 | Keltirish formulalari
+m2-31 | Qo'shish formulalari
+m2-112 | Ikkilangan burchak formulalari
+m2-32 | Yig'indi va ko'paytma formulalari
+m2-113 | Yarim burchak formulalari
+bolim: Trigonometrik funksiya va tenglamalar
+m2-51 | Trigonometrik funksiyalar
+m2-33 | Teskari trigonometrik funksiyalar
+m2-40 | Trigonometrik tenglamalar
+m2-114 | Murakkab trigonometrik tenglamalar
+m2-46 | Trigonometrik tengsizliklar
+bolim: Hosila
 m2-54 | Funksiya limiti
 m2-10 | Hosila va qoidalar
 m2-55 | Murakkab funksiya hosilasi
-m2-56 | Urinma va harakat
 m2-57 | O'sish, kamayish, ekstremum
 m2-58 | Eng katta va eng kichik qiymat
+m2-56 | Urinma va harakat
+bolim: Integral
 m2-59 | Boshlang'ich funksiya
+m2-115 | Integrallash usullari
 m2-11 | Aniq integral
 m2-60 | Yuza va hajm
-bolim: Uchburchaklar
-m2-61 | Burchaklar va parallel chiziqlar
-m2-12 | Uchburchak elementlari
-m2-62 | To'g'ri burchakli uchburchak
-m2-63 | Sinuslar va kosinuslar teoremasi
-m2-64 | O'xshashlik
-m2-65 | Uchburchak yuzi
-bolim: Ko'pburchak va aylana
-m2-66 | Parallelogramm, romb, to'rtburchak
-m2-67 | Trapetsiya
-m2-13 | Ko'pburchaklar
-m2-14 | Aylana, vatar, urinma
-m2-68 | Doira va uning qismlari
-m2-69 | Ichki va tashqi chizilgan aylanalar
-bolim: Koordinata va vektorlar
-m2-70 | Tekislikda koordinatalar
-m2-71 | To'g'ri chiziq va aylana tenglamasi
-m2-15 | Vektorlar
-m2-72 | Fazoda koordinata va vektorlar
-bolim: Stereometriya
-m2-73 | Fazoda to'g'ri chiziq va tekislik
-m2-74 | Perpendikulyarlik, burchak, masofa
-m2-16 | Prizma va parallelepiped
-m2-75 | Piramida
-m2-76 | Muntazam ko'pyoqlar va kesimlar
-m2-77 | Silindr
-m2-78 | Konus
-m2-79 | Shar va sfera
-m2-80 | Jismlar kombinatsiyasi
-bolim: Ma'lumotlar va ehtimollik
+bolim: To'plam, statistika, ehtimollik
 m2-81 | To'plamlar
 m2-82 | Mulohazalar
-m2-83 | Statistika
 m2-17 | Kombinatorika
 m2-84 | Nyuton binomi
 m2-85 | Ehtimollik
+m2-83 | Statistika
 m2-86 | Matematik modellashtirish
+#TARTIB gm
+bolim: Planimetriya. Boshlang'ich tushunchalar
+gm-01 | Geometrik shakllar
+gm-02 | Kesma va burchakni o'lchash
+gm-03 | Qo'shni va vertikal burchaklar
+gm-04 | Parallel chiziqlar va kesuvchi
+bolim: Planimetriya. Uchburchaklar
+gm-05 | Uchburchak burchaklari
+gm-06 | Uchburchaklar tengligi
+gm-07 | Teng yonli uchburchak
+gm-08 | Uchburchak tengsizligi
+gm-09 | Mediana, bissektrisa, balandlik
+gm-10 | O'rta chiziq va Fales teoremasi
+gm-11 | Yasashga doir masalalar
+bolim: Planimetriya. To'g'ri burchakli uchburchak
+gm-12 | Pifagor teoremasi
+gm-13 | O'tkir burchak sinusi va kosinusi
+gm-14 | 30°, 45°, 60° li uchburchaklar
+gm-15 | Gipotenuzaga tushirilgan balandlik
+bolim: Planimetriya. Uchburchaklarni yechish
+gm-16 | Sinuslar teoremasi
+gm-17 | Kosinuslar teoremasi
+gm-18 | Uchburchakni yechish
+bolim: Planimetriya. O'xshashlik
+gm-19 | O'xshashlik alomatlari
+gm-20 | O'xshash shakllar nisbati
+gm-21 | Bissektrisa xossasi
+gm-22 | Cheva va Menelay teoremalari
+bolim: Planimetriya. To'rtburchaklar
+gm-23 | Ko'pburchak burchaklari
+gm-24 | Parallelogramm
+gm-25 | To'g'ri to'rtburchak, romb, kvadrat
+gm-26 | Trapetsiya
+gm-27 | Trapetsiyaga doir masalalar
+bolim: Planimetriya. Aylana
+gm-28 | Aylana, radius va vatar
+gm-29 | Markaziy va ichki chizilgan burchak
+gm-30 | Aylanaga urinma
+gm-31 | Kesuvchi va vatarlar burchagi
+gm-32 | Vatar, kesuvchi, urinma kesmalari
+gm-33 | Ikki aylana
+bolim: Planimetriya. Ichki va tashqi chizilgan aylanalar
+gm-34 | Uchburchakka ichki chizilgan aylana
+gm-35 | Uchburchakka tashqi chizilgan aylana
+gm-36 | To'rtburchak va aylana
+gm-37 | Muntazam ko'pburchaklar
+bolim: Planimetriya. Yuzalar
+gm-38 | Uchburchak yuzi
+gm-39 | Geron, r va R orqali yuza
+gm-40 | Parallelogramm va romb yuzi
+gm-41 | Trapetsiya va to'rtburchak yuzi
+gm-42 | Yuzalar nisbati
+gm-43 | Aylana uzunligi va yoy
+gm-44 | Doira, sektor va segment yuzi
+bolim: Planimetriya. Koordinata, vektor, almashtirish
+gm-45 | Tekislikda koordinatalar
+gm-46 | To'g'ri chiziq tenglamasi
+gm-47 | Aylana tenglamasi
+gm-48 | Vektorlar va amallar
+gm-49 | Vektorlarning skalyar ko'paytmasi
+gm-50 | Simmetriya va harakat
+gm-51 | Gomotetiya
+bolim: Stereometriya. Fazoda parallellik
+gm-52 | Stereometriya aksiomalari
+gm-53 | Fazoda to'g'ri chiziqlar
+gm-54 | Chiziq va tekislik parallelligi
+gm-55 | Tekisliklar parallelligi
+gm-56 | Parallel proyeksiya
+gm-57 | Kesim yasash
+bolim: Stereometriya. Perpendikulyarlik va burchaklar
+gm-58 | Chiziq va tekislik perpendikulyarligi
+gm-59 | Uch perpendikulyar teoremasi
+gm-60 | Chiziq va tekislik orasidagi burchak
+gm-61 | Ikki yoqli burchak
+gm-62 | Ayqash chiziqlar burchagi va masofasi
+gm-63 | Ortogonal proyeksiya yuzi
+bolim: Stereometriya. Ko'pyoqlar
+gm-64 | Ko'pyoq va yoyilma
+gm-65 | Prizma
+gm-66 | Parallelepiped va kub
+gm-67 | Muntazam piramida
+gm-68 | Ixtiyoriy piramida
+gm-69 | Kesik piramida
+gm-70 | Muntazam ko'pyoqlar
+gm-71 | Ko'pyoq kesimlari yuzi
+bolim: Stereometriya. Aylanish jismlari
+gm-72 | Silindr
+gm-73 | Konus
+gm-74 | Kesik konus
+gm-75 | Sfera va shar
+gm-76 | Shaklni aylantirish
+bolim: Stereometriya. Hajmlar
+gm-77 | Prizma va parallelepiped hajmi
+gm-78 | Piramida hajmi
+gm-79 | Silindr va konus hajmi
+gm-80 | Shar va uning bo'laklari hajmi
+gm-81 | O'xshash jismlar
+bolim: Stereometriya. Jismlar kombinatsiyasi
+gm-82 | Ko'pyoqqa ichki chizilgan shar
+gm-83 | Ko'pyoqqa tashqi chizilgan shar
+gm-84 | Shar, silindr va konus
+gm-85 | Ko'pyoq va aylanish jismlari
+bolim: Stereometriya. Fazoda koordinata va vektorlar
+gm-86 | Fazoda koordinatalar
+gm-87 | Fazoda vektorlar
+gm-88 | Fazoda skalyar ko'paytma
+gm-89 | Sfera va tekislik tenglamasi
+gm-90 | Koordinatalar usuli
 #TARTIB fz
 bolim: Kinematika
 fz-18 | Mexanikadagi asosiy tushunchalar

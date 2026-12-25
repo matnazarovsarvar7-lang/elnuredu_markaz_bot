@@ -84,9 +84,11 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sub{position:relative;border-radius:24px;padding:26px;min-height:238px;color:#fff;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;isolation:isolate}
 .sub h3{font-size:clamp(25px,2.6vw,31px)}.sub p{margin-top:6px;font-size:15px;opacity:.95}.sub .big{font:600 30px Fraunces,Georgia,serif;margin-top:auto;padding-top:28px}
 .sub .btn{align-self:flex-start;margin-top:12px;background:#fff;color:#0E2A47}.sub svg.art{position:absolute;right:20px;bottom:24px;width:46%;height:auto;z-index:-1}
-.sub.m1{background:#E9A23B;color:#0E2A47}.sub.m1 .btn{background:#0E2A47;color:#fff}.sub.m2{background:var(--navy)}.sub.fz{background:var(--blue)}.sub.bi{background:var(--green)}
+.sub.m1{background:#E9A23B;color:#0E2A47}.sub.m1 .btn{background:#0E2A47;color:#fff}.sub.m2{background:var(--navy)}.sub.gm{background:#7A3B2E}.sub.fz{background:var(--blue)}.sub.bi{background:var(--green)}
+.g2>.sub:last-child:nth-child(odd){grid-column:1/-1}.g2>.sub:last-child:nth-child(odd) svg.art{width:min(46%,300px)}
 
 /* yo'l xaritasi */
+.part{font-size:27px;margin:34px 0 14px}.part:first-child{margin-top:0}
 .sec{position:relative;border:1px solid var(--line);border-radius:22px;background:var(--card) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;overflow:hidden}
 .sec+.sec{margin-top:16px}.sec header{position:absolute;left:16px;top:12px;z-index:3;background:var(--card);padding:4px 10px;border-radius:9px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .sec header h3{font-size:19px}.sec header span{font-size:14px;color:var(--mut)}
@@ -142,8 +144,10 @@ label.fl{display:block;font-weight:600;font-size:15px}input[type=text],input[typ
 footer{background:var(--navy);color:var(--on);margin-top:auto}footer .w{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:28px;padding-block:44px}footer a{display:flex;align-items:center;min-height:40px;text-decoration:none;color:#DCE5EE}footer a:hover{text-decoration:underline}footer b{display:block;margin-bottom:6px}footer p{color:var(--onm);font-size:15px}
 @media(max-width:800px){footer .w{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 dialog{border:0;border-radius:22px;padding:26px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px));box-shadow:0 30px 80px -20px #000a}dialog::backdrop{background:#0a1827b3}
-.gantt{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 16px;align-items:center}.gantt .t{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:4px}.gantt .t a{border-radius:11px;padding:10px 11px;min-height:64px;text-decoration:none;color:#fff;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;hyphens:auto}
-.gantt .t a[style*="span 1;"]{padding-inline:5px;font-size:12px}.gantt .t small{display:block;font-weight:500;opacity:.92}
-@media(max-width:860px){.gantt{grid-template-columns:minmax(0,1fr)}.gantt .t{grid-template-columns:minmax(0,1fr)}.gantt .t a{grid-column:auto!important;min-height:44px;display:flex;justify-content:space-between;gap:10px;align-items:center}}
+.prg{padding:0}.prg summary{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;align-items:center;gap:6px 14px;padding:20px 24px;cursor:pointer;list-style:none}.prg summary::-webkit-details-marker{display:none}
+.prg summary i{width:14px;height:14px;border-radius:5px}.prg summary h3{font-size:21px}.prg summary svg{transition:transform .2s}.prg[open] summary svg{transform:rotate(180deg)}
+.prg ol{margin:0;padding:0 24px 20px 48px;columns:2;column-gap:56px}.prg li{break-inside:avoid;padding:7px 0}.prg li a{margin-right:10px;font-weight:600}.prg li span{white-space:nowrap}
+@media(max-width:860px){.prg ol{columns:1}}
+@media(max-width:560px){.prg summary{grid-template-columns:14px minmax(0,1fr) auto}.prg summary span{grid-area:2/2}.prg summary svg{grid-area:1/3/3/4}}
 @media(prefers-reduced-motion:no-preference){.btn,.op{transition:filter .15s,border-color .15s}.ln{stroke-dasharray:1;animation:dr 2.2s ease-out both}@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}}
 @media(max-width:660px){.sub svg.art{width:36%}.tl{flex-wrap:nowrap}.tl>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tl .btn,.tl .clock{flex:none}}

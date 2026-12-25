@@ -1,9 +1,11 @@
-/* Yo'l xaritasi: har fanning o'z chizig'i. m1 zina, m2 funksiya grafiklari, fizika to'lqin, biologiya DNK. */
+/* Yo'l xaritasi: har fanning o'z chizig'i. m1 zina, m2 funksiya grafiklari, geometriya uchburchaklar, fizika to'lqin, biologiya DNK. */
+const zig = (t) => 1 - Math.abs((t + 100) % 2 - 1); // 0, 1, 0, 1: uchburchak tishlari (geometriya)
 const Curve = {
   // keng ekran: t = 0..n, y qiymati
   wide(track, si, n) {
     const P = Math.PI;
     if (track === 'm1') return (t) => 148 - 58 * t / n;
+    if (track === 'gm') return (t) => 94 + 40 * zig(t);
     if (track === 'fz') return (t) => 112 - 30 * Math.sin(P * t / 2 + .3);
     if (track === 'bi') return (t) => 112 - 32 * Math.cos(P * t / 1.5);
     return [(t) => 138 - 48 * (t / n) ** 2, (t) => 96 + 38 * (2 * t / n - 1) ** 2, (t) => 112 - 28 * Math.sin(P * t / 1.6),
@@ -13,6 +15,7 @@ const Curve = {
     const c = W / 2, A = Math.min(96, W * .27), P = Math.PI;
     if (track === 'm1') return (t) => c - A + 2 * A * t / n;
     if (track === 'm2') return (t) => c + A * Math.sin(P * t / 2 + .5);
+    if (track === 'gm') return (t) => c + A * (2 * zig(t) - 1);
     return (t) => c - A * Math.cos(P * t) * (track === 'bi' ? -1 : 1);
   }
 };
@@ -51,6 +54,7 @@ function drawSection(track, si, first, topics, W, state, flagged = true) {
 const MOTIF = {
   m1: '<svg class="art" viewBox="0 0 220 110" aria-hidden="true"><path d="M4 104H50V80H94V56H138V32H182V8H216" fill="none" stroke="#0E2A47" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   m2: '<svg class="art" viewBox="0 0 220 110" aria-hidden="true"><path d="M4 92C40 70 62 74 92 86S170 104 214 8" fill="none" stroke="#E9A23B" stroke-width="7" stroke-linecap="round"/></svg>',
+  gm: '<svg class="art" viewBox="0 0 220 110" aria-hidden="true"><g fill="none" stroke="#F0C3B4" stroke-width="6" stroke-linejoin="round"><circle cx="152" cy="55" r="48"/><path d="M8 103L82 8L152 103Z"/></g></svg>',
   fz: '<svg class="art" viewBox="0 0 220 110" aria-hidden="true"><path d="M4 55C40 -20 72 -20 108 55S180 130 216 55" fill="none" stroke="#9CC8F0" stroke-width="7" stroke-linecap="round"/></svg>',
   bi: (() => { let r = ''; for (let x = 12; x < 214; x += 14) { const y = 44 * Math.sin((x - 4) / 212 * 2 * Math.PI); r += `<path d="M${x} ${55 - y}V${55 + y}"/>`; }
     return `<svg class="art" viewBox="0 0 220 110" aria-hidden="true"><g stroke="#8FD3AE" stroke-width="3" opacity=".6">${r}</g><path d="M4 55C40 -5 72 -5 110 55S180 115 216 55" fill="none" stroke="#A9E5C4" stroke-width="6" stroke-linecap="round"/><path d="M4 55C40 115 72 115 110 55S180 -5 216 55" fill="none" stroke="#8FD3AE" stroke-width="6" stroke-linecap="round"/></svg>`; })()

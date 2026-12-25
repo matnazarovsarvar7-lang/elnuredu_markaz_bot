@@ -1,5 +1,5 @@
 /* ELNUR EDU sayti: sahifalar va o'quv yo'li. Manzil # orqali (masalan #m2-6-test). */
-const ICON = {check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>', back: '<path d="m15 18-6-6 6-6"/>', play: '<path d="M6 4l14 8-14 8z"/>',
+const ICON = {check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', down: '<path d="m6 9 6 6 6-6"/>', arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>', back: '<path d="m15 18-6-6 6-6"/>', play: '<path d="M6 4l14 8-14 8z"/>',
   book: '<path d="M12 7v14M3 18V5a1 1 0 0 1 1-1h4a4 4 0 0 1 4 3 4 4 0 0 1 4-3h4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-5a3 3 0 0 0-3 2 3 3 0 0 0-3-2H4a1 1 0 0 1-1-1z"/>', list: '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.500-2-1"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14l2 2 4-4"/>', pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>', video: '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/>', lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   flag: '<path d="M5 21V4M5 4h13l-3 4.500 3 4.500H5"/>', send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', phone: '<path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z"/>',
@@ -111,8 +111,8 @@ V.bosh = async () => { const I = await info(); return `<section class="hero"><di
 /* ---------- yo'l ---------- */
 V.yol = () => page(`<h1>Qaysi yo'ldan boshlaysiz?</h1><p class="m" style="margin:10px 0 26px">Har fan oddiydan murakkabga qarab boradi.</p><div class="gr g2">${Object.keys(TRACKS).map(subCard).join('')}</div>
   <div class="card row" style="margin-top:18px">${ic('target')}<div style="flex:1;min-width:220px"><b>Qayerdan boshlashni bilmaysizmi?</b><div class="m s">Qisqa sinov sizga mos mavzuni ko'rsatadi</div></div>${btn('daraja', 'Darajamni aniqlash', 'o')}</div>
-  <h2 style="margin:clamp(40px,5vw,64px) 0 8px">Ish rejasi</h2><p class="m" style="margin-bottom:22px">Haftasiga bitta mavzu, uch kun 30 daqiqadan. Kenglik haftalar sonini bildiradi. Tezroq o'tgan kutmaydi.</p>
-  <div class="gantt">${Object.entries(TRACKS).map(([k, t]) => { let a = 1; return `<div><h3>${esc(t.name)}</h3><span class="m s">${list(k).length} hafta</span></div><div class="t">${t.sec.map(([n, l], i) => { const h = `<a href="#${k}" style="grid-column:${a}/span ${l.length};background:${i % 2 ? t.alt : t.color};${t.dark ? 'color:#0E2A47' : ''}">${esc(n)}<small>${l.length > 1 ? l.length + ' mavzu' : '1'}</small></a>`; a += l.length; return h; }).join('')}</div>`; }).join('')}</div>`);
+  <h2 style="margin:clamp(40px,5vw,64px) 0 8px">Ish rejasi</h2><p class="m" style="margin-bottom:22px">Fanni bosing, bo'limlari tartib bilan chiqadi.</p>
+  <div class="gr">${Object.entries(TRACKS).map(([k, t]) => { let a = 1; return `<details class="card prg"><summary><i style="background:${t.color}"></i><h3>${esc(t.name)}</h3><span class="m s">${t.sec.length} bo'lim, ${list(k).length} mavzu</span>${ic('down')}</summary><ol>${t.sec.map(([n, l]) => { const h = `<li><a href="#${k}-${a}">${esc(n)}</a><span class="m s">${l.length} mavzu</span></li>`; a += l.length; return h; }).join('')}</ol></details>`; }).join('')}</div>`);
 
 function todayCard(k) { const n = current(k), id = `${k}-${n}`, s = nextStep(id), l = list(k), p = pr(id);
   return `<div class="card n"><span class="m s">Bugungi qadam</span><h3 style="margin:6px 0">${esc(l[n - 1])}</h3><p class="m" style="margin-bottom:16px">${s[0] === 'mashq' && p[2] ? `Mashqda ${Math.round(10 - p[2] * 10)} ta savol qoldi, keyin mavzu testi.` : 'Keyingi ish: ' + s[1].toLowerCase() + '.'}</p>${btn(id, st.user && total(k) ? 'Davom etish' : 'Boshlash', 'g full', 'play')}</div>`; }
@@ -125,12 +125,12 @@ function vMap(k) {
   ${weak.length ? `<div class="card"><b>Qaytarish kerak</b><div style="margin-top:14px">${weak.map(([x, id]) => `<div class="li"><div class="x"><b>${esc(x)}</b><small>testda ${pr(id)[3]}%</small></div><a class="btn o sm" href="#${id}-mashq">Mashq</a></div>`).join('')}</div></div>` : ''}</aside></div>`);
 }
 function drawMaps() {
-  const box = $('#maps'); if (!box) return; const k = box.dataset.k, W = box.clientWidth - 2; let first = 1;
+  const box = $('#maps'); if (!box) return; const k = box.dataset.k, W = box.clientWidth - 2; let first = 1, part = '';
   box.innerHTML = TRACKS[k].sec.map(([name, l], si) => {
-    const cur = current(k), state = l.map((_, i) => { const n = first + i, id = `${k}-${n}`; return {pct: pct(id), cls: passed(id) ? 'd' : n === cur ? 'a' : ''}; });
+    const cur = current(k), [, pt, nm] = name.match(/^(Planimetriya|Stereometriya)\. (.+)$/) || [0, '', name], top = pt && pt !== part ? `<h2 class="part">${pt}</h2>` : '', state = l.map((_, i) => { const n = first + i, id = `${k}-${n}`; return {pct: pct(id), cls: passed(id) ? 'd' : n === cur ? 'a' : ''}; });
     state.sec = st.secs[`${k}:${TRACKS[k].secn[si]}`];
-    const all = state.every((s) => s.cls === 'd'), h = `<section class="sec"><header><h3>${si + 1}. ${esc(name)}</h3><span>${all ? 'tugadi' : state.some((s) => s.cls === 'a') ? 'hozir shu yerdasiz' : l.length + ' mavzu'}</span></header>${drawSection(k, si, first, l, W, state)}</section>`;
-    first += l.length; return h; }).join('');
+    const all = state.every((s) => s.cls === 'd'), h = `${top}<section class="sec"><header><h3>${si + 1}. ${esc(nm)}</h3><span>${all ? 'tugadi' : state.some((s) => s.cls === 'a') ? 'hozir shu yerdasiz' : l.length + ' mavzu'}</span></header>${drawSection(k, si, first, l, W, state)}</section>`;
+    part = pt; first += l.length; return h; }).join('');
 }
 
 /* ---------- mavzu ---------- */

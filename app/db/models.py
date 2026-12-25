@@ -855,7 +855,7 @@ class LearnTopic(Base):
     __tablename__ = "learn_topics"
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True)      # m2-06
-    track: Mapped[str] = mapped_column(String(20), index=True)      # m1 | m2 | fz | bi
+    track: Mapped[str] = mapped_column(String(20), index=True)      # m1 | m2 | gm | fz | bi
     sec_n: Mapped[int] = mapped_column(Integer)
     sec: Mapped[str] = mapped_column(String(80))
     pos: Mapped[int] = mapped_column(Integer)

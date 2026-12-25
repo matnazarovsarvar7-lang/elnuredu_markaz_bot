@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from aiohttp import web
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app import web_auth as WA
 from app.db.models import (Certificate, LearnProgress, LearnQuestion, LearnRun, LearnTopic, MocSeat, Setting, Staff,
@@ -28,7 +28,11 @@ TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati",
           "variant": "To'liq variant", "namuna": "Namuna savollar"}
 
 
-PLAN = {"m1": 2, "m2": 2, "fz": 3, "bi": 3}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
+PLAN = {"m1": 2, "m2": 3, "gm": 3, "fz": 3, "bi": 3}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
+
+# namuna savollar eski umumiy mavzulardan aniq mavzuga ko'chadi: eski kod → (eski nom, yangi kod)
+MOVE = {"m2-01": ("Sonlar va amallar", "m2-23"), "m2-02": ("Ko'phad va kasrlar", "m2-24"), "m2-05": ("Trigonometriya", "gm-14"),
+        "m2-07": ("Tengsizliklar", "m2-42"), "m2-12": ("Uchburchaklar", "gm-15")}
 
 
 def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
@@ -65,6 +69,9 @@ async def _plan(s) -> None:
         return
     p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
     apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, {k: p.order[k] for k in todo})
+    if "gm" in todo:
+        for old, (sub, new) in MOVE.items():
+            await s.execute(update(LearnQuestion).where(LearnQuestion.topic == old, LearnQuestion.sub == sub).values(topic=new))
     if row:
         row.value = dict(PLAN)
     else:
@@ -147,6 +154,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             tr["sec"][-1]["topics"].append({"c": t.code, "t": t.title, "lesson": len(_lesson(t)),
                                             "ex": len(c.get("examples") or []), "q": cnt.get(t.code, 0)})
             tr["sec"][-1]["q"] += cnt.get(t.code, 0)
+        tracks = {k: tracks[k] for k in L.TRACKS if k in tracks}
         for k, tr in tracks.items():
             tr["name"], tr["sub"] = L.TRACKS[k]
             tr["level"] = sum(1 for x in tr["sec"] for t in x["topics"] if t["q"]) >= L.MIN_LEVEL

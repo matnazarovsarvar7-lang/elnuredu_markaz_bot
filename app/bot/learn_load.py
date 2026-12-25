@@ -49,13 +49,13 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
     """Yo'l → [(mavzu, yetishmayotgan qismlar)]"""
     cnt = dict((await s.execute(select(LearnQuestion.topic, func.count(LearnQuestion.id)).where(LearnQuestion.active)
                                 .group_by(LearnQuestion.topic))).all())
-    out: dict = {}
+    out: dict = {k: [] for k in L.TRACKS}
     for t in await _topics(s):
         c, n = t.content or {}, cnt.get(t.code, 0)
         miss = [name for name, ok in (("dars", c.get("lesson")), ("misol", c.get("examples")), ("video", c.get("video") or c.get("tgv")),
                                       ("PDF", c.get("pdf")), (f"savol {n}/20", n >= 20)) if not ok]
         out.setdefault(t.track, []).append((t, miss))
-    return out
+    return {k: v for k, v in out.items() if v}
 
 
 HELP = ("📚 <b>Saytga kontent yuklash</b>\n\n{st}\n\n<b>Shu yerga yuboring:</b>\n"
@@ -193,7 +193,7 @@ async def got_doc(m: Message, bot: Bot) -> None:
 
 async def _media(m: Message, kind: str, fid: str, name: str, have: dict) -> None:
     cap = LF.norm(f"{m.caption or ''} {name}").lower()
-    hit = re.search(r"(?<![a-z0-9])(m1|m2|fz|bi)[-_ ]?(\d{2,3})(?!\d)", cap)
+    hit = re.search(r"(?<![a-z0-9])(m1|m2|gm|fz|bi)[-_ ]?(\d{2,3})(?!\d)", cap)
     code = f"{hit.group(1)}-{hit.group(2)}" if hit else ""
     if code not in have:
         await m.reply("Qaysi mavzu? Izohiga kodini yozib qayta yuboring, masalan: <code>m1-01</code>")
