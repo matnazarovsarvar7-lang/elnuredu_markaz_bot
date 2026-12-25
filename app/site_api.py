@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app import learn_api
 from app import web_auth as WA
-from app.db.models import Certificate, Group, Moc
+from app.db.models import Certificate, Group, Moc, Setting
 from app.db.session import Session
 
 INDEX = False
@@ -42,6 +42,8 @@ async def info(req, d, ses) -> dict:
     async with Session() as s:
         mocs = (await s.execute(select(Moc).where(Moc.status == "tayyor").order_by(Moc.date.desc()).limit(40))).scalars().all()
         subj = sorted({x for x in (await s.execute(select(Group.subject).where(Group.active))).scalars() if x})
+        row = await s.get(Setting, "site:info")
+    site = dict(row.value or {}) if row else {}
     uname, rows, now = await _uname(req.app["bot"]), [], O.now()
     for m in mocs:
         if not O.is_online(m) or not (m.meta or {}).get("public"):
@@ -50,7 +52,7 @@ async def info(req, d, ses) -> dict:
         if now < end:
             rows.append((st, {"t": m.title, "when": f"{st:%d.%m.%Y, %H:%M}", "n": M.parse_spec(m.spec).n_questions, "min": minutes,
                               "price": m.price or 0, "link": f"https://t.me/{uname}?start=o{m.id}" if uname else ""}))
-    return {"ok": True, "exams": [x for _, x in sorted(rows, key=lambda r: r[0])], "subjects": subj,
+    return {"ok": True, "exams": [x for _, x in sorted(rows, key=lambda r: r[0])], "subjects": subj, "site": site,
             "bot": f"https://t.me/{uname}" if uname else ""}
 
 

@@ -125,6 +125,10 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
         from app.bot.weblogin import confirm_start
         if await confirm_start(m, arg):
             return
+    if arg.startswith("v"):                                  # o'quv yo'li: mavzu videosi
+        from app.bot.learn_load import send_video
+        if await send_video(m, arg):
+            return
     if arg.startswith("c") and "_" in arg:                   # sertifikat QR: haqiqiyligini tekshirish
         from app.bot.certs import verify
         if await verify(m, arg):

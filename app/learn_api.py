@@ -44,6 +44,12 @@ async def _topics(s) -> list[LearnTopic]:
     return list((await s.execute(select(LearnTopic).where(LearnTopic.active).order_by(LearnTopic.pos))).scalars())
 
 
+def _lesson(t: LearnTopic) -> list:
+    """Dars ekranlari. Matn yo'q, lekin video yoki PDF bor bo'lsa — bitta ekran."""
+    c = t.content or {}
+    return c.get("lesson") or ([{"h": t.title, "p": ""}] if c.get("video") or c.get("tgv") or c.get("pdf") else [])
+
+
 async def _bank(s, codes: list[str]) -> list[LearnQuestion]:
     return list((await s.execute(select(LearnQuestion).where(LearnQuestion.topic.in_(codes), LearnQuestion.active)
                                  .order_by(LearnQuestion.id))).scalars())
@@ -92,7 +98,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             if not tr["sec"] or tr["sec"][-1]["n"] != t.sec_n:
                 tr["sec"].append({"n": t.sec_n, "name": t.sec, "topics": [], "q": 0})
             c = t.content or {}
-            tr["sec"][-1]["topics"].append({"c": t.code, "t": t.title, "lesson": len(c.get("lesson") or []),
+            tr["sec"][-1]["topics"].append({"c": t.code, "t": t.title, "lesson": len(_lesson(t)),
                                             "ex": len(c.get("examples") or []), "q": cnt.get(t.code, 0)})
             tr["sec"][-1]["q"] += cnt.get(t.code, 0)
         for k, tr in tracks.items():
@@ -180,8 +186,12 @@ async def topic(req, d, ses) -> dict:
         if not t:
             return {"error": "Mavzu topilmadi"}
         c = t.content or {}
-        out = {"ok": True, **{k: c.get(k) or [] for k in ("goals", "lesson", "examples")},
-               "video": c.get("video") or "", "pdf": c.get("pdf") or ""}
+        out = {"ok": True, "goals": c.get("goals") or [], "lesson": _lesson(t), "examples": c.get("examples") or [],
+               "video": c.get("video") or "", "pdf": f"/s/pdf/{t.code}" if c.get("pdf") else "", "tgv": ""}
+        if c.get("tgv") and not out["video"]:
+            from app.bot.cabinet import _uname
+            u = await _uname(req.app["bot"])
+            out["tgv"] = f"https://t.me/{u}?start=v{t.code}" if u else ""
         if ses:                                              # mashqdagi xatolar: oxirgi mashq bo'yicha
             r = (await s.execute(select(LearnRun).where(LearnRun.tg_id == ses.tg_id, LearnRun.kind == "mashq", LearnRun.ref == t.code)
                                  .order_by(LearnRun.id.desc()).limit(1))).scalar_one_or_none()
@@ -192,12 +202,35 @@ async def topic(req, d, ses) -> dict:
         return out
 
 
+_pdf: dict[str, bytes] = {}                                   # oxirgi 12 ta PDF xotirada: Telegramdan qayta tortilmaydi
+
+
+async def pdf(req: web.Request) -> web.Response:
+    if WA.limited(("pdf", WA.ip(req)), 60, 600):
+        return web.Response(text="Juda ko'p so'rov. Birozdan keyin urining.", status=429)
+    async with Session() as s:
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == req.match_info["code"], LearnTopic.active))).scalar_one_or_none()
+    fid = (t.content or {}).get("pdf") if t else None
+    if not fid:
+        return web.Response(text="PDF topilmadi", status=404)
+    if fid not in _pdf:
+        try:
+            data = (await req.app["bot"].download(fid)).read()
+        except Exception:
+            return web.Response(text="PDF hozir ochilmadi. Birozdan keyin urining.", status=502)
+        while len(_pdf) >= 12:
+            _pdf.pop(next(iter(_pdf)))
+        _pdf[fid] = data
+    return web.Response(body=_pdf[fid], content_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="{t.code}.pdf"', "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=600"})
+
+
 async def step(req, d, ses) -> dict:
     """Tushuntirish yoki misollar oxirigacha o'qildi."""
     kind = {"dars": "lesson", "misol": "examples"}.get(d.get("kind"))
     async with Session() as s:
         t = (await s.execute(select(LearnTopic).where(LearnTopic.code == str(d.get("code", ""))[:20]))).scalar_one_or_none()
-        if not kind or not t or not (t.content or {}).get(kind):
+        if not kind or not t or not (_lesson(t) if kind == "lesson" else (t.content or {}).get(kind)):
             return {"error": "Bu qadam hali to'ldirilmagan"}
         setattr(await _prog(s, ses.tg_id, t.code), kind, 1)
         await s.commit()
@@ -374,6 +407,7 @@ async def run_result(req, d, ses) -> dict:
 
 def add_routes(app: web.Application) -> None:
     P = lambda path, fn, need=False, rate=None: app.router.add_post("/s/api/" + path, WA.guard(fn, need, rate))   # noqa: E731
+    app.router.add_get("/s/pdf/{code:[a-z0-9]{2}-[0-9]{2}}", pdf)
     P("me", me)
     P("topic", topic)
     P("step", step, True)

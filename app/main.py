@@ -192,6 +192,8 @@ async def main() -> None:
     dp.include_router(onboard_router)
     from app.bot.weblogin import router as weblogin_router
     dp.include_router(weblogin_router)
+    from app.bot.learn_load import router as learn_load_router
+    dp.include_router(learn_load_router)
     dp.include_router(online_router)
     dp.include_router(olymp_router)
     dp.include_router(scan_router)

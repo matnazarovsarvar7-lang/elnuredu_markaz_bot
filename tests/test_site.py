@@ -11,11 +11,12 @@ from sqlalchemy.pool import StaticPool
 from app import learn_api, site_api
 from app import web_auth as WA
 from app.agent_api import make_app
-from app.bot import cabinet, leads, weblogin
-from app.db.models import (Base, Certificate, Lead, LearnProgress, LearnQuestion, LearnRun, LearnTopic, Staff, WebLogin,
+from app.bot import cabinet, learn_load, leads, weblogin
+from app.db.models import (Base, Certificate, Lead, LearnProgress, LearnQuestion, LearnRun, LearnTopic, Setting, Staff, WebLogin,
                            WebSession)
 from app.logic import figures
 from app.logic import learn as L
+from app.logic import learnfile as LF
 from app.logic import onboard as OB
 from tests.test_goal import _init
 
@@ -39,7 +40,7 @@ async def env(monkeypatch):
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.create_all)
     sess = async_sessionmaker(eng, expire_on_commit=False)
-    for m in (learn_api, site_api, WA, leads, weblogin):
+    for m in (learn_api, site_api, WA, leads, weblogin, learn_load):
         monkeypatch.setattr(m, "Session", sess)
     WA._hits.clear()
     cabinet._UNAME.clear()
@@ -268,3 +269,130 @@ async def test_seed_runs_once(env):
     async with env.db() as s:
         assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == 62
         assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"
+
+
+# ======================= kontent yuklash =======================
+def _q(n, extra=""):
+    return (f"#SAVOL\nqiyinlik: o‘rta\nkichik: Amallar\nsavol: {n} + [[1|2]] ni toping\nva yozing\nA) {n}\nB) {n}1\nC) {n}2\nD) {n}3\n"
+            f"javob: B) {n}1\nyechim: 1) avval\nA) bu yechim ichida\n{extra}\n")
+
+
+def test_file_parse():
+    p = LF.finish(LF.parse_text(LF.TEMPLATE))
+    t = p.topics["m1-01"]
+    assert not p.errors and not t.errors and len(t.goals) == 3 and t.video == ""
+    assert t.lesson[0]["f"] == ["2 + 3 · 4 = 2 + 12 = 14", "(2 + 3) · 4 = 5 · 4 = 20"] and t.examples[0]["st"][2] == ["Javob", "6 · 3 = 18"]
+    assert t.questions[0]["answer"] == 0 and len(t.questions[0]["options"]) == 4
+    q = LF.parse_text("#MAVZU m1-02\n" + _q(7)).topics["m1-02"].questions[0]
+    assert q["text"].endswith("\nva yozing") and q["answer"] == 1 and q["level"] == "orta" and "A) bu yechim" in q["solution"]
+
+
+@pytest.mark.parametrize("body,err", [
+    (_q(1).replace("D) 13\n", ""), "javoblar"), (_q(1).replace("javob: B) 11", "javob: E"), "javob"), (_q(1) + _q(1), "takrori"),
+    (_q(1).replace("|2]]", "|2]"), "kasr"), (_q(1).replace("D) 13", "D) 12"), "bir xil"), ("#MISOL\nsavol: x\nqadam: yolg'iz", "qadam"),
+    ("#DARS\nmatn: a", "sarlavha"), ("#DARS\nsarlavha: a\nchizma: <svg><script>1</script></svg>", "1-dars"), ("", "bo'sh"),
+    ("#DARS\nsarlavha: a\nchizma: <svg viewBox='0 0 1 1'>\n#OXIRI", "yopilmagan")])
+def test_file_errors(body, err):
+    p = LF.finish(LF.parse_text("#MAVZU m1-02\n" + body))
+    assert err in " ".join(p.topics["m1-02"].errors), p.topics["m1-02"].errors
+
+
+def test_links():
+    ok, bad = LF.links("m1-01 https://youtu.be/abcdefghijk?si=1\nfz-02: https://www.youtube.com/watch?app=desktop&v=ABCDEFGHIJ_\nsalom")
+    assert ok == {"m1-01": "abcdefghijk", "fz-02": "ABCDEFGHIJ_"} and bad == ["salom"]
+    assert LF.youtube("https://evil.uz/abcdefghijk") == ""
+
+
+class LoadBot(FakeBot):
+    def __init__(self, files):
+        super().__init__()
+        self.files, self.gone = files, []
+
+    async def download(self, fid):
+        import io
+        return io.BytesIO(self.files[fid])
+
+    async def send_document(self, chat, f, **kw):
+        self.files["pdf1"] = f.data
+        return NS(message_id=9, document=NS(file_id="pdf1"))
+
+    async def delete_message(self, chat, mid):
+        self.gone.append(mid)
+
+
+async def test_bulk_load(env):
+    import io
+    import zipfile
+    out = []
+
+    async def ans(*a, **k): out.append((a[0] if a else "", k))
+    msg = NS(answer=ans, edit_reply_markup=ans)
+    boss, other = NS(id=900), NS(id=901)
+    async with env.db() as s:
+        s.add(Staff(tg_id=900, full_name="Rahbar", roles="rahbar", current_role="rahbar"))
+        s.add(Staff(tg_id=901, full_name="Ustoz", roles="oqituvchi", current_role="oqituvchi"))
+        await s.commit()
+        old = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar()
+    assert old > 0
+    txt = ("#TARTIB m1\nbolim: Yangi bo'lim\nm1-02 |\nm1-90 | Yangi mavzu\n#MAVZU m1-90\n" + "".join(_q(i) for i in range(12))
+           + "#MAVZU m2-06\n" + _q(5) + "#MAVZU m1-02\n#SAVOL\nsavol: chala\n#MAVZU bi-88\nnomi: Yo'q\n#MARKAZ\nmanzil: Sinov ko'chasi\nxarita: javascript:1\n#KURS\nnomi: Kimyo\nnarx: 1 so'm")
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("a/hammasi.txt", txt)
+        z.writestr("m1-90 konspekt.pdf", b"%PDF-1.4 x")
+        z.writestr("nomsiz.pdf", b"%PDF")
+    bot = LoadBot({"zip": b.getvalue()})
+    doc = NS(file_name="k.zip", file_id="zip", file_size=100, mime_type="application/zip")
+    await learn_load.got_doc(NS(document=doc, from_user=other, answer=ans, caption=None), bot)
+    assert not out                                           # faqat rahbar
+    await learn_load.got_doc(NS(document=doc, from_user=boss, answer=ans, caption=None), bot)
+    rep, kw = out[-1]
+    assert "❌ <code>m1-02</code>" in rep and "✅ <code>m1-90</code>" in rep and "bunday mavzu yo'lda yo'q" in rep and "yashirinadi" in rep and "nomsiz.pdf" in rep
+    data = kw["reply_markup"].inline_keyboard[0][0].callback_data
+    n = len(out)
+    await learn_load.confirm(NS(data=data, from_user=other, answer=ans, message=msg), bot)
+    assert "Eskirgan" in out[n][0]
+    await learn_load.confirm(NS(data=data, from_user=boss, answer=ans, message=msg), bot)
+    assert "Mavzu: 2" in out[-1][0] and "PDF: 1" in out[-1][0] and bot.gone == [9]
+    async with env.db() as s:
+        act = [t.code for t in (await s.execute(select(LearnTopic).where(LearnTopic.track == "m1", LearnTopic.active).order_by(LearnTopic.pos))).scalars()]
+        assert act == ["m1-02", "m1-90"]
+        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar() == 1
+        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06"))).scalar() == old + 1
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-06"))).scalar_one()
+        assert t.content["lesson"]                           # berilmagan qism o'zgarmaydi
+        assert (await s.get(Setting, "site:info")).value["markaz"] == {"manzil": "Sinov ko'chasi"}
+
+    # botdagi video va matnli havola
+    async def rep_(*a, **k): out.append((a[0], k))
+    v = NS(video=NS(file_id="vid", file_name=None), caption="M1 90 dars", from_user=boss, answer=ans, reply=rep_)
+    await learn_load.got_video(v)
+    assert "Video qo'yildi" in out[-1][0]
+    v.caption = "kodsiz"
+    await learn_load.got_video(v)
+    assert "Qaysi mavzu" in out[-1][0]
+    env.app["bot"] = bot
+    async with TestClient(TestServer(env.app)) as c:
+        _, r = await post(c, "topic", code="m1-90")
+        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vm1-90" and "vid" not in str(r["video"])
+        assert r["pdf"] == "/s/pdf/m1-90"
+        g = await c.get("/s/pdf/m1-90")
+        assert g.status == 200 and g.content_type == "application/pdf" and (await g.read()).startswith(b"%PDF")
+        assert (await c.get("/s/pdf/m1-02")).status == 404
+        _, i = await post(c, "info")
+        assert i["site"]["kurs"][0]["nomi"] == "Kimyo"
+    sent = []
+
+    async def av(fid, **k): sent.append((fid, k))
+    assert await learn_load.send_video(NS(answer_video=av, answer=ans), "vm1-90") and sent[0][0] == "vid" and sent[0][1]["protect_content"]
+    assert not await learn_load.send_video(NS(answer_video=av, answer=ans), "vali")
+
+    async def clear(): out.append(("clear", {}))
+    await learn_load.got_text(NS(text="m2-07 https://youtu.be/abcdefghijk\nzz", from_user=boss, answer=ans), NS(clear=clear))
+    assert "1 ta mavzuga" in out[-1][0] and "zz" in out[-1][0]
+
+
+def test_zip_bad():
+    assert LF.read("a.zip", b"yomon").errors and LF.read("a.txt", b"\xff\xfe\x00").errors
+    assert LF.read("a.txt", b"salom").empty
+    assert LF.parse_text("#MARKAZ\nmanzil:\n#KURS\nnomi:").empty          # bo'sh qolip eskisini o'chirmaydi
