@@ -861,7 +861,7 @@ class LearnTopic(Base):
     pos: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    content: Mapped[dict] = mapped_column(JSON, default=dict)       # {goals, lesson, examples, video, pdf}
+    content: Mapped[dict] = mapped_column(JSON, default=dict)       # {goals, lesson, examples, video, quiz, pdf}
 
 
 class LearnQuestion(Base):
@@ -872,6 +872,7 @@ class LearnQuestion(Base):
     level: Mapped[str] = mapped_column(String(20), default="oson")  # oson | orta | qiyin
     sub: Mapped[str | None] = mapped_column(String(120))            # kichik mavzu (zaif joy tahlili)
     link: Mapped[str | None] = mapped_column(String(20))            # nazorat va imtihon savoli qaysi mavzuga tegishli
+    part: Mapped[str | None] = mapped_column(String(20))            # vazifa | chiqish | bo'sh (sayt o'zi bo'ladi)
     text: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)
     answer: Mapped[int] = mapped_column(Integer)
@@ -905,6 +906,8 @@ class LearnProgress(Base):
     best: Mapped[int] = mapped_column(Integer, default=0)           # mavzu testining eng yaxshi natijasi, %
     opened: Mapped[bool] = mapped_column(Boolean, default=False)    # «baribir ochish»
     passed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    rev_stage: Mapped[int | None] = mapped_column(Integer)          # takrorlash: nechta bosqich o'tildi (L.REVIEW)
+    rev_due: Mapped[date | None] = mapped_column(Date)              # keyingi takrorlash kuni; bo'sh va bosqich to'liq = tugadi
 
 
 class LearnRun(Base):
@@ -913,7 +916,7 @@ class LearnRun(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(40), unique=True)
     tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
-    kind: Mapped[str] = mapped_column(String(20))                   # mashq | test | nazorat | daraja | variant | imtihon | namuna
+    kind: Mapped[str] = mapped_column(String(20))                   # mashq (vazifa) | test (chiqish testi) | nazorat | daraja | variant | imtihon | takror | namuna
     ref: Mapped[str] = mapped_column(String(20), default="")        # mavzu kodi | m2:2 (bo'lim yoki imtihon raqami) | m2
     qids: Mapped[list] = mapped_column(JSON)
     perms: Mapped[list] = mapped_column(JSON)

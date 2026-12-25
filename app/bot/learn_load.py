@@ -19,7 +19,8 @@ from sqlalchemy import func, select
 from app import services as S
 from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting, Staff
 from app.db.session import Session
-from app.learn_files import remove, restore, save
+from app.learn_api import _videos
+from app.learn_files import remove, restore, save, set_video
 from app.logic import learn as L
 from app.logic import learnfile as LF
 
@@ -52,7 +53,7 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
     out: dict = {k: [] for k in L.TRACKS}
     for t in await _topics(s):
         c, n = t.content or {}, cnt.get(t.code, 0)
-        miss = [name for name, ok in (("dars", c.get("lesson")), ("misol", c.get("examples")), ("video", c.get("video") or c.get("tgv")),
+        miss = [name for name, ok in (("dars", c.get("lesson")), ("misol", c.get("examples")), ("video", _videos(t) or c.get("tgv")),
                                       ("PDF", c.get("pdf")), (f"savol {n}/20", n >= 20)) if not ok]
         out.setdefault(t.track, []).append((t, miss))
     return out
@@ -124,7 +125,8 @@ def report(p: LF.Pack, have: dict[str, str]) -> str:
     have = have | {c: n for secs in p.order.values() for _, l in secs for c, n in l if n}
     for t in p.topics.values():
         name = escape(t.title or have.get(t.code, ""))
-        part = [f"{len(x)} {n}" for n, x in (("dars", t.lesson), ("misol", t.examples), ("savol", t.questions)) if x] + (["video"] if t.video else [])
+        part = [f"{len(x)} {n}" for n, x in (("dars", t.lesson), ("misol", t.examples), ("video", [x for x in t.videos if x["v"]]), ("video savoli", t.quiz + [q for x in t.videos for q in x["quiz"]]), ("vazifa", [q for q in t.questions if q["part"] == "vazifa"]),
+                                               ("chiqish savoli", [q for q in t.questions if q["part"] == "chiqish"]), ("savol", [q for q in t.questions if not q["part"]])) if x] + (["video"] if t.video else [])
         out.append(f"{'❌' if t.errors else '✅'} <code>{t.code}</code> {name}: {', '.join(part) or 'nomi yoki maqsadi'}")
         out += [f"   • {escape(e)}" for e in t.errors[:6]] + ([f"   • yana {len(t.errors) - 6} ta xato"] if len(t.errors) > 6 else [])
         out += [f"   ⚠️ {escape(w)}" for w in t.warnings if not t.errors]
@@ -263,13 +265,15 @@ async def got_text(m: Message, state: FSMContext) -> None:
         st = await _boss(s, m.from_user.id)
         if not st:
             return
-        rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active, LearnTopic.code.in_(ok or {"-"})))).scalars()}
-        for c, t in rows.items():
-            t.content = {**(t.content or {}), "video": ok[c], "own": sorted({*((t.content or {}).get("own") or []), "video"})}
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active, LearnTopic.code.in_({c.split(":")[0] for c in ok} or {"-"})))).scalars()}
+        for c, v in ok.items():
+            code, _, n = c.partition(":")
+            if code in rows:
+                rows[code].content = set_video(rows[code].content or {}, int(n or 1), v)
         if rows:
             await S.audit(s, st, "kontent", mavzu=", ".join(sorted(rows))[:300], qism="video")
         await s.commit()
-    bad += [f"{c}: bunday mavzu yo'q" for c in ok if c not in rows]
+    bad += [f"{c}: bunday mavzu yo'q" for c in ok if c.split(":")[0] not in rows]
     await m.answer((f"✅ {len(rows)} ta mavzuga video qo'yildi." if rows else "Video havolasi topilmadi.")
                    + ("\n\nTushunmadim:\n" + "\n".join("• " + escape(x) for x in bad[:10]) + "\n\nHar qator: <code>m2-87 https://youtu.be/…</code>" if bad else ""))
 
@@ -287,7 +291,7 @@ async def _card(s, code: str) -> tuple[str, IM | None]:
         rows.append([IB(text="↩️ Oldingi holatga qaytarish", callback_data=f"lkm:back:{code}")])
     has = lambda k: "bor" if c.get(k) else "yo'q"                                       # noqa: E731
     return (f"<code>{code}</code> <b>{escape(t.title)}</b>\nDars: {len(c.get('lesson') or [])} ekran\nMisol: {len(c.get('examples') or [])}\nSavol: {n}\n"
-            f"Video: {'bor' if c.get('video') or c.get('tgv') else has('video')}\nPDF: {has('pdf')}"), IM(inline_keyboard=rows) if rows else None
+            f"Video: {len(_videos(t)) or ('bor' if c.get('tgv') else "yo'q")}\nPDF: {has('pdf')}"), IM(inline_keyboard=rows) if rows else None
 
 
 @router.callback_query(F.data.startswith("lkm:"))

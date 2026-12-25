@@ -1,6 +1,6 @@
 """O'quv yo'li: sof hisob-kitoblar va mavzular tuzilmasi.
 
-Mavzu foizi: tushuntirish 20, yechilgan misol 20, mashq 20, mavzu testi 40. Test 70% dan o'tsa mavzu tugaydi va
+Mavzu foizi: video dars 20, yechilgan misol 20, vazifa 20, chiqish testi 40. Test 70% dan o'tsa mavzu tugaydi va
 keyingisi ochiladi; istagan odam «baribir ochish» bilan oldinga o'ta oladi."""
 from __future__ import annotations
 
@@ -15,7 +15,14 @@ TRACKS = {"m1": ("Matematika 1", "Kichik sinflar uchun"),
           "gm": ("Geometriya", "Planimetriya va stereometriya"),
           "fz": ("Fizika", "Mavzulashgan, Milliy sertifikat"),
           "bi": ("Biologiya", "Mavzulashgan, Milliy sertifikat")}
-N_TOPIC, N_SECTION, N_LEVEL, N_SAMPLE, N_FULL, MIN_LEVEL = 10, 20, 10, 5, 45, 5
+N_LEVEL, N_SAMPLE, N_FULL, MIN_LEVEL = 10, 5, 45, 5
+# --- mavzu tartibi: sozlanadigan sonlar shu yerda ---
+N_TASK, N_EXIT, MIN_EXIT = 10, 15, 10       # vazifa va chiqish testi savollari; kamida shuncha savol bo'lsa test ochiladi
+SPLIT_FROM = 25                             # qismga ajratilmagan bankda shuncha savol bo'lsa, vazifa va test savollari boshqa-boshqa
+N_SECTION, N_BACK, MIN_SECTION = 30, 6, 20  # bo'lim nazorati: jami, shundan oldingi bo'limlardan, ochilishi uchun kamida
+REVIEW = (1, 3, 7, 21, 45)                  # takrorlash oralig'i, kun
+REVIEW_TOPICS, REVIEW_EACH = 6, 2           # bir takrorlashda ko'pi bilan nechta mavzu, har biridan nechta savol
+QUIZ_TRIES = 2                              # videodagi savolga shuncha xatodan keyin tushuntirish ochiladi
 MIX = {"oson": .5, "orta": .3, "qiyin": .2}
 
 
@@ -69,6 +76,34 @@ def spread(rows: list, n: int, seen: set[int], rnd: random.Random | None = None)
     take(pool, n - len(out))
     order = {"oson": 0, "orta": 1, "qiyin": 2}
     return sorted(out, key=lambda q: order.get(q.level, 1))
+
+
+def sizes(n0: int, nv: int, nx: int) -> tuple[int, int]:
+    """(vazifa, chiqish testi) savollari soni. n0 — ajratilmagan, nv — vazifa, nx — chiqish savollari."""
+    task = nv or (N_TASK if n0 >= N_TASK else 0)
+    pool = nx or (n0 - N_TASK if not nv and n0 >= SPLIT_FROM else n0)
+    return task, min(N_EXIT, pool) if pool >= MIN_EXIT else 0
+
+
+def split(rows: list) -> tuple[list, list]:
+    """Mavzu savollari → (vazifa, chiqish testi banki). Ajratilmagan bank doim bir xil bo'linadi: vazifadagi savol testda chiqmaydi."""
+    v, x = [q for q in rows if q.part == "vazifa"], [q for q in rows if q.part == "chiqish"]
+    rest = [q for q in rows if q.part not in ("vazifa", "chiqish")]
+    if not v and len(rest) >= N_TASK:
+        order = {"oson": 0, "orta": 1, "qiyin": 2}
+        by = sorted(rest, key=lambda q: (order.get(q.level, 1), q.id))
+        v = [by[int(i * len(by) / N_TASK)] for i in range(N_TASK)]
+        if len(rest) >= SPLIT_FROM:
+            rest = [q for q in rest if q not in v]
+    return v, x or rest
+
+
+def review_next(stage: int, ok: bool) -> tuple[int, int | None]:
+    """Takrorlash natijasi → (yangi bosqich, necha kundan keyin; None — takrorlash tugadi). Xatoda bir bosqich orqaga va ertaga yana."""
+    if not ok:
+        return max(0, stage - 1), 1
+    stage += 1
+    return stage, REVIEW[stage] if stage < len(REVIEW) else None
 
 
 def perm(n: int, rnd: random.Random | None = None) -> list[int]:

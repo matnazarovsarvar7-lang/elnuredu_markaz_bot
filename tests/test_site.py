@@ -1,11 +1,12 @@
 """Ochiq veb-sayt: sahifalar, kirish (raqamni botda tasdiqlash), o'quv yo'li, ariza, sertifikat."""
 import re
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -172,14 +173,13 @@ async def test_learning_path(env):
         _, r = await post(c, "run/start", kind="mashq", ref="m2-104")
         assert len(r["qs"]) == 10 and all("a" not in q and "s" not in q for q in r["qs"])
         a = await right(env.db, r["run"], None, 0)
-        _, x = await post(c, "run/answer", run=r["run"], i=0, a=(a + 1) % 4)
-        assert x["a"] == a and x["m"] == (a + 1) % 4 and x["s"]
-        _, x = await post(c, "run/answer", run=r["run"], i=0, a=a)
-        assert x["m"] == (a + 1) % 4                                         # mashqda birinchi javob qoladi
+        assert set((await post(c, "run/answer", run=r["run"], i=0, a=(a + 1) % 4))[1]) == {"ok"}   # vazifa: kalit topshirilguncha yopiq
         assert (await post(other, "run/answer", run=r["run"], i=1, a=0))[0] == 400
         assert (await post(c, "run/start", kind="mashq", ref="m2-104"))[1]["run"] == r["run"]   # davom etadi
-        assert (await post(c, "me"))[1]["prog"]["m2-104"] == [1, 0, .1, 0]
-        assert len((await post(c, "topic", code="m2-104"))[1]["mistakes"]) == 1
+        await post(c, "run/finish", run=r["run"])
+        _, res = await post(c, "run/result", run=r["run"])
+        assert res["items"][0]["m"] == (a + 1) % 4 and res["items"][0]["a"] == a and res["items"][0]["s"]
+        assert (await post(c, "me"))[1]["prog"]["m2-104"] == [1, 0, 1, 0]
         assert "mistakes" not in (await post(other, "topic", code="m2-104"))[1]
         t = await solve(c, env, "test", "m2-104", 6)
         assert (await post(other, "run/result", run=t["run"]))[0] == 400
@@ -188,15 +188,146 @@ async def test_learning_path(env):
         t2 = await solve(c, env, "test", "m2-104", 8)
         _, res = await post(c, "run/result", run=t2["run"])
         assert res["p"] == 80 and sum(q["m"] == q["a"] for q in res["items"]) == 8
-        async with env.db() as s:
-            s.add_all([LearnQuestion(topic="m2-105", level="oson", sub="", text=f"savol {i}", options=["1", "2", "3", "4"], answer=0, solution="") for i in range(10)])
-            await s.commit()
-            sec = "m2:%d" % (await s.execute(select(LearnTopic.sec_n).where(LearnTopic.code == "m2-104"))).scalar()
-        await solve(c, env, "nazorat", sec, 15)
-        _, m = await post(c, "me")
-        assert m["prog"]["m2-104"][3] == 80 and m["secs"] == {sec: 75}
-        assert m["week"]["topics"] == 1 and m["week"]["n"] == 41 and len(m["hist"]) == 3
+        assert (await post(c, "me"))[1]["prog"]["m2-104"][3] == 80
         assert (await post(other, "me"))[1]["prog"] == {}
+
+
+def _bq(topic, i, part=None):
+    return LearnQuestion(topic=topic, level="oson", sub="", text=f"{topic} {part} {i}", options=["1", "2", "3", "4"], answer=0, solution="", part=part)
+
+
+async def test_exit_test_differs_from_task(env):
+    async with env.db() as s:
+        s.add_all([_bq("m2-07", i) for i in range(30)] + [_bq("m2-08", i, "vazifa") for i in range(12)] + [_bq("m2-08", i, "chiqish") for i in range(20)])
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        for code, nv in (("m2-07", 10), ("m2-08", 12)):
+            _, v = await post(c, "run/start", kind="mashq", ref=code)
+            _, x = await post(c, "run/start", kind="test", ref=code)
+            _, m = await post(c, "me")
+            row = next(t for s in m["tracks"]["m2"]["sec"] for t in s["topics"] if t["c"] == code)
+            assert (len(v["qs"]), len(x["qs"])) == (nv, 15) == (row["v"], row["x"])
+            async with env.db() as s:
+                a, b = [(await s.execute(select(LearnRun).where(LearnRun.token == r["run"]))).scalar_one().qids for r in (v, x)]
+            assert not set(a) & set(b)
+
+
+async def test_section_exam_repeats_old_sections(env):
+    async with env.db() as s:
+        ts = (await s.execute(select(LearnTopic).where(LearnTopic.track == "fz", LearnTopic.active).order_by(LearnTopic.pos))).scalars().all()
+        one, two = [next(t for t in ts if t.sec_n == n) for n in (1, 2)]
+        await s.execute(delete(LearnQuestion).where(LearnQuestion.topic.like("fz-%")))
+        s.add_all([_bq(t.code, i) for t in (one, two) for i in range(40)])
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        for n, old in ((1, 30), (2, 6)):
+            r = await solve(c, env, "nazorat", f"fz:{n}", 21)
+            async with env.db() as s:
+                ids = (await s.execute(select(LearnRun).where(LearnRun.token == r["run"]))).scalar_one().qids
+                got = [(await s.get(LearnQuestion, i)).topic for i in ids]
+            assert len(got) == 30 and got.count(one.code) == old
+        _, m = await post(c, "me")
+        assert m["secs"] == {"fz:1": 70, "fz:2": 70} and [s["nz"] for s in m["tracks"]["fz"]["sec"][:3]] == [30, 30, 0]
+
+
+async def test_review_schedule(env):
+    async def prog():
+        async with env.db() as s:
+            return (await s.execute(select(LearnProgress).where(LearnProgress.topic == "m2-104"))).scalar_one()
+
+    async def move():                                                # takrorlash kuni keldi
+        async with env.db() as s:
+            (await s.execute(select(LearnProgress).where(LearnProgress.topic == "m2-104"))).scalar_one().rev_due = date.today()
+            await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        await solve(c, env, "test", "m2-104", 6)
+        assert (await prog()).rev_due is None                            # o'tmagan mavzu takrorlanmaydi
+        await solve(c, env, "test", "m2-104", 8)
+        assert (await prog()).rev_due == date.today() + timedelta(days=1)
+        assert (await post(c, "run/start", kind="takror", ref=""))[1]["empty"]
+        await move()
+        assert (await post(c, "me"))[1]["review"]["n"] == 2
+        for hit, stage, days in ((2, 1, 3), (2, 2, 7), (0, 1, 1), (2, 2, 7), (2, 3, 21), (2, 4, 45)):
+            await move()
+            await solve(c, env, "takror", "", hit)
+            p = await prog()
+            assert (p.rev_stage, p.rev_due) == (stage, date.today() + timedelta(days=days))
+        await move()
+        await solve(c, env, "takror", "", 2)
+        assert (await prog()).rev_due is None                            # beshinchisidan keyin tugadi
+        assert (await post(c, "me"))[1]["review"]["topics"] == 0
+
+
+async def test_video_quiz(env):
+    txt = """#MAVZU m2-07
+video: %s
+#DARS
+sarlavha: a
+matn: b
+#VIDEOSAVOL
+vaqt: 2:35
+savol: ikkinchi
+A) x
+B) y
+C) z
+javob: C
+yechim: chunki z
+#VIDEOSAVOL
+vaqt: 0:40
+savol: birinchi
+A) x
+B) y
+javob: A
+#OXIRI
+"""
+    p = LF.finish(LF.parse_text(txt % "https://cdn.example.uz/dars.mp4"))
+    assert not p.topics['m2-07'].errors and [q["t"] for q in p.topics['m2-07'].quiz] == [40, 155]
+    assert LF.finish(LF.parse_text((txt % "").replace("0:40", "2:35"))).topics['m2-07'].errors
+    assert LF.finish(LF.parse_text((txt % "").replace("0:40", "birozdan keyin"))).topics['m2-07'].errors
+    x = LF.finish(LF.parse_text((txt % "").replace("vaqt: 0:40", "vaqt:"))).topics["m2-07"]      # vaqti keyin qo'yiladi
+    assert not x.errors and x.warnings and x.quiz[-1]["t"] is None
+    async with env.db() as s:
+        await learn_files.save(s, p, {})
+        await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        _, t = await post(c, "topic", code="m2-07")
+        assert [set(q) for q in t["videos"][0]["quiz"]] == [{"t", "q", "o"}] * 2         # kalit sahifaga berilmaydi
+        assert (await post(c, "quiz", code="m2-07", i=1, a=0, n=1))[1] == {"ok": True, "right": False}
+        assert (await post(c, "quiz", code="m2-07", i=1, a=1, n=2))[1] == {"ok": True, "right": False, "a": 2, "s": "chunki z"}
+        assert (await post(c, "quiz", code="m2-07", i=0, a=0, n=1))[1]["right"]
+        for bad in (dict(i=5, a=0, n=1), dict(i=0, a="0", n=1), dict(i=-1, a=0, n=1)):
+            assert (await post(c, "quiz", code="m2-07", **bad))[0] == 400
+
+
+async def test_many_videos(env):
+    q = "#VIDEOSAVOL\nvaqt: %s\nsavol: %s\nA) x\nB) y\njavob: B\n"
+    head = "#MAVZU m2-07\n#DARS\nsarlavha: a\nmatn: b\n"
+    vids = lambda one, two: f"#VIDEO\nnomi: Bir\nhavola: {one}\n" + q % ("1:00", "s1") + f"#VIDEO\nnomi: Ikki\nhavola: {two}\n" + q % ("", "s2") + q % ("0:30", "s3")
+    pack = lambda txt: LF.finish(LF.parse_text(txt + "#OXIRI\n"))
+    p = pack(head + vids("", "https://youtu.be/abcdefghijk"))
+    assert not p.topics["m2-07"].errors and [len(v["quiz"]) for v in p.topics["m2-07"].videos] == [1, 2]
+    assert pack(head + q % ("1:00", "s") + vids("", "")).topics["m2-07"].errors                    # egasiz savol
+    async def put(p, repo):
+        async with env.db() as s:
+            await learn_files.save(s, p, {}, repo=repo)
+            await s.commit()
+    async with TestClient(TestServer(env.app)) as c:
+        await put(pack(head + vids("", "")), True)
+        assert (await post(c, "topic", code="m2-07"))[1]["videos"] == []                      # havolasiz video ko'rinmaydi
+        async with env.db() as s:                                                             # havola botdan qo'yildi
+            t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-07"))).scalar_one()
+            t.content = learn_files.set_video(t.content, 2, "ABCDEFGHIJK")
+            await s.commit()
+        await put(pack(head + vids("https://youtu.be/abcdefghijk", "")), True)                # yangilangan fayl uni o'chirmaydi
+        _, t = await post(c, "topic", code="m2-07")
+        assert [(v["h"], v["v"], [x["q"] for x in v["quiz"]]) for v in t["videos"]] == [("Bir", "abcdefghijk", ["s1"]), ("Ikki", "ABCDEFGHIJK", ["s3"])]
+        assert (await post(c, "quiz", code="m2-07", v=1, i=0, a=1, n=1))[1]["right"]
+        assert (await post(c, "quiz", code="m2-07", v=2, i=0, a=1, n=1))[0] == 400
+    assert LF.links("m2-07 2 https://youtu.be/abcdefghijk")[0] == {"m2-07:2": "abcdefghijk"}
+    assert learn_files.set_video({"video": "a"}, 2, "b")["videos"] == [{"h": "", "v": "a", "quiz": []}, {"h": "", "v": "b", "quiz": []}]
 
 
 async def test_test_kind_hides_key_until_finish(env):
@@ -375,7 +506,7 @@ async def test_bulk_load(env):
     env.app["bot"] = bot
     async with TestClient(TestServer(env.app)) as c:
         _, r = await post(c, "topic", code="fz-990")
-        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vfz-990" and "vid" not in str(r["video"])
+        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vfz-990" and "vid" not in str(r["videos"])
         assert r["pdf"] == "/s/pdf/fz-990"
         g = await c.get("/s/pdf/fz-990")
         assert g.status == 200 and g.content_type == "application/pdf" and (await g.read()).startswith(b"%PDF")

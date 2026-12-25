@@ -8,7 +8,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 
 from app.db.models import LearnQuestion, LearnTest, LearnTopic, Setting
 from app.db.session import Session
@@ -18,7 +18,7 @@ from app.logic import learnfile as LF
 
 log = logging.getLogger(__name__)
 DIR = Path(__file__).parent / "content" / "mavzu"
-PARTS = ("goals", "video", "lesson", "examples")
+PARTS = ("goals", "video", "quiz", "videos", "lesson", "examples")
 
 
 async def _get(s, key: str) -> dict:
@@ -57,15 +57,23 @@ async def save(s, p: LF.Pack, pdf_ids: dict[str, str], repo: bool = False) -> di
         if repo:
             new = {k: v for k, v in new.items() if k not in own}
             qs = [] if "q" in own else qs
+            for a, b in zip(new.get("videos") or [], c.get("videos") or []):
+                a["v"] = a["v"] or b["v"]                          # botdan qo'yilgan havola faylda bo'sh bo'lsa ham qoladi
         if new or qs:
             await _put(s, f"learn:bak:{x.code}", await _state(s, t))
+        if new.get("video"):
+            c.pop("videos", None)
         c |= new
         if not repo:
             c["own"] = sorted(own | set(new) | ({"q"} if qs else set()))
         t.content = c
         t.title = x.title if x.title and not repo else t.title
         if qs:
-            await s.execute(update(LearnQuestion).where(LearnQuestion.topic == x.code).values(active=False))
+            got = {q["part"] for q in qs}                         # faqat vazifa yoki faqat chiqish berilsa, ikkinchisi o'z joyida qoladi
+            old = update(LearnQuestion).where(LearnQuestion.topic == x.code)
+            if None not in got:
+                old = old.where(or_(LearnQuestion.part.is_(None), LearnQuestion.part.in_(got)))
+            await s.execute(old.values(active=False))
             s.add_all([LearnQuestion(topic=x.code, **q) for q in qs])
             nq += len(qs)
     nt, mine = 0, await _get(s, "learn:own")
@@ -97,10 +105,23 @@ async def save(s, p: LF.Pack, pdf_ids: dict[str, str], repo: bool = False) -> di
     return {"topics": len(p.good), "q": nq, "tests": nt, "pdf": len(pdf_ids)}
 
 
+def set_video(c: dict, n: int, v: str) -> dict:
+    """Botdan yuborilgan havola: mavzuning n-videosiga qo'yiladi."""
+    vs = [dict(x) for x in c.get("videos") or []]
+    if not vs and n == 1:
+        return {**c, "video": v, "own": sorted({*(c.get("own") or []), "video"})}
+    if not vs and c.get("video"):
+        vs = [{"h": "", "v": c["video"], "quiz": c.get("quiz") or []}]
+    while len(vs) < n:
+        vs.append({"h": "", "v": "", "quiz": []})
+    vs[n - 1]["v"] = v
+    return {**c, "videos": vs}
+
+
 async def remove(s, t: LearnTopic) -> None:
     """Dars matni, misol va savollarni saytdan oladi (video va PDF qoladi). Repodagi o'sha fayl qayta qo'yilmaydi, yangilangani qo'yiladi."""
     await _put(s, f"learn:bak:{t.code}", await _state(s, t))
-    t.content = {k: v for k, v in (t.content or {}).items() if k in ("video", "tgv", "pdf")}
+    t.content = {k: v for k, v in (t.content or {}).items() if k in ("video", "quiz", "videos", "tgv", "pdf")}
     await s.execute(update(LearnQuestion).where(LearnQuestion.topic == t.code).values(active=False))
 
 

@@ -4,9 +4,14 @@ Bitta faylda istalgancha bo'lim bo'ladi. Bo'lim «#NOM» qatoridan boshlanadi, i
 qatorlar ham shu kalitga tegishli). Mavzuda qaysi qism berilsa, o'sha qism to'liq almashadi, qolgani o'zgarmaydi.
 
 #MAVZU m2-87      nomi, maqsad (A; B; C), video (YouTube)
+#VIDEO            nomi, havola — mavzuda bir nechta video bo'lsa, har biri alohida; #VIDEOSAVOL o'zidan oldingi videoga tegishli
+                  (havola yoki vaqt hali yo'q bo'lsa bo'sh qoldiriladi, saytda ko'rinmaydi)
 #DARS             sarlavha, matn, formula (har qatorda bitta), izoh, chizma (<svg>…</svg>)   — bitta ekran
 #MISOL            shart, savol, qadam (Nomi | ifoda; bir necha marta), tekshiruv
-#SAVOL            qiyinlik, kichik, savol, chizma, A)…E), javob, yechim, namuna (ha)
+#VIDEOSAVOL       vaqt (2:35), savol, A)…E), javob, yechim — video shu joyda to'xtab, savol beradi
+#VAZIFA           #SAVOL bilan bir xil: darsdan keyingi vazifa savollari
+#CHIQISH          #SAVOL bilan bir xil: chiqish testi banki
+#SAVOL            qaysi qismga tegishli bo'lsa ham bo'ladi, sayt o'zi ajratadi: qiyinlik, kichik, savol, chizma, A)…E), javob, yechim, namuna (ha)
 #NAZORAT m2-87    bo'lim nazorati (kod — shu bo'limning istalgan mavzusi): vaqt, savollar (nechtasi beriladi), holat (yopiq)
 #IMTIHON m2 1     sinov imtihoni (yo'l va tartib raqami): nomi, vaqt, savollar, izoh, holat (yopiq)
                   Ikkalasidan keyin #SAVOL lar keladi, «mavzu: m2-01» qatori savolni mavzuga bog'laydi
@@ -25,12 +30,15 @@ from dataclasses import dataclass, field
 from app.logic.learn import TRACKS
 
 CODE = re.compile(r"^(m1|m2|gm|fz|bi)-\d{2,3}$")
-KEYS = {"MAVZU": ("nomi", "maqsad", "video"), "DARS": ("sarlavha", "matn", "formula", "izoh", "chizma"),
+KEYS = {"MAVZU": ("nomi", "maqsad", "video"), "VIDEO": ("nomi", "havola"), "DARS": ("sarlavha", "matn", "formula", "izoh", "chizma"),
         "MISOL": ("shart", "savol", "qadam", "tekshiruv"),
         "SAVOL": ("id", "variant", "manba", "mavzu", "qiyinlik", "kichik", "savol", "chizma", "javob", "yechim", "namuna"),
+        "VIDEOSAVOL": ("vaqt", "savol", "javob", "yechim"),
         "NAZORAT": ("vaqt", "savollar", "holat"), "IMTIHON": ("nomi", "vaqt", "savollar", "izoh", "holat"),
         "MARKAZ": ("haqida", "manzil", "xarita", "telefon", "vaqt", "telegram"), "USTOZ": ("ism", "fan", "matn"),
         "KURS": ("nomi", "kimga", "kunlar", "narx")}
+KEYS["VAZIFA"] = KEYS["CHIQISH"] = KEYS["SAVOL"]
+ASK = ("SAVOL", "VAZIFA", "CHIQISH", "VIDEOSAVOL")
 LEVELS = {"oson": "oson", "orta": "orta", "o'rta": "orta", "qiyin": "qiyin"}
 MAX_TXT, MAX_ZIP, MAX_FILES = 5 * 2 ** 20, 80 * 2 ** 20, 400
 
@@ -43,6 +51,8 @@ class TopicPart:
     video: str = ""
     lesson: list = field(default_factory=list)
     examples: list = field(default_factory=list)
+    quiz: list = field(default_factory=list)
+    videos: list = field(default_factory=list)                      # [{h, v, quiz}] — #VIDEO bo'limlari
     questions: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
@@ -111,7 +121,7 @@ def fields(kind: str, lines: list[str]) -> tuple[dict, dict]:
                 out["chizma"], svg, cur = "\n".join(svg).strip(), None, None
             continue
         m = re.match(rf"^\s*({keys})\s*:\s*(.*)$", ln, re.I)
-        o = re.match(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$", ln) if kind == "SAVOL" and "savol" in out and cur != "yechim" else None
+        o = re.match(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$", ln) if kind in ASK and "savol" in out and cur != "yechim" else None
         if m:
             cur, val = m.group(1).lower(), m.group(2).strip()
             if cur == "chizma":
@@ -203,6 +213,30 @@ def _savol(f, o, bad) -> dict:
     return {"level": lv or "oson", "link": link, "sub": " ".join((f.get("kichik") or ("" if link else f.get("mavzu")) or "").split())[:120], "text": f.get("savol", ""),
             "options": vals, "answer": letters.find(ans), "solution": f.get("yechim", ""), "figure": _fig(f, bad) or None,
             "sample": f.get("namuna", "").strip().lower() in ("ha", "1", "true")}
+
+
+def _link(x: str) -> str:
+    x = x.strip()
+    return youtube(x) or (x if re.match(r"^https://[^\s\"'<>]+\.(mp4|webm)$", x) else "")
+
+
+def _quiz(f, o, bad) -> dict:
+    raw = f.get("vaqt", "").strip()
+    t = [int(x) for x in re.findall(r"\d+", raw)]
+    if raw and not re.match(r"^\d+(:\d{1,2}){0,2}$", raw):
+        bad.append("«vaqt» 2:35 ko'rinishida bo'lsin")
+    letters = "".join(sorted(o))
+    if not f.get("savol"):
+        bad.append("savol matni yo'q")
+    if letters not in ("AB", "ABC", "ABCD", "ABCDE") or len(set(o.values())) < len(o):
+        bad.append("2-5 ta turli javob bo'lsin")
+    ans = f.get("javob", "").strip().upper()[:1]
+    if not ans or ans not in letters:
+        bad.append("«javob» harfi noto'g'ri")
+    sec = 0
+    for x in t[:3]:
+        sec = sec * 60 + x
+    return {"t": sec if raw else None, "q": f.get("savol", ""), "o": [o[x] for x in letters], "a": letters.find(ans), "s": f.get("yechim", "")}
 
 
 def _order(track: str, lines: list[str], p: Pack) -> None:
@@ -312,9 +346,9 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
             if "maqsad" in f:
                 cur.goals = [x.strip()[:120] for x in re.split(r"[;\n]", f["maqsad"]) if x.strip()]
             if f.get("video"):
-                cur.video = youtube(f["video"])
+                cur.video = _link(f["video"])
                 if not cur.video:
-                    cur.errors.append("video YouTube havolasi emas")
+                    cur.errors.append("video YouTube yoki https://….mp4 havolasi bo'lsin")
             continue
         if skip:
             continue
@@ -323,19 +357,27 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
             continue
         n = num[(cur.code, kind)] = num.get((cur.code, kind), 0) + 1
         bad: list[str] = []
-        if isinstance(cur, TestPart) and kind != "SAVOL":
+        if isinstance(cur, TestPart) and kind not in ("SAVOL",):
             cur.errors.append(f"#{kind} faqat #MAVZU ichida bo'ladi")
             continue
         if kind == "DARS":
             cur.lesson.append(_dars(f, bad))
         elif kind == "MISOL":
             cur.examples.append(_misol(f, bad))
+        elif kind == "VIDEO":
+            v = _link(f.get("havola", ""))
+            if f.get("havola") and not v:
+                bad.append("havola YouTube yoki https://….mp4 bo'lsin")
+            cur.videos.append({"h": f.get("nomi", "")[:120], "v": v, "quiz": []})
+        elif kind == "VIDEOSAVOL":
+            (cur.videos[-1]["quiz"] if cur.videos else cur.quiz).append(_quiz(f, o, bad))
         else:
-            cur.questions.append(_savol(f, o, bad))
+            cur.questions.append({**_savol(f, o, bad), "part": kind.lower() if kind != "SAVOL" else None})
         _math([v if isinstance(v, str) else "\n".join(v) for k, v in f.items() if k not in ("chizma", "qadam")]
               + [x.split("|", 1)[-1] for x in f.get("qadam", [])] + list(o.values()), bad)
         if bad:
-            cur.errors.append(f"{n}-{'dars' if kind == 'DARS' else 'misol' if kind == 'MISOL' else 'savol'}: " + "; ".join(bad))
+            name = {"VIDEOSAVOL": "video savoli", "CHIQISH": "chiqish savoli"}.get(kind, kind.lower())
+            cur.errors.append(f"{n}-{name}: " + "; ".join(bad))
     return p
 
 
@@ -360,12 +402,31 @@ def finish(p: Pack) -> Pack:
             if no:
                 t.warnings.append(f"{no} ta savolda «mavzu» kodi yo'q, tahlilga kirmaydi")
         if qs:
-            if len(qs) < 20 and isinstance(t, TopicPart):
-                t.warnings.append(f"{len(qs)} ta savol: " + ("mashq va test ochilmaydi, kamida 10 ta kerak" if len(qs) < 10 else "mashq va testda savollar takrorlanadi"))
+            nx = sum(q["part"] == "chiqish" for q in qs)
+            if isinstance(t, TopicPart) and any(q["part"] for q in qs):
+                if nx and nx < 10:
+                    t.warnings.append(f"chiqish testida {nx} ta savol: test ochilmaydi, kamida 10 ta kerak")
+                elif nx and nx < 30:
+                    t.warnings.append(f"chiqish testida {nx} ta savol: qayta urinishda bir qismi takrorlanadi, 30 ta bo'lsa yaxshi")
+            elif len(qs) < 20 and isinstance(t, TopicPart):
+                t.warnings.append(f"{len(qs)} ta savol: " + ("vazifa va chiqish testi ochilmaydi, kamida 10 ta kerak" if len(qs) < 10 else "vazifa va chiqish testida savollar takrorlanadi"))
             no = sum(not q["solution"] for q in qs)
             if no:
                 t.warnings.append(f"{no} ta savolda yechim yo'q")
-        if isinstance(t, TopicPart) and not (t.title or t.goals is not None or t.video or t.lesson or t.examples or qs or t.errors):
+        if isinstance(t, TopicPart):
+            if t.videos and (t.video or t.quiz):
+                t.errors.append("#VIDEO bo'lsa, #MAVZU dagi «video» bo'sh qolsin va hamma #VIDEOSAVOL #VIDEO dan keyin tursin")
+            for qz in [t.quiz, *(x["quiz"] for x in t.videos)]:
+                qz.sort(key=lambda x: (x["t"] is None, x["t"] or 0))
+                at = [x["t"] for x in qz if x["t"] is not None]
+                if len(set(at)) < len(at):
+                    t.errors.append("ikkita video savoli bir vaqtda turibdi")
+                if len(at) < len(qz):
+                    t.warnings.append(f"{len(qz) - len(at)} ta video savolida vaqt yo'q, saytda hali chiqmaydi")
+            no = sum(not x["v"] for x in t.videos)
+            if no:
+                t.warnings.append(f"{no} ta videoda havola yo'q, saytda hali chiqmaydi")
+        if isinstance(t, TopicPart) and not (t.title or t.goals is not None or t.video or t.quiz or t.videos or t.lesson or t.examples or qs or t.errors):
             t.errors.append("ichi bo'sh")
     return p
 
@@ -433,7 +494,7 @@ def read(name: str, data: bytes) -> Pack:
 
 
 def links(text: str) -> tuple[dict[str, str], list[str]]:
-    """Xabardagi «m2-87 https://youtu.be/…» qatorlari → ({kod: video id}, xato qatorlar)."""
+    """Xabardagi «m2-87 https://youtu.be/…» qatorlari → ({kod: video id}, xato qatorlar). «m2-87 2 https…» — 2-video, kaliti m2-87:2."""
     ok, bad = {}, []
     for ln in norm(text).split("\n"):
         w = ln.split()
@@ -441,7 +502,8 @@ def links(text: str) -> tuple[dict[str, str], list[str]]:
             continue
         c, v = w[0].lower().strip(":-|"), next((youtube(x) for x in w[1:] if youtube(x)), "")
         if CODE.match(c) and v:
-            ok[c] = v
+            n = int(w[1]) if len(w) > 2 and re.match(r"^[1-9]$", w[1]) else 1
+            ok[c if n == 1 else f"{c}:{n}"] = v
         else:
             bad.append(ln.strip()[:60])
     return ok, bad
@@ -486,6 +548,14 @@ nomi: Natural sonlar va ular ustida amallar
 maqsad: Sonning xonalari; Amallar tartibi; Bo'linish belgilari
 video:
 
+#VIDEOSAVOL
+vaqt: 2:35
+savol: 2 + 3 · 4 da qaysi amal birinchi bajariladi?
+A) Qo'shish
+B) Ko'paytirish
+javob: B
+yechim: Qavs bo'lmasa, ko'paytirish qo'shishdan oldin bajariladi.
+
 #DARS
 sarlavha: Amallar tartibi
 matn: Avval qavs ichi, keyin ko'paytirish va bo'lish, oxirida qo'shish va ayirish bajariladi.
@@ -501,7 +571,7 @@ qadam: Bo'lish | 48 : 8 = 6
 qadam: Javob | 6 · 3 = 18
 tekshiruv: 18 : 3 · 8 = 48
 
-#SAVOL
+#VAZIFA
 qiyinlik: oson
 kichik: Amallar tartibi
 savol: 20 − 2 · 6 ni hisoblang.
@@ -511,6 +581,17 @@ C) 14
 D) 108
 javob: A
 yechim: Avval ko'paytirish: 2 · 6 = 12. Keyin 20 − 12 = 8.
+
+#CHIQISH
+qiyinlik: oson
+kichik: Amallar tartibi
+savol: 30 − 18 : 6 ni hisoblang.
+A) 2
+B) 12
+C) 24
+D) 27
+javob: D
+yechim: Avval bo'lish: 18 : 6 = 3. Keyin 30 − 3 = 27.
 
 #OXIRI
 """
