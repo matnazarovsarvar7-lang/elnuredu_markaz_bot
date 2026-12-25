@@ -89,12 +89,13 @@
     "n_q": 45,
     "minutes": 150,
     "start": "05.12 10:00",
-    "pay": false,
+    "pay": true,
     "cd": {
      "days": 3,
      "hours": 14,
      "minutes": 20
-    }
+    },
+    "chek": false
    },
    "last": {
     "z": 3,
@@ -333,7 +334,35 @@
      "source": "VM 572-son qarori, Nizom (lex.uz). Qoidalar o'zgargan bo'lishi mumkin — ariza berishdan oldin lex.uz va davlat xizmatlari portalida tekshiring."
     }
    },
-   "stage": null
+   "stage": null,
+   "center": {
+    "markaz": {
+     "haqida": "Namuna matn: markaz haqida ikki-uch gap.",
+     "manzil": "Namuna shahri, Namuna ko'chasi, 1-uy",
+     "xarita": "https://maps.example/x",
+     "vaqt": "Dushanba–shanba, 08:00–19:00",
+     "telefon": "+998 00 000 00 00, +998 00 000 00 01",
+     "telegram": "@namuna"
+    },
+    "kurs": [
+     {
+      "nomi": "Matematika",
+      "kimga": "9–11-sinf",
+      "kunlar": "Du/Chor/Ju 15:00",
+      "narx": "kelishiladi"
+     },
+     {
+      "nomi": "Fizika"
+     }
+    ],
+    "ustoz": [
+     {
+      "ism": "Namuna Ustoz",
+      "fan": "Matematika",
+      "matn": "10 yil tajriba"
+     }
+    ]
+   }
   },
   "open": {
    "ok": true,
@@ -422,6 +451,8 @@
   "results": "go('results')",
   "profile": "go('profile')",
   "goal": "startGoal(true)",
-  "att": "go('att')"
+  "att": "go('att')",
+  "center": "openCen()",
+  "profil": "HS=true;go('profile')"
  }
 }

@@ -413,7 +413,7 @@ document.addEventListener('click', async (e) => {
   if ('newlead' in d) { sent = false; return route(); }
   if ('again' in d) { t.disabled = true; if (!Object.keys(TRACKS).length) return boot(); return route(); }
   if ('out' in d || 'outall' in d) { try { await api('logout', {all: 'outall' in d}); for (const k in TC) delete TC[k]; await refresh(); go('bosh'); } catch (x) { sorry(x); } return; }
-  if ('wipe' in d) return ask("Ma'lumotlaringiz o'chirilsinmi?", "Profil, maqsad va o'quv yo'lidagi natijalar o'chadi. Buni qaytarib bo'lmaydi. Rasmiy imtihon natijalari markazda qoladi.", [["O'chirish", async () => { try { await api('erase'); await refresh(); go('bosh'); } catch (x) { sorry(x); } }], ['Bekor qilish', null, 'o']]);
+  if ('wipe' in d) return ask("Ma'lumotlaringiz o'chirilsinmi?", "Profil, maqsad, rasm, o'quv yo'lidagi natijalar, Nur va kurs arizasidagi ism-raqam o'chadi. Buni qaytarib bo'lmaydi. Rasmiy imtihon natijalari, sertifikat va to'lov yozuvlari markazda qoladi.", [["O'chirish", async () => { try { await api('erase'); await refresh(); go('bosh'); } catch (x) { sorry(x); } }], ['Bekor qilish', null, 'o']]);
 });
 function grab() { F.name = $('#f-name')?.value; F.tel = $('#f-tel')?.value; F.ok = $('#f-ok')?.checked; }
 document.addEventListener('submit', async (e) => { e.preventDefault(); const b = e.target.querySelector('.btn');
@@ -424,8 +424,8 @@ document.addEventListener('change', async (e) => { if (e.target.id === 'rz-ok') 
 addEventListener('hashchange', route);
 let rw = 0; addEventListener('resize', () => { if ($('#maps') && innerWidth !== rw) { rw = innerWidth; drawMaps(); } });
 async function boot() {
-  let init = ''; if (location.hash.includes('tgWebAppData=')) { init = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''; history.replaceState(null, '', location.pathname + '#yol'); }
-  try { if (init) { const r = await api('login/init', {init}).catch(() => ({})); if (r.status === 'terms') INIT = init; } await refresh(); if (init && (INIT || (st.user && !st.user.goal))) history.replaceState(null, '', '#kirish'), tmp.set('back', 'yol'); await route(); }
+  let init = ''; const back = (new URLSearchParams(location.search).get('p') || '').replace(/[^\w-]/g, ''); if (location.hash.includes('tgWebAppData=')) { init = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''; history.replaceState(null, '', location.pathname + '#' + (back || 'yol')); }
+  try { if (init) { const r = await api('login/init', {init}).catch(() => ({})); if (r.status === 'terms') INIT = init; } await refresh(); if (init && (INIT || (st.user && !st.user.goal))) history.replaceState(null, '', '#kirish'), tmp.set('back', back || 'yol'); await route(); }
   catch (e) { view.innerHTML = page(`<div class="run c"><h1 style="font-size:30px">Sayt ochilmadi</h1><p class="m" style="margin:10px auto 20px">${esc(e.message)}</p><button class="btn" data-again>Qayta urinish</button></div>`); }
 }
 boot();

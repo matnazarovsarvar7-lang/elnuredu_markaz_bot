@@ -517,28 +517,48 @@ async def register_start(m: Message, state: FSMContext, mid: int) -> bool:
     from app.logic import onboard as OB
     async with Session() as s:
         prof = await OB.get(s, m.from_user.id)
-    await state.update_data(onreg={"mid": mid, **({"name": prof["name"]} if prof else {})})
-    await state.set_state(Reg.phone if prof else Reg.name)
+    phone = S.norm_phone(prof.get("phone") or "") if prof else None
+    await state.update_data(onreg={"mid": mid, **({"name": prof["name"]} if prof else {}), **({"known": phone} if phone else {})})
+    if not phone:
+        await state.set_state(Reg.phone if prof else Reg.name)
     sp = M.parse_spec(moc.spec)
     kind_txt = "attestatsiyaga tayyorlov testi" if (moc.meta or {}).get("attest") else "online MOC"
     await m.answer(f"🎓 <b>{moc.title}</b> — {kind_txt}\n\n{when_text(moc)}\n"
                    f"💵 {S.fmt_som(moc.price) if moc.price else 'Bepul'} · {sp.n_questions} ta savol\n\n"
                    "📝 <b>Ro'yxatdan o'tish</b> (1 daqiqa)\n" + (
+                       f"👤 {prof['name']}\n📱 …{phone[-4:]}\n\nSertifikatga shu ism yoziladi. To'g'rimi?" if phone else
                        f"👤 {prof['name']}\n📱 Telefon raqamingizni tugma orqali yuboring:" if prof else
                        "Ism va familiyangizni yozing — sertifikatga shunday yoziladi:"),
-                   reply_markup=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📱 Raqamni yuborish", request_contact=True)]],
-                                                    resize_keyboard=True, one_time_keyboard=True) if prof else ReplyKeyboardRemove())
+                   reply_markup=IM(inline_keyboard=[[IB(text="✅ Yozilaman", callback_data="onrg:1")], [IB(text="✏️ Ismni o'zgartirish", callback_data="onrg:0")]])
+                   if phone else ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="📱 Raqamni yuborish", request_contact=True)]],
+                                                     resize_keyboard=True, one_time_keyboard=True) if prof else ReplyKeyboardRemove())
     return True
 
 
+@router.callback_query(F.data.startswith("onrg:"))
+async def reg_known(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
+    """Profili bor odam: ism va raqam tayyor, faqat tasdiqlaydi yoki ismini o'zgartiradi."""
+    d = (await state.get_data()).get("onreg")
+    if not d or not d.get("known") or d.get("phone"):
+        return await c.answer("Jarayon eskirgan — kanaldagi tugmani qayta bosing.", show_alert=True)
+    await c.answer()
+    await c.message.edit_reply_markup(reply_markup=None)
+    if c.data == "onrg:1":
+        return await _got_phone(c.message, state, bot, d["known"], c.from_user.id)
+    await state.set_state(Reg.name)
+    await c.message.answer("Ism va familiyangizni yozing — sertifikatga shunday yoziladi:")
+
+
 @router.message(Reg.name, F.text, ~F.text.in_(K.menu_texts()))
-async def reg_name(m: Message, state: FSMContext) -> None:
+async def reg_name(m: Message, state: FSMContext, bot: Bot) -> None:
     name = " ".join(m.text.split())[:80]
     if len(name.split()) < 2 or any(ch.isdigit() for ch in name):
         return await m.answer("Ism va familiyani to'liq yozing, masalan: <i>Aliyev Vali</i>")
     d = (await state.get_data())["onreg"]
     d["name"] = name
     await state.update_data(onreg=d)
+    if d.get("known"):
+        return await _got_phone(m, state, bot, d["known"], m.from_user.id)
     await state.set_state(Reg.phone)
     await m.answer("📱 Telefon raqamingizni pastdagi tugma orqali yuboring:", reply_markup=ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="📱 Raqamni yuborish", request_contact=True)]], resize_keyboard=True,
@@ -549,7 +569,10 @@ async def reg_name(m: Message, state: FSMContext) -> None:
 async def reg_phone(m: Message, state: FSMContext, bot: Bot) -> None:
     if m.contact.user_id != m.from_user.id:
         return await m.answer("O'zingizning raqamingizni tugma orqali yuboring.")
-    phone = S.norm_phone(m.contact.phone_number) or m.contact.phone_number
+    await _got_phone(m, state, bot, S.norm_phone(m.contact.phone_number) or m.contact.phone_number, m.from_user.id)
+
+
+async def _got_phone(m: Message, state: FSMContext, bot: Bot, phone: str, tg: int) -> None:
     d = (await state.get_data())["onreg"]
     async with Session() as s:
         moc = await s.get(Moc, d["mid"])
@@ -568,7 +591,7 @@ async def reg_phone(m: Message, state: FSMContext, bot: Bot) -> None:
     if cfg(moc).get("school"):
         await state.set_state(Reg.school)
         return await m.answer("🏫 Maktabingiz (masalan: <i>12-maktab, Urganch</i>):", reply_markup=ReplyKeyboardRemove())
-    await _make_seat(m, state, bot)
+    await _make_seat(m, state, bot, tg)
 
 
 @router.message(Reg.phone)
@@ -610,6 +633,14 @@ async def reg_grade(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     await _make_seat(c.message, state, bot, c.from_user.id)
 
 
+async def keep_profile(s, tg: int, name: str, phone: str) -> None:
+    """Havoladan kelgan yangi odam ham umumiy profilga ega bo'ladi: kabinet ochiladi, keyingi safar qayta so'ralmaydi."""
+    from app.logic import onboard as OB
+    from app.logic import terms as T
+    if await T.get(s, tg) and not await OB.has(s, tg):
+        await OB.save(s, tg, name, phone)
+
+
 async def _make_seat(msg: Message, state: FSMContext, bot: Bot, tg: int | None = None) -> None:
     from app.bot import moc as MB
     tg = tg or msg.from_user.id
@@ -623,6 +654,7 @@ async def _make_seat(msg: Message, state: FSMContext, bot: Bot, tg: int | None =
         z = await s.get(MocSeat, ids[0])
         z.tg_id = tg
         z.online = {"reg": now().isoformat(), **{k: d[k] for k in ("school", "grade", "toifa") if d.get(k)}}
+        await keep_profile(s, tg, d["name"], d["phone"])
         await s.commit()
     await msg.answer(f"✅ <b>{d['name']}</b>, ro'yxatdan o'tdingiz!", reply_markup=ReplyKeyboardRemove())
     await status_view(msg, moc, z)
@@ -1094,15 +1126,23 @@ async def top_publish(c: CallbackQuery, bot: Bot) -> None:
 
 
 # ======================= tashqi foydalanuvchi uchun «Mening imtihonlarim» =======================
-async def guest_home(m: Message) -> bool:
+@router.callback_query(F.data == "onmy")
+async def guest_list(c: CallbackQuery) -> None:
+    await c.answer()
+    if not await guest_home(c.message, c.from_user.id):
+        await c.message.answer("Hali imtihonga yozilmagansiz.")
+
+
+async def guest_home(m: Message, tg: int | None = None) -> bool:
     """Botda boshqa roli yo'q, lekin online MOC qatnashchisi bo'lsa — faqat o'z imtihonlari."""
+    tg = tg or m.from_user.id
     async with Session() as s:
         rows = (await s.execute(select(MocSeat, Moc).join(Moc, Moc.id == MocSeat.moc_id)
-                                .where(MocSeat.tg_id == m.from_user.id).order_by(Moc.date.desc()).limit(10))).all()
+                                .where(MocSeat.tg_id == tg).order_by(Moc.date.desc()).limit(10))).all()
     rows = [(z, moc) for z, moc in rows if is_online(moc) or (moc.meta or {}).get("olimp_id")]
     async with Session() as s:
         teach = [p for p in (await s.execute(select(Moc).where(Moc.kind == "olimp"))).scalars()
-                 if any(t.get("tg") == m.from_user.id for t in ((p.meta or {}).get("olimp") or {}).get("teachers") or [])]
+                 if any(t.get("tg") == tg for t in ((p.meta or {}).get("olimp") or {}).get("teachers") or [])]
     if not rows and not teach:
         return False
     kb = []

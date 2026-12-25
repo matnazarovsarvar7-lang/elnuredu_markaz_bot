@@ -98,7 +98,10 @@ async def ok(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         return await onboard.ask_name(c.message, state)
     if arg == "apply":
         from app.bot.leads import apply_start
-        return await apply_start(c.message, state)
+        return await apply_start(c.message, state, c.from_user.id)
+    if arg == "savol":
+        from app.bot.guest import _ask
+        return await _ask(c.message, state, c.from_user.id)
     from app.bot.handlers import start                         # to'xtagan joyidan: odam /start ni o'zi qayta yozgandek
     m = c.message.model_copy(update={"from_user": c.from_user, "text": f"/start {arg}".strip()})
     await start(m.as_(bot), state, bot)

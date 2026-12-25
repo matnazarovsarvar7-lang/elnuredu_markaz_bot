@@ -200,6 +200,9 @@ async def main() -> None:
     dp.include_router(cabinet_router)
     dp.include_router(nur_router)
     dp.include_router(terms_router)
+    from app.bot import center, guest, revise
+    for r in (guest.router, center.router, revise.router):
+        dp.include_router(r)
     dp.include_router(onboard_router)
     from app.bot.weblogin import router as weblogin_router
     dp.include_router(weblogin_router)
@@ -255,6 +258,7 @@ async def main() -> None:
     dp.include_router(edit_router)
     dp.include_router(router)
     setup_jobs(bot)
+    await guest.setup_profile(bot)
     await announce_scanner(bot)
     await announce_menu_v2(bot)
     await announce_menu_v3(bot)

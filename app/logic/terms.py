@@ -24,7 +24,7 @@ DATA = [
     ("To'lov cheki rasmi", "Faqat pullik imtihonda: to'lovni tasdiqlash uchun."),
     ("Yozma ish rasmlari", "Faqat yozma qismli imtihonda: ustoz tekshirishi uchun."),
     ("Rasmingiz", "Faqat o'zingiz yuborsangiz: sertifikatga qo'yish uchun."),
-    ("Siz yozgan kamchilik, taklif va kurs arizasi", "Darslarni tuzatish va ariza bo'yicha qo'ng'iroq qilish uchun."),
+    ("Siz yozgan savol, kamchilik, taklif va kurs arizasi", "Savolga javob berish, darslarni tuzatish va ariza bo'yicha qo'ng'iroq qilish uchun."),
     ("Sizni taklif qilgan do'stingiz", "Faqat do'st havolasi bilan kirsangiz: taklif mukofotini hisoblash uchun."),
 ]
 SECTIONS = [
@@ -42,11 +42,12 @@ SECTIONS = [
     ]),
     ("Qanday xabarlar keladi", [
         "Imtihon eslatmasi, natija va siz so'ragan ma'lumotlar.",
+        "Mavzularni takrorlash eslatmasi, 3 kunda ko'pi bilan bir marta. O'chirish: /eslatma.",
         "Kursga ariza qoldirsangiz, yangi kurslar haqida ham xabar kelishi mumkin. O'chirish: /reklama_off.",
     ]),
     ("Ma'lumotni o'chirish", [
-        "Botda /ochir buyrug'i yoki saytdagi Profil sahifasi orqali istalgan vaqtda o'chirasiz. Profil, maqsad, rasm, mavzu natijalari va shu rozilik o'chadi.",
-        "Imtihon natijalari, sertifikatlar, to'lov yozuvlari va kurs arizasi markazda qoladi. Ularni o'chirish uchun markaz administratoriga murojaat qiling.",
+        "Botda /ochir buyrug'i yoki saytdagi Profil sahifasi orqali istalgan vaqtda o'chirasiz. Profil, maqsad, rasm, mavzu natijalari, Nur, kurs arizasidagi ism va raqam hamda shu rozilik o'chadi.",
+        "Imtihon natijalari, sertifikatlar va to'lov yozuvlari markazda qoladi. Ularni o'chirish uchun markaz administratoriga murojaat qiling.",
     ]),
     ("18 yoshga to'lmaganlar", [
         "18 yoshga to'lmagan bo'lsangiz, shu shartlarni ota-onangiz yoki vasiyingiz bilan birga o'qing. Faqat ular rozi bo'lsa davom eting.",

@@ -124,6 +124,9 @@ async def start(m: Message, state: FSMContext | None = None, bot: Bot | None = N
         from app.bot.cabinet import photo_start
         if await photo_start(m, state):
             return
+    if arg in ("kurs", "savol", "aloqa") and state:           # kabinet va saytdagi tugmalar
+        from app.bot import guest
+        return await {"kurs": guest.cmd_apply, "savol": guest.cmd_ask, "aloqa": guest.cmd_info}[arg](m, state)
     if arg.startswith("w"):                                  # saytga kirishni tasdiqlash
         from app.bot.weblogin import confirm_start
         if await confirm_start(m, arg):
@@ -166,10 +169,11 @@ async def got_contact(m: Message) -> None:
         who = await S.link_by_phone(s, m.from_user.id, phone or "")
         await s.commit()
     if not (who.staff or who.parent or who.student):
-        await m.answer("Bu raqam markaz ro'yxatida topilmadi.\n\n"
-                       "• Kursga yozilmoqchi bo'lsangiz — «✍️ Kursga yozilish» tugmasini bosing.\n"
-                       "• Farzandingiz markazda o'qisa — admin raqamingizni qo'shgach, qayta /start bosing.",
-                       reply_markup=K.guest_kb())
+        from aiogram.types import ReplyKeyboardRemove
+        from app.bot.guest import menu_kb
+        await m.answer("Rahmat, raqamingizni oldim. U hozircha markaz o'quvchilari ro'yxatida yo'q.\n\n"
+                       "Farzandingiz markazda o'qisa, admin raqamingizni qo'shgach, /start bosing.", reply_markup=ReplyKeyboardRemove())
+        await m.answer("Sizga qaysi biri kerak?", reply_markup=menu_kb())
         return
     if who.parent and not any(c.consent_at for c in who.parent.children):
         await m.answer("Farzandingiz ma'lumotlari (davomat, to'lov, baholar) markaz tomonidan saqlanadi va "
@@ -713,7 +717,8 @@ async def quick_search(m: Message, state: FSMContext) -> None:
                                   reply_markup=IM(inline_keyboard=[[IB(text="✉️ Murojaat yozish", callback_data="mjopen")]]))
         if who.staff:
             return await m.answer("Tushunmadim 🙂 Pastdagi menyudan tanlang. Qaysi tugma nima qilishi — «ℹ️ Yordam».")
-        return
+        from app.bot.guest import offer
+        return await offer(m)
     async with Session() as s:
         found = await S.search_students(s, m.text or "") if len((m.text or "").strip()) >= 2 else []
         labels = await S.student_labels(s, found) if found else {}
@@ -739,12 +744,17 @@ async def any_command(m: Message, state: FSMContext) -> None:
 
 
 # ---------- kutilmagan rasm / fayl / ovoz (hech qanday jarayonsiz) ----------
-@router.message(_SF(None), F.photo | F.document | F.voice | F.video)
+@router.message(_SF(None), F.photo | F.document | F.voice | F.video | F.video_note | F.audio | F.sticker | F.location)
 async def stray_media(m: Message) -> None:
     if m.chat.type != "private":
         return
     async with Session() as s:
         who = await S.who_by_tg(s, m.from_user.id)
+    if not (who.staff or who.parent or who.student):
+        from app.bot.guest import offer
+        return await offer(m)
+    if not (m.photo or m.document or m.voice or m.video):
+        return
     if who.parent:
         await m.answer("Bu to'lov chekimi? Chekni «💳 To'lov chekini yuborish» tugmasi orqali yuboring — farzandingizni "
                        "tanlaysiz va chek moliyaga tasdiqqa boradi.\nSavol bo'lsa — «✉️ Murojaat».",

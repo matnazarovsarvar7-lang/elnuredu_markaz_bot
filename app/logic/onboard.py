@@ -9,9 +9,9 @@ import copy
 import re
 from datetime import datetime
 
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 
-from app.db.models import LearnNote, LearnProgress, LearnRun, Setting, WebLogin, WebSession
+from app.db.models import Lead, LearnNote, LearnProgress, LearnRun, MocSeat, NurTx, Setting, WebLogin, WebSession
 
 FUNNEL_KEY = "funnel"
 STEPS = ("start", "go", "consent", "name", "phone", "done")
@@ -73,12 +73,50 @@ async def funnel(s) -> dict:
     return {k: int(v.get(k, 0)) for k in STEPS}
 
 
+RESULTS = {"goal": "Maqsad tanladi", "test": "Test yoki imtihonni tugatdi", "back": "7 kun ichida qaytib ishladi", "apply": "Kursga ariza qoldirdi"}
+
+
+async def results(s) -> dict:
+    """Ro'yxatdan o'tgandan keyingi qadamlar: hisoblagich emas, bazadagi yozuvlardan sanaladi (har odam bir marta)."""
+    n = lambda q: s.execute(select(func.count()).select_from(q.subquery()))                          # noqa: E731
+    days: dict[int, set] = {}
+    for tg, at in (await s.execute(select(LearnRun.tg_id, LearnRun.finished_at).where(LearnRun.tg_id.is_not(None), LearnRun.finished_at.is_not(None)))).all():
+        days.setdefault(tg, set()).add(at.date())
+    seats = {tg for tg, r, o in (await s.execute(select(MocSeat.tg_id, MocSeat.result, MocSeat.online).where(MocSeat.tg_id.is_not(None)))).all()
+             if r or (o or {}).get("submitted")}
+    return {"goal": (await n(select(Setting.key).where(Setting.key.like("goal:%")))).scalar() or 0,
+            "test": len(set(days) | seats),
+            "back": sum(1 for d in days.values() if any(0 < (x - min(d)).days <= 7 for x in d)),
+            "apply": (await n(select(Lead.phone).where((Lead.tg_id.is_not(None)) | (Lead.note == "Saytdan")).distinct())).scalar() or 0}
+
+
+async def _forget_nur(s, tg: int) -> int:
+    """Nur balansi va do'st taklifi yozuvlari; do'stining tarixida ham ismi qolmaydi."""
+    ref = await s.get(Setting, f"nur_ref:{tg}")
+    inv = await s.get(Setting, f"nur_inv:{(ref.value or {}).get('by')}") if ref else None
+    if inv:
+        inv.value = {"list": [x for x in (inv.value or {}).get("list", []) if x != tg]}
+    for x in (await s.execute(select(NurTx).where(NurTx.kind == "invite_by", NurTx.ref == str(tg)))).scalars():
+        x.ref, x.reason = "0", "Do'stingiz imtihonni tugatdi"
+    await s.flush()
+    n = (await s.execute(delete(Setting).where(Setting.key.in_([f"nur_ref:{tg}", f"nur_inv:{tg}"])))).rowcount or 0
+    return n + ((await s.execute(delete(NurTx).where(NurTx.tg_id == tg))).rowcount or 0)
+
+
+async def _forget_leads(s, tg: int) -> int:
+    """Kurs arizasi: qator hisobot uchun qoladi, ism va raqam o'chadi. O'quvchi bo'lganlarniki markaz ro'yxatida."""
+    n = 0
+    for x in (await s.execute(select(Lead).where(Lead.tg_id == tg, Lead.status != "oquvchi"))).scalars():
+        x.child_name, x.phone, x.note, x.tg_id, x.status, n = "O'chirilgan", None, None, None, "rad", n + 1
+    return n
+
+
 async def erase(s, tg: int) -> int:
-    """Odamning o'z so'rovi bilan: profil, maqsad, rasm va mashq holati o'chadi.
+    """Odamning o'z so'rovi bilan: profil, maqsad, rasm, mashq, Nur va kurs arizasidagi ism-raqam o'chadi.
     Rasmiy imtihon natijalari markazda qoladi (muddat — rahbar qarori)."""
-    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}", f"rozi:{tg}"]
+    keys = [key(tg), f"goal:{tg}", f"cphoto:{tg}", f"lrn:{tg}", f"rozi:{tg}", f"rev:{tg}"]
     n = (await s.execute(delete(Setting).where(Setting.key.in_(keys)))).rowcount or 0
     n += (await s.execute(delete(Setting).where(Setting.key.like(f"prac:{tg}:%")))).rowcount or 0
     for M in (LearnProgress, LearnNote, LearnRun, WebSession, WebLogin):          # o'quv yo'li natijalari va saytdagi kirishlar
         n += (await s.execute(delete(M).where(M.tg_id == tg))).rowcount or 0
-    return n
+    return n + await _forget_nur(s, tg) + await _forget_leads(s, tg)

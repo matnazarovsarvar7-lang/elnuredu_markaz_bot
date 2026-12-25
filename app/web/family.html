@@ -94,7 +94,7 @@ function hdr() {
   const k = D.kids[kid] || {}, ini = (D.role === 'parent' ? D.name : k.name || '').split(' ').map((w) => w[0] || '').slice(0, 2).join('').toUpperCase() || 'E';
   return `<div class="head"><div class="av">${esc(ini)}</div><div class="t"><small>Xayrli kun,</small><b>${esc(D.role === 'parent' ? (D.name || 'Ota-ona') : (k.name || 'O‘quvchi'))}</b></div><span class="badge">${D.role === 'parent' ? 'Ota-ona' : 'O‘quvchi'}</span></div>`;
 }
-function chips() { return D.kids.length > 1 ? `<div class="chips">${D.kids.map((k, i) => `<button class="chip ${i === kid ? 'on' : ''}" onclick="pick(${i})">${esc(k.name.split(' ')[0])}</button>`).join('')}</div>` : ''; }
+function chips() { return D.kids.length > 1 ? `<div class="chips">${D.kids.map((k, i) => `<button class="chip ${i === kid ? 'on' : ''}" onclick="pick(${i})">${esc(k.name.split(' ')[1] || k.name)}</button>`).join('')}</div>` : ''; }
 function vHome(k) {
   const t = k.today.length ? k.today.map((x) => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><div style="font:600 20px/1.25 var(--e-serif)">${esc(x.group)}</div><div class="mut">${esc(x.time)}${x.cancelled ? ' · bekor qilingan' : ''}</div></div>${x.mark ? `<span class="badge ${MK[x.mark][1]}">${MK[x.mark][0]}</span>` : '<span class="badge n">Hali belgilanmagan</span>'}</div>`).join('') : '<div style="font:600 20px/1.25 var(--e-serif)">Bugun dars yo‘q</div>';
   const who = D.role === 'parent' ? esc(k.name) : 'Siz';

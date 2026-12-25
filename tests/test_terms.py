@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.bot import handlers, leads, online, onboard
+from app.bot import guest, handlers, leads, olymp, online, onboard
 from app.bot import terms as BT
 from app.db.models import Base, Moc, Setting, Staff, WebSession
 from app.logic import moc as M
@@ -41,7 +41,7 @@ async def tg(monkeypatch):
     async with eng.begin() as c:
         await c.run_sync(Base.metadata.create_all)
     sess = async_sessionmaker(eng, expire_on_commit=False)
-    for m in (BT, handlers, onboard, online, leads):
+    for m in (BT, handlers, onboard, online, leads, guest, olymp):
         monkeypatch.setattr(m, "Session", sess)
 
     async def uname(bot): return "test_bot"
@@ -56,7 +56,7 @@ async def tg(monkeypatch):
             m = Message(message_id=1, date=datetime.now(), chat=chat, from_user=u, text=text).as_(bot)
             bot.out.clear()
             await (fn(m, st, bot) if fn is handlers.start else fn(m, st))
-            return [getattr(x, "text", "") or "" for x in bot.out]
+            return [getattr(x, "text", None) or getattr(x, "caption", None) or "" for x in bot.out]
 
         async def tap(self, data):
             m = Message(message_id=2, date=datetime.now(), chat=chat, from_user=User(id=1, is_bot=True, first_name="b"), text="x").as_(bot)
@@ -72,7 +72,7 @@ async def tg(monkeypatch):
                 await onboard.apply(c, st)
             else:
                 await onboard.go(c, st)
-            return [getattr(x, "text", "") or "" for x in bot.out]
+            return [getattr(x, "text", None) or getattr(x, "caption", None) or "" for x in bot.out]
 
         def buttons(self):
             kb = [x.reply_markup for x in bot.out if getattr(x, "reply_markup", None)][-1]
@@ -116,7 +116,10 @@ async def test_start_and_apply(tg):
     assert "rzok:0:apply" in tg.buttons()
     assert any("Davom etishdan oldin" in x for x in await tg.say("ariza", leads.apply_button))
     assert any("Ism va familiyangizni" in x for x in await tg.tap("rzok:k:new")) and await tg.state.get_state() == onboard.Ob.name.state
-    assert any("ism-familiyasini" in x for x in await tg.tap("obw:apply"))
+    async with tg.db() as s:
+        await OB.save(s, 7, "Aliyev Vali", "+998900000000")
+        await s.commit()
+    assert any("Kim o'qiydi" in x for x in await tg.tap("obw:apply")) and "apw:me" in tg.buttons()
 
 
 async def test_old_profile_asked_once_and_staff_never(tg):

@@ -488,7 +488,7 @@ async def home(req: web.Request) -> web.Response:
         sp = M.parse_spec(m.spec)
         nxt = {"m": m.id, "z": z.id, "title": m.title, "fan": G.subject_of(m.title, m.meta) or "",
                "n_q": sp.n_questions, "minutes": minutes, "start": f"{st:%d.%m %H:%M}", "cd": G.countdown(st, t),
-               "pay": bool(m.price and z.paid < m.price), "state": _exam_state(m, z)}
+               "pay": bool(m.price and z.paid < m.price), "chek": bool(O.zinfo(z).get("receipt")), "state": _exam_state(m, z)}
     exams = [{"m": m.id, "z": z.id, "title": m.title, "date": f"{m.date:%d.%m.%Y}", "state": _exam_state(m, z),
               "total": (z.result or {}).get("total") if z.result else None,
               "level": (z.result or {}).get("level") or "", "att": bool((m.meta or {}).get("attest")),
@@ -501,10 +501,12 @@ async def home(req: web.Request) -> web.Response:
     from app.logic import onboard as OB
     async with Session() as s:
         prof = await OB.get(s, tg)
+        inf = await s.get(Setting, "site:info")
     name = (prof or {}).get("name") or next((z.name for z, _ in rows if z.name), "")
     return web.json_response({
         "ok": True, "name": name, "ini": G.initials(name), "goal": out_goal, "path": pth, "stage": stage, "att": att,
         "nur": nur_bal, "next": nxt, "last": last, "exams": exams, "history": history, "certs": ncert, "photo": photo,
+        "center": (inf.value if inf else None) or {},
         "meta": {"subjects": active, "can_attest": can_attest, "kinds": AT.KINDS, "my_cat": my_cat,
                  "levels": [{"name": n, "need": a} for a, n in G.levels()],
                  "cats": AT.CATS if can_attest else {}}})

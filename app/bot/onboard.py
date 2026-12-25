@@ -8,18 +8,21 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (CallbackQuery, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, KeyboardButton,
+from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, KeyboardButton,
                            MenuButtonWebApp, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo)
 from aiogram.filters import Command
+from sqlalchemy import select
 
 from app import services as S
 from app.bot import keyboards as K
 from app.bot.cabinet import _uname, cabinet_url
 from app.config import settings
+from app.db.models import MocSeat
 from app.db.session import Session
 from app.logic import onboard as OB
 from app.logic import terms as T
@@ -40,6 +43,10 @@ WELCOME = (f"✨ <b>{settings.center_name}</b>\n\n"
            "• 🏆 sertifikat, mashq arxivi, do'st taklifi uchun mukofot\n\n"
            "Boshlaymizmi? Bu 1 daqiqa.")
 
+BANNER = Path(__file__).resolve().parents[1] / "assets" / "salom.jpg"
+_BANNER: dict[str, str] = {}                                    # bir marta yuklanadi, keyin Telegramdagi nusxasi ishlatiladi
+
+
 async def _bump(step: str) -> None:
     try:
         async with Session() as s:
@@ -51,7 +58,14 @@ async def _bump(step: str) -> None:
 
 async def welcome(m: Message) -> None:
     await _bump("start")
-    await m.answer(WELCOME, reply_markup=IM(inline_keyboard=[[IB(text="🚀 Boshlash", callback_data="obw:go")]]))
+    kb = IM(inline_keyboard=[[IB(text="🚀 Boshlash", callback_data="obw:go")]])
+    try:                                                        # rasm yuborilmasa ham salom matni boradi
+        r = await m.answer_photo(_BANNER.get("id") or FSInputFile(BANNER), caption=WELCOME, reply_markup=kb)
+        if getattr(r, "photo", None):
+            _BANNER["id"] = r.photo[-1].file_id
+    except Exception:
+        log.exception("banner")
+        await m.answer(WELCOME, reply_markup=kb)
 
 
 async def open_cabinet(m: Message, bot: Bot, name: str, first: bool = False) -> None:
@@ -69,7 +83,10 @@ async def open_cabinet(m: Message, bot: Bot, name: str, first: bool = False) -> 
     from app.bot.weblogin import site_url
     if site_url():
         kb.append([IB(text="📚 O'quv yo'li", web_app=WebAppInfo(url=site_url()))])
-    kb.append([IB(text="✍️ Kursga yozilish", callback_data="obw:apply")])
+    async with Session() as s:
+        if (await s.execute(select(MocSeat.id).where(MocSeat.tg_id == m.chat.id).limit(1))).first():
+            kb.append([IB(text="🎓 Mening imtihonlarim", callback_data="onmy")])
+    kb.append([IB(text="✍️ Kursga yozilish", callback_data="obw:apply"), IB(text="📍 Aloqa", callback_data="gs:info")])
     await m.answer(head + "\n\nMaqsadingizni belgilang, imtihonlarni ko'ring, natijangizni kuzating.",
                    reply_markup=IM(inline_keyboard=kb))
 
@@ -168,13 +185,13 @@ async def apply(c: CallbackQuery, state: FSMContext) -> None:
     from app.bot.leads import apply_start
     if await terms.needs(c.from_user.id):
         return await terms.ask(c.message, "apply")
-    await apply_start(c.message, state)
+    await apply_start(c.message, state, c.from_user.id)
 
 
 @router.message(Command("ochir"))
 async def erase_ask(m: Message) -> None:
-    await m.answer("🗑 Profilingiz, maqsadingiz va mashq holatingiz o'chiriladi. Rasmiy imtihon natijalari markazda "
-                   "qoladi. Davom etamizmi?", reply_markup=IM(inline_keyboard=[
+    await m.answer("🗑 Profilingiz, maqsad, rasm, mavzu natijalari, Nur va kurs arizangizdagi ism va raqam o'chiriladi.\n"
+                   "Imtihon natijalari, sertifikat va to'lov yozuvlari markazda qoladi.\nDavom etamizmi?", reply_markup=IM(inline_keyboard=[
                        [IB(text="Ha, o'chirish", callback_data="obw:del")], [IB(text="Bekor", callback_data="obw:no")]]))
 
 
@@ -202,8 +219,10 @@ async def funnel_view(m: Message) -> None:
         if not st or (st.current_role or (st.role_list() or [""])[0]) != "rahbar":
             return
         f = await OB.funnel(s)
+        d = await OB.results(s)
     names = {"start": "Botga kirdi", "go": "«Boshlash» bosdi", "consent": "Rozilik berdi", "name": "Ism yozdi",
              "phone": "Raqam yubordi", "done": "Profil tayyor"}
     base = f["start"] or 1
     await m.answer("📈 <b>Kirish voronkasi</b>\n\n" + "\n".join(
-        f"{names[k]}: <b>{f[k]}</b> ({round(100 * f[k] / base)}%)" for k in OB.STEPS))
+        f"{names[k]}: <b>{f[k]}</b> ({round(100 * f[k] / base)}%)" for k in OB.STEPS)
+        + "\n\n<b>Keyingi qadamlar</b> (markaz o'quvchilari ham kiradi)\n" + "\n".join(f"{t}: <b>{d[k]}</b>" for k, t in OB.RESULTS.items()))

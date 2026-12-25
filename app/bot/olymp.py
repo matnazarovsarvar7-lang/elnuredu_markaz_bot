@@ -705,7 +705,16 @@ async def register_start(m: Message, state: FSMContext, arg: str) -> bool:
         return True
     teacher = next((t for t in _teachers(p) if t["code"] == code), None) if code else None
     await state.clear()
-    await state.update_data(olr={"pid": pid, "teacher_id": teacher["id"] if teacher else None})
+    from app.logic import onboard as OB
+    async with Session() as s:
+        prof = await OB.get(s, m.from_user.id)
+    phone = S.norm_phone(prof.get("phone") or "") if prof else None
+    await state.update_data(olr={"pid": pid, "teacher_id": teacher["id"] if teacher else None, **({"name": prof["name"]} if phone else {})})
+    if phone:                                            # profili bor: ism va raqam qayta so'ralmaydi
+        await m.answer(f"🏆 <b>{p.title}</b> — olimpiada\n" + (f"👩‍🏫 Ustozingiz: {teacher['name']}\n" if teacher else "")
+                       + f"\n📝 <b>Ro'yxatdan o'tish</b>\n👤 {prof['name']} (sertifikatga shunday yoziladi)")
+        await _got_phone(m, state, phone, m.from_user.id)
+        return True
     await state.set_state(Ol.name)
     await m.answer(f"🏆 <b>{p.title}</b> — olimpiada\n"
                    + (f"👩‍🏫 Ustozingiz: {teacher['name']}\n" if teacher else "")
@@ -739,7 +748,10 @@ async def _is_center(s, phone: str, tg: int) -> bool:
 async def r_phone(m: Message, state: FSMContext) -> None:
     if m.contact.user_id != m.from_user.id:
         return await m.answer("O'zingizning raqamingizni yuboring.")
-    phone = S.norm_phone(m.contact.phone_number) or m.contact.phone_number
+    await _got_phone(m, state, S.norm_phone(m.contact.phone_number) or m.contact.phone_number, m.from_user.id)
+
+
+async def _got_phone(m: Message, state: FSMContext, phone: str, tg: int) -> None:
     d = (await state.get_data())["olr"]
     async with Session() as s:
         p = await s.get(Moc, d["pid"])
@@ -748,7 +760,7 @@ async def r_phone(m: Message, state: FSMContext) -> None:
             if (await s.execute(select(MocSeat.id).where(MocSeat.moc_id == cat["mid"], MocSeat.phone == phone))).first():
                 await state.clear()
                 return await m.answer("❗ Bu raqam bilan allaqachon ro'yxatdan o'tilgan.", reply_markup=ReplyKeyboardRemove())
-        center = await _is_center(s, phone, m.from_user.id)
+        center = await _is_center(s, phone, tg)
     if c.get("who") == "markaz" and not center:
         await state.clear()
         return await m.answer("Bu olimpiada faqat ELNUR EDU o'quvchilari uchun.", reply_markup=ReplyKeyboardRemove())
@@ -844,6 +856,7 @@ async def _make(msg: Message, state: FSMContext, bot: Bot, tg: int) -> None:
         z.online = {"reg": O.now().isoformat(), "school": d["school"], "grade": d["grade"],
                     **({"teacher_id": d["teacher_id"]} if d.get("teacher_id") else {}),
                     **({"teacher_name": d["teacher_name"]} if d.get("teacher_name") else {})}
+        await O.keep_profile(s, tg, d["name"], d["phone"])
         await s.commit()
     await msg.answer(f"✅ <b>{d['name']}</b>, olimpiadaga ro'yxatdan o'tdingiz! Toifangiz: {cat['name']}",
                      reply_markup=ReplyKeyboardRemove())

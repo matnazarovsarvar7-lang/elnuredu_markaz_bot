@@ -40,22 +40,51 @@ async def apply_button(m: Message, state: FSMContext) -> None:
     from app.bot import terms
     if await terms.needs(m.from_user.id):
         return await terms.ask(m, "apply")
-    await apply_start(m, state)
+    await apply_start(m, state, m.from_user.id)
 
 
-async def apply_start(m: Message, state: FSMContext) -> None:
+async def apply_start(m: Message, state: FSMContext, tg: int = 0) -> None:
+    """Profili bor odamdan ism va raqam qayta so'ralmaydi: o'zi uchunmi yoki boshqa odam uchunmi, shuni tanlaydi."""
+    from app.logic import onboard as OB
     await state.clear()
+    async with Session() as s:
+        prof = await OB.get(s, tg)
+    if prof:
+        await state.update_data(apme=prof["name"], phone=S.norm_phone(prof.get("phone") or ""))
+        return await m.answer("✍️ <b>Kursga yozilish</b>\nKim o'qiydi?", reply_markup=IM(inline_keyboard=[
+            [IB(text=f"👤 {prof['name'][:40]}", callback_data="apw:me")], [IB(text="Boshqa odam", callback_data="apw:other")]]))
+    await _ask_name(m, state)
+
+
+async def _ask_name(m: Message, state: FSMContext) -> None:
     await state.set_state(Ap.name)
     await m.answer("O'quvchining ism-familiyasini yozing:", reply_markup=ReplyKeyboardRemove())
 
 
+@router.callback_query(F.data.startswith("apw:"))
+async def apply_who(c: CallbackQuery, state: FSMContext) -> None:
+    d = await state.get_data()
+    if not d.get("apme"):
+        return await c.answer("Jarayon eskirgan. «✍️ Kursga yozilish» ni qayta bosing.", show_alert=True)
+    await c.answer()
+    await c.message.edit_reply_markup(reply_markup=None)
+    if c.data == "apw:me":
+        await state.update_data(name=d["apme"][:120])
+        return await _ask_subject(c.message, state)
+    await _ask_name(c.message, state)
+
+
 @router.message(Ap.name)
 async def apply_name(m: Message, state: FSMContext) -> None:
-    name = (m.text or "").strip()
+    name = "" if (m.text or "").startswith("/") else (m.text or "").strip()
     if len(name) < 3:
         await m.answer("Ism-familiyani to'liq yozing.")
         return
     await state.update_data(name=name[:120])
+    await _ask_subject(m, state)
+
+
+async def _ask_subject(m: Message, state: FSMContext) -> None:
     async with Session() as s:
         subjects = sorted({g.subject for g in (await s.execute(select(Group).where(Group.active))).scalars()
                            if g.subject})
@@ -66,9 +95,13 @@ async def apply_name(m: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(Ap.subject, F.data.startswith("aps:"))
-async def apply_subject(c: CallbackQuery, state: FSMContext) -> None:
+async def apply_subject(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     subj = c.data.split(":", 1)[1]
     await state.update_data(subject=None if subj == "-" else subj)
+    if (await state.get_data()).get("phone"):
+        await c.answer()
+        await c.message.edit_reply_markup(reply_markup=None)
+        return await _apply_done(c.message, state, bot, c.from_user.id)
     await state.set_state(Ap.phone)
     await c.message.edit_text("Rahmat! Endi siz bilan bog'lanishimiz uchun telefon raqamingizni yuboring:")
     await c.message.answer("Pastdagi tugmani bosing 👇", reply_markup=ReplyKeyboardMarkup(
@@ -82,16 +115,25 @@ async def apply_phone(m: Message, state: FSMContext, bot: Bot) -> None:
     if not phone:
         await m.answer("Raqamni tugma orqali yuboring yoki +998901234567 ko'rinishida yozing.")
         return
+    await state.update_data(phone=phone)
+    await _apply_done(m, state, bot, m.from_user.id)
+
+
+async def _apply_done(m: Message, state: FSMContext, bot: Bot, tg: int) -> None:
     d = await state.get_data()
+    phone = d["phone"]
     async with Session() as s:
-        lead = Lead(tg_id=m.from_user.id, phone=phone, child_name=d["name"], subject=d.get("subject"))
+        lead = Lead(tg_id=tg, phone=phone, child_name=d["name"], subject=d.get("subject"))
         s.add(lead)
         await s.flush()
         admins = [x.tg_id for x in await S.staff_with_role(s, "admin") if x.tg_id]
         await s.commit()
     await state.clear()
     await m.answer(f"✅ Arizangiz qabul qilindi! {settings.center_name} administratori tez orada siz bilan "
-                   "bog'lanadi.", reply_markup=K.guest_kb())
+                   "bog'lanadi.", reply_markup=ReplyKeyboardRemove())
+    from app.bot.guest import is_guest, menu_kb
+    if await is_guest(tg):
+        await m.answer("Shu orada nima qilamiz?", reply_markup=menu_kb())
     for a in admins:
         await send(bot, a, f"🧲 <b>Yangi ariza</b>\n{lead.child_name}\nFan: {lead.subject or '—'}\nTel: {phone}\n"
                            "Bog'lanib, holatini belgilang.", reply_markup=_lead_kb(lead.id))
