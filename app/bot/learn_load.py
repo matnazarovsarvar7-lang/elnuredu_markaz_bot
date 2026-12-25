@@ -53,7 +53,7 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
     out: dict = {k: [] for k in L.TRACKS}
     for t in await _topics(s):
         c, n = t.content or {}, cnt.get(t.code, 0)
-        miss = [name for name, ok in (("dars", c.get("lesson")), ("misol", c.get("examples")), ("video", _videos(t) or c.get("tgv")),
+        miss = [name for name, ok in (("dars", c.get("lesson")), ("video", _videos(t) or c.get("tgv")),
                                       ("PDF", c.get("pdf")), (f"savol {n}/20", n >= 20)) if not ok]
         out.setdefault(t.track, []).append((t, miss))
     return out
@@ -126,7 +126,7 @@ def report(p: LF.Pack, have: dict[str, str]) -> str:
     for t in p.topics.values():
         name = escape(t.title or have.get(t.code, ""))
         part = [f"{len(x)} {n}" for n, x in (("dars", t.lesson), ("misol", t.examples), ("video", [x for x in t.videos if x["v"]]), ("video savoli", t.quiz + [q for x in t.videos for q in x["quiz"]]), ("vazifa", [q for q in t.questions if q["part"] == "vazifa"]),
-                                               ("chiqish savoli", [q for q in t.questions if q["part"] == "chiqish"]), ("savol", [q for q in t.questions if not q["part"]])) if x] + (["video"] if t.video else [])
+                                               ("test savoli", [q for q in t.questions if q["part"] == "chiqish"]), ("savol", [q for q in t.questions if not q["part"]])) if x] + (["video"] if t.video else [])
         out.append(f"{'❌' if t.errors else '✅'} <code>{t.code}</code> {name}: {', '.join(part) or 'nomi yoki maqsadi'}")
         out += [f"   • {escape(e)}" for e in t.errors[:6]] + ([f"   • yana {len(t.errors) - 6} ta xato"] if len(t.errors) > 6 else [])
         out += [f"   ⚠️ {escape(w)}" for w in t.warnings if not t.errors]
@@ -291,7 +291,7 @@ async def _card(s, code: str) -> tuple[str, IM | None]:
         rows.append([IB(text="↩️ Oldingi holatga qaytarish", callback_data=f"lkm:back:{code}")])
     fk = list((await s.execute(select(LearnNote).where(LearnNote.topic == code).order_by(LearnNote.id.desc()).limit(10))).scalars())
     has = lambda k: "bor" if c.get(k) else "yo'q"                                       # noqa: E731
-    return (f"<code>{code}</code> <b>{escape(t.title)}</b>\nDars: {len(c.get('lesson') or [])} ekran\nMisol: {len(c.get('examples') or [])}\nSavol: {n}\n"
+    return (f"<code>{code}</code> <b>{escape(t.title)}</b>\nDars: {len(c.get('lesson') or [])} ekran\nSavol: {n}\n"
             f"Video: {len(_videos(t)) or ('bor' if c.get('tgv') else "yo'q")}\nPDF: {has('pdf')}"
             + ("\n\n💬 Oxirgi fikrlar:" + "".join(f"\n• {escape(x.name or 'ismsiz')}{escape(f' ({x.place[:60]})' if x.place else '')}: {escape(x.text[:200])}" for x in fk) if fk else "")), IM(inline_keyboard=rows) if rows else None
 

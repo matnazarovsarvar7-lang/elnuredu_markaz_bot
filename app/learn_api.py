@@ -24,7 +24,7 @@ KINDS = {"mashq", "test", "nazorat", "daraja", "variant", "imtihon", "takror", "
 GUEST = {"namuna", "daraja"}
 LIVE = {"namuna"}                                              # javob darrov ochiladi; qolganida topshirilgach
 GOALS = ("Prezident va ixtisoslashtirilgan maktab", "Milliy sertifikat", "Attestatsiya", "Shunchaki o'rganaman")
-TITLES = {"mashq": "Vazifa", "test": "Chiqish testi", "nazorat": "Bo'lim nazorati", "daraja": "Darajamni aniqlash",
+TITLES = {"mashq": "Uyga vazifa", "test": "O'zlashtirish testi", "nazorat": "Bo'lim nazorati", "daraja": "Darajamni aniqlash",
           "variant": "Aralash variant", "imtihon": "Sinov imtihoni", "takror": "Takrorlash", "namuna": "Namuna savollar"}
 
 
@@ -157,7 +157,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             px = parts.get(t.code, {})
             nv, nx = L.sizes(px.get(None, 0), px.get("vazifa", 0), px.get("chiqish", 0))
             tr["sec"][-1]["topics"].append({"v": nv, "x": nx, "c": t.code, "t": t.title, "lesson": len(_lesson(t)),
-                                            "ex": len(c.get("examples") or []), "q": cnt.get(t.code, 0)})
+                                            "q": cnt.get(t.code, 0)})
             tr["sec"][-1]["q"] += cnt.get(t.code, 0)
         tracks = {k: tracks.get(k, {"sec": []}) for k in L.TRACKS}         # rejasi yo'q yo'l ham ko'rinadi: «Tez orada»
         own = {}
@@ -169,7 +169,7 @@ async def me(req: web.Request, d: dict, ses) -> dict:
             back = 0
             for x in tr["sec"]:
                 nb = min(L.N_BACK, back)
-                x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION and len(x["topics"]) > 1 else 0    # bitta mavzuli bo'limga chiqish testi yetadi
+                x["nz"] = min(L.N_SECTION - nb, x["q"]) + nb if x["q"] >= L.MIN_SECTION and len(x["topics"]) > 1 else 0    # bitta mavzuli bo'limga o'zlashtirish testi yetadi
                 back += x["q"]
                 x["own"] = own.get(f"nz:{k}:{x['n']}")
             tr["exams"] = [{"no": no, **own[f"im:{k}:{no}"]} for no in sorted(int(c.split(":")[2]) for c in own if c.startswith(f"im:{k}:"))]
@@ -278,7 +278,7 @@ async def topic(req, d, ses) -> dict:
         if not t:
             return {"error": "Mavzu topilmadi"}
         c = t.content or {}
-        out = {"ok": True, "goals": c.get("goals") or [], "lesson": _lesson(t), "examples": c.get("examples") or [],
+        out = {"ok": True, "goals": c.get("goals") or [], "lesson": _lesson(t),
                "videos": [{"h": x["h"], "v": x["v"], "quiz": [{k: q[k] for k in ("t", "q", "o")} for q in x["quiz"]]} for x in _videos(t)], "pdf": f"/s/pdf/{t.code}" if c.get("pdf") else "", "tgv": ""}
         if c.get("tgv") and not out["videos"]:
             from app.bot.cabinet import _uname
@@ -330,11 +330,11 @@ async def pdf(req: web.Request) -> web.Response:
 
 
 async def step(req, d, ses) -> dict:
-    """Tushuntirish yoki misollar oxirigacha o'qildi."""
-    kind = {"dars": "lesson", "misol": "examples"}.get(d.get("kind"))
+    """Video dars oxirigacha ko'rildi."""
+    kind = {"dars": "lesson"}.get(d.get("kind"))
     async with Session() as s:
         t = (await s.execute(select(LearnTopic).where(LearnTopic.code == str(d.get("code", ""))[:20]))).scalar_one_or_none()
-        if not kind or not t or not (_lesson(t) if kind == "lesson" else (t.content or {}).get(kind)):
+        if not kind or not t or not _lesson(t):
             return {"error": "Bu qadam hali to'ldirilmagan"}
         setattr(await _prog(s, ses.tg_id, t.code), kind, 1)
         await s.commit()

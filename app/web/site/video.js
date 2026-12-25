@@ -23,7 +23,7 @@ async function mountVideo(id, C) {
   function ask1(i) { // savol oynasi video o'rnida chiqadi
     if (cur === i) return; cur = i; P?.pause(); const q = Z[i], bad = new Set(); let res = null, busy = false; box.classList.add('ask');
     const draw = () => { panel.innerHTML = `<p class="m s">${ic('clock')} ${mmss(q.t)}, ${i + 1}-savol</p><p class="q" style="margin:8px 0 16px">${mx(q.q)}</p>${q.o.map((t, j) => { const c = res && j === res.a ? 'k' : bad.has(j) ? 'b' : ''; return `<button class="op ${c}" data-vq="${j}" ${res || bad.has(j) ? 'disabled' : ''}><i>${L4[j]}</i><span>${mx(t)}</span>${c === 'k' ? ic('check') : c ? ic('x') : ''}</button>`; }).join('')}
-      ${res ? `<div class="card ${res.right ? 'k' : 'y'}" style="margin:14px 0" role="status"><b>${res.right ? "To'g'ri" : "To'g'ri javobni ko'ring"}</b>${res.s ? `<p style="margin-top:6px">${mx(res.s)}</p>` : ''}</div><button class="btn" data-vgo>${P ? 'Videoni davom ettirish' : left().length ? 'Keyingi savol' : 'Davom etish'}</button>`
+      ${res ? `<div class="card ${res.right ? 'k' : 'y'}" style="margin:14px 0" role="status"><b>${res.right ? "To'g'ri" : "To'g'ri javobni ko'ring"}</b>${res.s ? `<div class="sol" style="margin-top:6px">${solHtml(res.s)}</div>` : ''}</div><button class="btn" data-vgo>${P ? 'Videoni davom ettirish' : left().length ? 'Keyingi savol' : 'Davom etish'}</button>`
         : bad.size ? `<div class="row sb" style="margin-top:14px"><b role="status">Bu emas. Yana bir o'ylab ko'ring.</b>${P ? '<button class="btn o sm" data-vback>Shu joyini qayta ko\'rish</button>' : ''}</div>` : ''}`; };
     draw();
     panel.onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const d = b.dataset;

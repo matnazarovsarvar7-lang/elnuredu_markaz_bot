@@ -7,11 +7,13 @@ qatorlar ham shu kalitga tegishli). Mavzuda qaysi qism berilsa, o'sha qism to'li
 #VIDEO            nomi, havola — mavzuda bir nechta video bo'lsa, har biri alohida; #VIDEOSAVOL o'zidan oldingi videoga tegishli
                   (havola yoki vaqt hali yo'q bo'lsa bo'sh qoldiriladi, saytda ko'rinmaydi)
 #DARS             sarlavha, matn, formula (har qatorda bitta), izoh, chizma (<svg>…</svg>)   — bitta ekran
-#MISOL            shart, savol, qadam (Nomi | ifoda; bir necha marta), tekshiruv
+#MISOL            (saytda ko'rinmaydi: misolni ustoz videoda tushuntiradi) shart, savol, qadam (Nomi | ifoda; bir necha marta), tekshiruv
 #VIDEOSAVOL       vaqt (2:35), savol, A)…E), javob, yechim — video shu joyda to'xtab, savol beradi
 #VAZIFA           #SAVOL bilan bir xil: darsdan keyingi vazifa savollari
-#CHIQISH          #SAVOL bilan bir xil: chiqish testi banki
+#CHIQISH          #SAVOL bilan bir xil: o'zlashtirish testi banki
 #SAVOL            qaysi qismga tegishli bo'lsa ham bo'ladi, sayt o'zi ajratadi: qiyinlik, kichik, savol, chizma, A)…E), javob, yechim, namuna (ha)
+                  yechim faqat xato javobda ochiladi. Bir necha qatorli bo'lsa: «1) Nomi» — qadam, «=» li va nuqtasiz qator — formula,
+                  «Javob: …» — yashil katak, yechimdan keyingi «chizma:» — yechimning o'z chizmasi
 #NAZORAT m2-87    bo'lim nazorati (kod — shu bo'limning istalgan mavzusi): vaqt, savollar (nechtasi beriladi), holat (yopiq)
 #IMTIHON m2 1     sinov imtihoni (yo'l va tartib raqami): nomi, vaqt, savollar, izoh, holat (yopiq)
                   Ikkalasidan keyin #SAVOL lar keladi, «mavzu: m2-01» qatori savolni mavzuga bog'laydi
@@ -113,20 +115,21 @@ def fields(kind: str, lines: list[str]) -> tuple[dict, dict]:
     out: dict = {}
     opts: dict = {}
     keys = "|".join(KEYS[kind])
-    cur, svg = None, None
+    cur, svg, at = None, None, "chizma"                  # at — chizma kimniki: savolniki yoki yechimniki
     for ln in lines:
         if svg is not None:
             svg.append(ln)
             if "</svg>" in ln.lower():
-                out["chizma"], svg, cur = "\n".join(svg).strip(), None, None
+                out[at], svg, cur = "\n".join(svg).strip(), None, "yechim" if at == "+chizma" else None
             continue
         m = re.match(rf"^\s*({keys})\s*:\s*(.*)$", ln, re.I)
         o = re.match(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$", ln) if kind in ASK and "savol" in out and cur != "yechim" else None
         if m:
             cur, val = m.group(1).lower(), m.group(2).strip()
             if cur == "chizma":
+                at = "+chizma" if "yechim" in out else "chizma"
                 if val and "</svg>" in val.lower():
-                    out[cur], cur = val, None
+                    out[at], cur = val, "yechim" if at == "+chizma" else None
                 else:
                     svg = [val] if val else []
             elif cur == "qadam":
@@ -147,7 +150,7 @@ def fields(kind: str, lines: list[str]) -> tuple[dict, dict]:
         elif ln.strip():
             out.setdefault("?", ln.strip())
     if svg is not None:
-        out["chizma"] = "?"
+        out[at] = "?"
     return out, opts
 
 
@@ -211,7 +214,7 @@ def _savol(f, o, bad) -> dict:
     link = f.get("mavzu", "").strip().lower()
     link = link if CODE.match(link) else None
     return {"level": lv or "oson", "link": link, "sub": " ".join((f.get("kichik") or ("" if link else f.get("mavzu")) or "").split())[:120], "text": f.get("savol", ""),
-            "options": vals, "answer": letters.find(ans), "solution": f.get("yechim", ""), "figure": _fig(f, bad) or None,
+            "options": vals, "answer": letters.find(ans), "solution": "\n".join(x for x in (_fig({"chizma": f.get("+chizma", "")}, bad), f.get("yechim", "")) if x), "figure": _fig(f, bad) or None,
             "sample": f.get("namuna", "").strip().lower() in ("ha", "1", "true")}
 
 
@@ -373,7 +376,7 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
             (cur.videos[-1]["quiz"] if cur.videos else cur.quiz).append(_quiz(f, o, bad))
         else:
             cur.questions.append({**_savol(f, o, bad), "part": kind.lower() if kind != "SAVOL" else None})
-        _math([v if isinstance(v, str) else "\n".join(v) for k, v in f.items() if k not in ("chizma", "qadam")]
+        _math([v if isinstance(v, str) else "\n".join(v) for k, v in f.items() if k not in ("chizma", "+chizma", "qadam")]
               + [x.split("|", 1)[-1] for x in f.get("qadam", [])] + list(o.values()), bad)
         if bad:
             name = {"VIDEOSAVOL": "video savoli", "CHIQISH": "chiqish savoli"}.get(kind, kind.lower())
@@ -405,11 +408,11 @@ def finish(p: Pack) -> Pack:
             nx = sum(q["part"] == "chiqish" for q in qs)
             if isinstance(t, TopicPart) and any(q["part"] for q in qs):
                 if nx and nx < 10:
-                    t.warnings.append(f"chiqish testida {nx} ta savol: test ochilmaydi, kamida 10 ta kerak")
+                    t.warnings.append(f"o'zlashtirish testida {nx} ta savol: test ochilmaydi, kamida 10 ta kerak")
                 elif nx and nx < 30:
-                    t.warnings.append(f"chiqish testida {nx} ta savol: qayta urinishda bir qismi takrorlanadi, 30 ta bo'lsa yaxshi")
+                    t.warnings.append(f"o'zlashtirish testida {nx} ta savol: qayta urinishda bir qismi takrorlanadi, 30 ta bo'lsa yaxshi")
             elif len(qs) < 20 and isinstance(t, TopicPart):
-                t.warnings.append(f"{len(qs)} ta savol: " + ("vazifa va chiqish testi ochilmaydi, kamida 10 ta kerak" if len(qs) < 10 else "vazifa va chiqish testida savollar takrorlanadi"))
+                t.warnings.append(f"{len(qs)} ta savol: " + ("vazifa va o'zlashtirish testi ochilmaydi, kamida 10 ta kerak" if len(qs) < 10 else "vazifa va o'zlashtirish testida savollar takrorlanadi"))
             no = sum(not q["solution"] for q in qs)
             if no:
                 t.warnings.append(f"{no} ta savolda yechim yo'q")
@@ -563,14 +566,6 @@ formula: 2 + 3 · 4 = 2 + 12 = 14
 (2 + 3) · 4 = 5 · 4 = 20
 izoh: Bir xil darajadagi amallar chapdan o'ngga bajariladi.
 
-#MISOL
-shart: Hisoblang
-savol: 48 : (2 + 6) · 3
-qadam: Qavs ichi | 2 + 6 = 8
-qadam: Bo'lish | 48 : 8 = 6
-qadam: Javob | 6 · 3 = 18
-tekshiruv: 18 : 3 · 8 = 48
-
 #VAZIFA
 qiyinlik: oson
 kichik: Amallar tartibi
@@ -591,7 +586,12 @@ B) 12
 C) 24
 D) 27
 javob: D
-yechim: Avval bo'lish: 18 : 6 = 3. Keyin 30 − 3 = 27.
+yechim: 1) Avval bo'lish
+Qavs yo'q, shuning uchun bo'lish ayirishdan oldin bajariladi.
+18 : 6 = 3
+2) Keyin ayirish
+30 − 3 = 27
+Javob: 27
 
 #OXIRI
 """

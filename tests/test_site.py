@@ -120,7 +120,7 @@ def test_seed_is_valid():
 
 
 def test_pct_and_pick():
-    assert L.pct([1, 1, .6, 0]) == 52 and L.pct([1, 1, 1, 80]) == 92
+    assert L.pct([1, 0, .5, 0]) == 40 and L.pct([1, 0, 1, 80]) == 90
     rows = [NS(id=i, level="oson" if i < 15 else "orta" if i < 24 else "qiyin") for i in range(30)]
     a = L.pick(rows, 10, set())
     assert [sum(q.level == x for q in a) for x in ("oson", "orta", "qiyin")] == [5, 3, 2]
@@ -410,7 +410,7 @@ def test_file_parse():
     p = LF.finish(LF.parse_text(LF.TEMPLATE))
     t = p.topics["m2-87"]
     assert not p.errors and not t.errors and len(t.goals) == 3 and t.video == ""
-    assert t.lesson[0]["f"] == ["2 + 3 · 4 = 2 + 12 = 14", "(2 + 3) · 4 = 5 · 4 = 20"] and t.examples[0]["st"][2] == ["Javob", "6 · 3 = 18"]
+    assert t.lesson[0]["f"] == ["2 + 3 · 4 = 2 + 12 = 14", "(2 + 3) · 4 = 5 · 4 = 20"] and "18 : 6 = 3\n2) Keyin" in t.questions[1]["solution"]
     assert t.questions[0]["answer"] == 0 and len(t.questions[0]["options"]) == 4
     q = LF.parse_text("#MAVZU m1-02\n" + _q(7)).topics["m1-02"].questions[0]
     assert q["text"].endswith("\nva yozing") and q["answer"] == 1 and q["level"] == "orta" and "A) bu yechim" in q["solution"]

@@ -1,6 +1,6 @@
 """O'quv yo'li: sof hisob-kitoblar va mavzular tuzilmasi.
 
-Mavzu foizi: video dars 20, yechilgan misol 20, vazifa 20, chiqish testi 40. Test 70% dan o'tsa mavzu tugaydi va
+Mavzu foizi: video dars 30, o'zlashtirish testi 50, uyga vazifa 20. Test 70% dan o'tsa mavzu tugaydi va
 keyingisi ochiladi; istagan odam «baribir ochish» bilan oldinga o'ta oladi."""
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ TRACKS = {"m1": ("Matematika 1", "Kichik sinflar uchun"),
           "bi": ("Biologiya", "Mavzulashgan, Milliy sertifikat")}
 N_LEVEL, N_SAMPLE, N_FULL, MIN_LEVEL = 10, 5, 45, 5
 # --- mavzu tartibi: sozlanadigan sonlar shu yerda ---
-N_TASK, N_EXIT, MIN_EXIT = 10, 15, 10       # vazifa va chiqish testi savollari; kamida shuncha savol bo'lsa test ochiladi
+N_TASK, N_EXIT, MIN_EXIT = 10, 15, 10       # vazifa va o'zlashtirish testi savollari; kamida shuncha savol bo'lsa test ochiladi
 SPLIT_FROM = 25                             # qismga ajratilmagan bankda shuncha savol bo'lsa, vazifa va test savollari boshqa-boshqa
 N_SECTION, N_BACK, MIN_SECTION = 30, 6, 20  # bo'lim nazorati: jami, shundan oldingi bo'limlardan, ochilishi uchun kamida
 REVIEW = (1, 3, 7, 21, 45)                  # takrorlash oralig'i, kun
@@ -31,12 +31,12 @@ def seed() -> dict:
 
 
 def shares(p) -> list:
-    """[tushuntirish, misol, mashq (0..1), eng yaxshi test %]"""
+    """[video dars, eski «yechilgan misol» qadami (endi hisobga kirmaydi), uyga vazifa (0..1), eng yaxshi test %]"""
     return [round(p.lesson or 0, 2), round(p.examples or 0, 2), round(p.practice or 0, 2), p.best or 0]
 
 
 def pct(sh: list) -> int:
-    return round(20 * sh[0] + 20 * sh[1] + 20 * sh[2] + .4 * sh[3])
+    return round(30 * sh[0] + 20 * sh[2] + .5 * sh[3])
 
 
 def pick(rows: list, n: int, seen: set[int], rnd: random.Random | None = None) -> list:
@@ -79,14 +79,14 @@ def spread(rows: list, n: int, seen: set[int], rnd: random.Random | None = None)
 
 
 def sizes(n0: int, nv: int, nx: int) -> tuple[int, int]:
-    """(vazifa, chiqish testi) savollari soni. n0 — ajratilmagan, nv — vazifa, nx — chiqish savollari."""
+    """(vazifa, o'zlashtirish testi) savollari soni. n0 — ajratilmagan, nv — vazifa, nx — chiqish savollari."""
     task = nv or (N_TASK if n0 >= N_TASK else 0)
     pool = nx or (n0 - N_TASK if not nv and n0 >= SPLIT_FROM else n0)
     return task, min(N_EXIT, pool) if pool >= MIN_EXIT else 0
 
 
 def split(rows: list) -> tuple[list, list]:
-    """Mavzu savollari → (vazifa, chiqish testi banki). Ajratilmagan bank doim bir xil bo'linadi: vazifadagi savol testda chiqmaydi."""
+    """Mavzu savollari → (vazifa, o'zlashtirish testi banki). Ajratilmagan bank doim bir xil bo'linadi: vazifadagi savol testda chiqmaydi."""
     v, x = [q for q in rows if q.part == "vazifa"], [q for q in rows if q.part == "chiqish"]
     rest = [q for q in rows if q.part not in ("vazifa", "chiqish")]
     if not v and len(rest) >= N_TASK:
