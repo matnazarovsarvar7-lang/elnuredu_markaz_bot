@@ -130,7 +130,7 @@ function vMap(k) {
 function drawMaps() {
   const box = $('#maps'); if (!box) return; const k = box.dataset.k, W = box.clientWidth - 2; let first = 1, part = '';
   box.innerHTML = TRACKS[k].sec.map(([name, l], si) => {
-    const cur = current(k), [, pt, nm] = name.match(/^(Planimetriya|Stereometriya)\. (.+)$/) || [0, '', name], top = pt && pt !== part ? `<h2 class="part">${pt}</h2>` : '', state = l.map((_, i) => { const n = first + i, id = `${k}-${n}`; return {pct: pct(id), cls: passed(id) ? 'd' : n === cur ? 'a' : ''}; });
+    const cur = current(k), [, pt, nm] = name.match(/^(Planimetriya|Stereometriya|\d-qism)\. (.+)$/) || [0, '', name], top = pt && pt !== part ? `<h2 class="part">${pt}</h2>` : '', state = l.map((_, i) => { const n = first + i, id = `${k}-${n}`; return {pct: pct(id), cls: passed(id) ? 'd' : n === cur ? 'a' : ''}; });
     state.sec = st.secs[`${k}:${TRACKS[k].secn[si]}`];
     const all = state.every((s) => s.cls === 'd'), h = `${top}<section class="sec"><header><h3>${si + 1}. ${esc(nm)}</h3><span>${all ? 'tugadi' : state.some((s) => s.cls === 'a') ? 'hozir shu yerdasiz' : l.length + ' mavzu'}</span></header>${drawSection(k, si, first, l, W, state)}</section>`;
     part = pt; first += l.length; return h; }).join('');

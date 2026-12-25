@@ -110,8 +110,9 @@ async def test_site_opens_and_assets_load(env):
 
 def test_seed_is_valid():
     d = L.seed()
-    codes = [t["code"] for t in d["topics"]]
-    assert len(codes) == len(set(codes)) == 62
+    order = LF.parse_text((Path(learn_api.__file__).parent / "content/mavzular.txt").read_text("utf-8")).order
+    codes = [c for ss in order.values() for _, l in ss for c, _ in l] + ["m2-12"]      # m2-12: geometriya rejasi kelguncha yashirin
+    assert len(codes) == len(set(codes)) and set(d["content"]) <= set(codes)
     for q in d["questions"]:
         assert q["topic"] in codes and 0 <= q["answer"] < len(q["options"]) == len(set(q["options"]))
         assert not q.get("figure") or figures.check(q["figure"]) is None
@@ -132,8 +133,8 @@ async def test_api_needs_header_and_login(env):
         st, r = await post(c, "me")
         assert st == 200 and r["user"] is None and "prog" not in r
         assert not any(k in str(r) for k in ("answer", "solution"))
-        assert (await post(c, "step", code="m2-06", kind="dars"))[0] == 401
-        assert (await post(c, "run/start", kind="test", ref="m2-06"))[1]["login"]
+        assert (await post(c, "step", code="m2-104", kind="dars"))[0] == 401
+        assert (await post(c, "run/start", kind="test", ref="m2-104"))[1]["login"]
 
 
 async def test_login_flow(env):
@@ -166,9 +167,9 @@ async def test_learning_path(env):
     async with TestClient(TestServer(env.app)) as c, TestClient(TestServer(make_app(env.bot))) as other:
         await login(c, env, 5)
         await login(other, env, 6)
-        assert (await post(c, "step", code="m2-06", kind="dars"))[0] == 200
+        assert (await post(c, "step", code="m2-104", kind="dars"))[0] == 200
         assert (await post(c, "step", code="m2-07", kind="dars"))[0] == 400   # bo'sh mavzu
-        _, r = await post(c, "run/start", kind="mashq", ref="m2-06")
+        _, r = await post(c, "run/start", kind="mashq", ref="m2-104")
         assert len(r["qs"]) == 10 and all("a" not in q and "s" not in q for q in r["qs"])
         a = await right(env.db, r["run"], None, 0)
         _, x = await post(c, "run/answer", run=r["run"], i=0, a=(a + 1) % 4)
@@ -176,22 +177,24 @@ async def test_learning_path(env):
         _, x = await post(c, "run/answer", run=r["run"], i=0, a=a)
         assert x["m"] == (a + 1) % 4                                         # mashqda birinchi javob qoladi
         assert (await post(other, "run/answer", run=r["run"], i=1, a=0))[0] == 400
-        assert (await post(c, "run/start", kind="mashq", ref="m2-06"))[1]["run"] == r["run"]   # davom etadi
-        assert (await post(c, "me"))[1]["prog"]["m2-06"] == [1, 0, .1, 0]
-        assert len((await post(c, "topic", code="m2-06"))[1]["mistakes"]) == 1
-        assert "mistakes" not in (await post(other, "topic", code="m2-06"))[1]
-        t = await solve(c, env, "test", "m2-06", 6)
+        assert (await post(c, "run/start", kind="mashq", ref="m2-104"))[1]["run"] == r["run"]   # davom etadi
+        assert (await post(c, "me"))[1]["prog"]["m2-104"] == [1, 0, .1, 0]
+        assert len((await post(c, "topic", code="m2-104"))[1]["mistakes"]) == 1
+        assert "mistakes" not in (await post(other, "topic", code="m2-104"))[1]
+        t = await solve(c, env, "test", "m2-104", 6)
         assert (await post(other, "run/result", run=t["run"]))[0] == 400
-        assert (await post(c, "me"))[1]["prog"]["m2-06"][3] == 60
+        assert (await post(c, "me"))[1]["prog"]["m2-104"][3] == 60
         assert (await post(c, "run/answer", run=t["run"], i=0, a=0))[0] == 400                 # topshirilgan
-        t2 = await solve(c, env, "test", "m2-06", 8)
+        t2 = await solve(c, env, "test", "m2-104", 8)
         _, res = await post(c, "run/result", run=t2["run"])
         assert res["p"] == 80 and sum(q["m"] == q["a"] for q in res["items"]) == 8
         async with env.db() as s:
-            sec = "m2:%d" % (await s.execute(select(LearnTopic.sec_n).where(LearnTopic.code == "m2-06"))).scalar()
+            s.add_all([LearnQuestion(topic="m2-105", level="oson", sub="", text=f"savol {i}", options=["1", "2", "3", "4"], answer=0, solution="") for i in range(10)])
+            await s.commit()
+            sec = "m2:%d" % (await s.execute(select(LearnTopic.sec_n).where(LearnTopic.code == "m2-104"))).scalar()
         await solve(c, env, "nazorat", sec, 15)
         _, m = await post(c, "me")
-        assert m["prog"]["m2-06"][3] == 80 and m["secs"] == {sec: 75}
+        assert m["prog"]["m2-104"][3] == 80 and m["secs"] == {sec: 75}
         assert m["week"]["topics"] == 1 and m["week"]["n"] == 41 and len(m["hist"]) == 3
         assert (await post(other, "me"))[1]["prog"] == {}
 
@@ -199,7 +202,7 @@ async def test_learning_path(env):
 async def test_test_kind_hides_key_until_finish(env):
     async with TestClient(TestServer(env.app)) as c:
         await login(c, env, 5)
-        _, r = await post(c, "run/start", kind="test", ref="m2-06")
+        _, r = await post(c, "run/start", kind="test", ref="m2-104")
         _, x = await post(c, "run/answer", run=r["run"], i=0, a=1)
         assert set(x) == {"ok"}
         assert (await post(c, "run/result", run=r["run"]))[0] == 400
@@ -266,16 +269,6 @@ async def test_certificate_check(env):
             assert (await post(c, "cert", code=bad))[1] == {"ok": True, "found": False}
 
 
-async def test_seed_runs_once(env):
-    async with env.db() as s:
-        (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-01"))).scalar_one().title = "Yangi nom"
-        await s.commit()
-    await learn_api.ensure_seed()
-    async with env.db() as s:
-        assert (await s.execute(select(func.count(LearnTopic.id)).where(LearnTopic.active))).scalar() == N_ALL
-        assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"
-
-
 # ======================= kontent yuklash =======================
 def _q(n, extra=""):
     return (f"#SAVOL\nqiyinlik: o‘rta\nkichik: Amallar\nsavol: {n} + [[1|2]] ni toping\nva yozing\nA) {n}\nB) {n}1\nC) {n}2\nD) {n}3\n"
@@ -284,7 +277,7 @@ def _q(n, extra=""):
 
 def test_file_parse():
     p = LF.finish(LF.parse_text(LF.TEMPLATE))
-    t = p.topics["m1-01"]
+    t = p.topics["m2-87"]
     assert not p.errors and not t.errors and len(t.goals) == 3 and t.video == ""
     assert t.lesson[0]["f"] == ["2 + 3 · 4 = 2 + 12 = 14", "(2 + 3) · 4 = 5 · 4 = 20"] and t.examples[0]["st"][2] == ["Javob", "6 · 3 = 18"]
     assert t.questions[0]["answer"] == 0 and len(t.questions[0]["options"]) == 4
@@ -337,14 +330,14 @@ async def test_bulk_load(env):
         s.add(Staff(tg_id=900, full_name="Rahbar", roles="rahbar", current_role="rahbar"))
         s.add(Staff(tg_id=901, full_name="Ustoz", roles="oqituvchi", current_role="oqituvchi"))
         await s.commit()
-        old = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar()
+        old = (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-104", LearnQuestion.active))).scalar()
     assert old > 0
-    txt = ("#TARTIB m1\nbolim: Yangi bo'lim\nm1-02 |\nm1-990 | Yangi mavzu\n#MAVZU m1-990\n" + "".join(_q(i) for i in range(12))
-           + "#MAVZU m2-06\n" + _q(5) + "#MAVZU m1-02\n#SAVOL\nsavol: chala\n#MAVZU bi-999\nnomi: Yo'q\n#MARKAZ\nmanzil: Sinov ko'chasi\nxarita: javascript:1\n#KURS\nnomi: Kimyo\nnarx: 1 so'm")
+    txt = ("#TARTIB fz\nbolim: Yangi bo'lim\nfz-02 |\nfz-990 | Yangi mavzu\n#MAVZU fz-990\n" + "".join(_q(i) for i in range(12))
+           + "#MAVZU m2-104\n" + _q(5) + "#MAVZU fz-02\n#SAVOL\nsavol: chala\n#MAVZU bi-999\nnomi: Yo'q\n#MARKAZ\nmanzil: Sinov ko'chasi\nxarita: javascript:1\n#KURS\nnomi: Kimyo\nnarx: 1 so'm")
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         z.writestr("a/hammasi.txt", txt)
-        z.writestr("m1-990 konspekt.pdf", b"%PDF-1.4 x")
+        z.writestr("fz-990 konspekt.pdf", b"%PDF-1.4 x")
         z.writestr("nomsiz.pdf", b"%PDF")
     bot = LoadBot({"zip": b.getvalue()})
     doc = NS(file_name="k.zip", file_id="zip", file_size=100, mime_type="application/zip")
@@ -352,7 +345,7 @@ async def test_bulk_load(env):
     assert not out                                           # faqat rahbar
     await learn_load.got_doc(NS(document=doc, from_user=boss, answer=ans, caption=None), bot)
     rep, kw = out[-1]
-    assert "❌ <code>m1-02</code>" in rep and "✅ <code>m1-990</code>" in rep and "bunday mavzu yo'lda yo'q" in rep and "yashirinadi" in rep and "nomsiz.pdf" in rep
+    assert "❌ <code>fz-02</code>" in rep and "✅ <code>fz-990</code>" in rep and "bunday mavzu yo'lda yo'q" in rep and "yashirinadi" in rep and "nomsiz.pdf" in rep
     data = kw["reply_markup"].inline_keyboard[0][0].callback_data
     n = len(out)
     await learn_load.confirm(NS(data=data, from_user=other, answer=ans, message=msg), bot)
@@ -360,20 +353,20 @@ async def test_bulk_load(env):
     await learn_load.confirm(NS(data=data, from_user=boss, answer=ans, message=msg), bot)
     assert "Mavzu: 2" in out[-1][0] and "PDF: 1" in out[-1][0] and bot.gone == [9]
     async with env.db() as s:
-        act = [t.code for t in (await s.execute(select(LearnTopic).where(LearnTopic.track == "m1", LearnTopic.active).order_by(LearnTopic.pos))).scalars()]
-        assert act == ["m1-02", "m1-990"]
-        new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-990"))).scalar_one()
-        top = (await s.execute(select(func.max(LearnTopic.sec_n)).where(LearnTopic.track == "m1"))).scalar()
-        assert new.sec_n == top == 14                        # yangi bo'lim eski bo'lim raqamini egallamaydi
-        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar() == 1
-        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06"))).scalar() == old + 1
-        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-06"))).scalar_one()
+        act = [t.code for t in (await s.execute(select(LearnTopic).where(LearnTopic.track == "fz", LearnTopic.active).order_by(LearnTopic.pos))).scalars()]
+        assert act == ["fz-02", "fz-990"]
+        new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "fz-990"))).scalar_one()
+        top = (await s.execute(select(func.max(LearnTopic.sec_n)).where(LearnTopic.track == "fz"))).scalar()
+        assert new.sec_n == top == 15                        # yangi bo'lim eski bo'lim raqamini egallamaydi
+        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-104", LearnQuestion.active))).scalar() == 1
+        assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-104"))).scalar() == old + 1
+        t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-104"))).scalar_one()
         assert t.content["lesson"]                           # berilmagan qism o'zgarmaydi
         assert (await s.get(Setting, "site:info")).value["markaz"] == {"manzil": "Sinov ko'chasi"}
 
     # botdagi video va matnli havola
     async def rep_(*a, **k): out.append((a[0], k))
-    v = NS(video=NS(file_id="vid", file_name=None), caption="M1 990 dars", from_user=boss, answer=ans, reply=rep_)
+    v = NS(video=NS(file_id="vid", file_name=None), caption="FZ 990 dars", from_user=boss, answer=ans, reply=rep_)
     await learn_load.got_video(v)
     assert "Video qo'yildi" in out[-1][0]
     v.caption = "kodsiz"
@@ -381,18 +374,18 @@ async def test_bulk_load(env):
     assert "Qaysi mavzu" in out[-1][0]
     env.app["bot"] = bot
     async with TestClient(TestServer(env.app)) as c:
-        _, r = await post(c, "topic", code="m1-990")
-        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vm1-990" and "vid" not in str(r["video"])
-        assert r["pdf"] == "/s/pdf/m1-990"
-        g = await c.get("/s/pdf/m1-990")
+        _, r = await post(c, "topic", code="fz-990")
+        assert r["lesson"] == [{"h": "Yangi mavzu", "p": ""}] and r["tgv"] == "https://t.me/test_bot?start=vfz-990" and "vid" not in str(r["video"])
+        assert r["pdf"] == "/s/pdf/fz-990"
+        g = await c.get("/s/pdf/fz-990")
         assert g.status == 200 and g.content_type == "application/pdf" and (await g.read()).startswith(b"%PDF")
-        assert (await c.get("/s/pdf/m1-02")).status == 404
+        assert (await c.get("/s/pdf/fz-02")).status == 404
         _, i = await post(c, "info")
         assert i["site"]["kurs"][0]["nomi"] == "Kimyo"
     sent = []
 
     async def av(fid, **k): sent.append((fid, k))
-    assert await learn_load.send_video(NS(answer_video=av, answer=ans), "vm1-990") and sent[0][0] == "vid" and sent[0][1]["protect_content"]
+    assert await learn_load.send_video(NS(answer_video=av, answer=ans), "vfz-990") and sent[0][0] == "vid" and sent[0][1]["protect_content"]
     assert not await learn_load.send_video(NS(answer_video=av, answer=ans), "vali")
 
     async def clear(): out.append(("clear", {}))
@@ -406,30 +399,55 @@ def test_zip_bad():
     assert LF.parse_text("#MARKAZ\nmanzil:\n#KURS\nnomi:").empty          # bo'sh qolip eskisini o'chirmaydi
 
 
+async def _codes(s, *codes):
+    return dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.code.in_(codes)))).all())
+
+
 async def test_plan_applied_once(env):
-    """To'liq ro'yxat eski bazaga kod bo'yicha qo'yiladi, kontent joyida qoladi va qayta ishga tushganda rahbar o'zgartirgani buzilmaydi."""
+    """Ro'yxat bir marta qo'yiladi; qayta ishga tushganda rahbar o'zgartirgani buzilmaydi, versiya oshsa faqat o'sha yo'l yangilanadi."""
     async with env.db() as s:
-        rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
-        assert sum(t.active for t in rows.values()) == N_ALL and not rows["m2-12"].active and {t["code"] for t in L.seed()["topics"]} <= set(rows)
-        assert rows["m2-06"].content["lesson"] and rows["m2-06"].title == "Tenglama va sistemalar"
-        lost = select(func.count(LearnQuestion.id)).where(LearnQuestion.active, LearnQuestion.topic.in_([c for c, t in rows.items() if not t.active]))
-        assert not (await s.execute(lost)).scalar()            # yashiringan mavzuda savol qolmaydi
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active))).scalars()}
+        assert len(rows) == N_ALL and not [c for c in rows if c[:2] in ("m1", "gm")]
         sec: dict = {}
-        for t in sorted((t for t in rows.values() if t.active), key=lambda t: t.pos):
+        for t in rows.values():
             sec.setdefault((t.track, t.sec_n), set()).add(t.sec)
         assert all(len(v) == 1 for v in sec.values())
-        rows["m1-01"].title = "Rahbar nomi"
+        rows["bi-01"].title = "Rahbar nomi"
         await s.commit()
     await learn_api.ensure_seed()
     async with env.db() as s:
-        assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Rahbar nomi"
-        (await s.get(Setting, "learn:plan")).value = {"v": 2}                  # faqat o'zgargan yo'l (fizika) qayta qo'yiladi
+        assert (await _codes(s, "bi-01"))["bi-01"] == "Rahbar nomi"
+        (await s.get(Setting, "learn:plan")).value = {**learn_api.PLAN, "fz": 2}
         (await s.execute(select(LearnTopic).where(LearnTopic.code == "fz-01"))).scalar_one().title = "Eski"
         await s.commit()
     await learn_api.ensure_seed()
     async with env.db() as s:
-        got = dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.code.in_(["m1-01", "fz-01"])))).all())
-        assert got["m1-01"] == "Rahbar nomi" and got["fz-01"] != "Eski"
+        got = await _codes(s, "bi-01", "fz-01")
+        assert got["bi-01"] == "Rahbar nomi" and got["fz-01"] != "Eski"
+
+
+async def test_plan_upgrades_old_base(env):
+    """Eski ro'yxatli server: namuna savollar yangi mavzusiga ko'chadi, chiqqan mavzular yashirinadi, natija va dars o'chmaydi."""
+    async with env.db() as s:
+        n = (await s.execute(select(func.count(LearnQuestion.id)))).scalar()
+        for q in (await s.execute(select(LearnQuestion).where(LearnQuestion.topic == "m2-104"))).scalars():
+            q.topic = "m2-06"
+        s.add(LearnTopic(code="m2-06", track="m2", sec_n=2, sec="Tenglamalar", pos=1500, title="Tenglama va sistemalar", content={"lesson": [{"h": "x"}]}))
+        s.add(LearnTopic(code="gm-15", track="gm", sec_n=1, sec="A", pos=2000, title="Balandlik", content={}))
+        s.add(LearnProgress(tg_id=5, topic="m2-06", best=80))
+        await s.delete(await s.get(Setting, "learn:plan"))
+        await s.commit()
+    await learn_api.ensure_seed()
+    async with env.db() as s:
+        cnt = lambda *w: select(func.count(LearnQuestion.id)).where(*w)                                  # noqa: E731
+        assert (await s.execute(cnt())).scalar() == n and (await s.execute(cnt(LearnQuestion.topic == "m2-104"))).scalar() == 10
+        hid = {t.code: t for t in (await s.execute(select(LearnTopic).where(LearnTopic.active.is_(False)))).scalars()}
+        assert set(hid) == {"m2-06", "gm-15"} and hid["m2-06"].content["lesson"]
+        assert (await s.execute(select(LearnProgress.best))).scalar() == 80
+    async with TestClient(TestServer(env.app)) as c:
+        await login(c, env, 5)
+        _, m = await post(c, "me")
+        assert list(m["tracks"]) == list(L.TRACKS) and m["tracks"]["gm"]["sec"] == [] and m["prog"]["m2-06"][3] == 80
 
 
 def test_three_digit_codes():

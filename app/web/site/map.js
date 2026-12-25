@@ -26,7 +26,7 @@ function drawSection(track, si, first, topics, W, state, flagged = true) {
     for (let r = 0, a = 0; r < rows; r++) { const b = a + Math.ceil((topics.length - a) / (rows - r)), s = state.slice(a, b); s.sec = state.sec; out.push(drawSection(track, si, first + a, topics.slice(a, b), W, s, r === rows - 1)); a = b; }
     return out.join('');
   }
-  const wide = W >= 700, n = topics.length, H = wide ? 232 : 104 + n * 98 + 34, mob = !wide;
+  const wide = W >= 700, n = topics.length, H = wide ? 250 : 104 + n * 98 + 34, mob = !wide;
   const gap = wide ? Math.min(n < 3 ? 230 : 190, (W - 150) / n) : 98, f = wide ? Curve.wide(track, si, n) : Curve.tall(track, n, W);
   const pt = (t) => wide ? [76 + t * gap, f(t) + 4] : [f(t), 98 + t * gap];
   const poly = (a, b, g = pt) => { let s = []; if (track === 'm1') { for (let t = a; t < b - 1e-6; t += .5) { const p = g(t), q = g(t + .5); s.push(p, wide ? [q[0], p[1]] : [p[0], q[1]]); } s.push(g(b)); }

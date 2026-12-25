@@ -1,7 +1,7 @@
 """/kontent — o'quv yo'liga ommaviy yuklash (faqat rahbar).
 
-Shu rejimda botga yuboriladi: kontent fayli (.txt yoki .zip), kod izohli video (m1-01), kod nomli PDF (m1-01.pdf),
-«m1-01 https://youtu.be/…» qatorlari. Matn fayl avval tekshiriladi, hisobot chiqadi va tasdiqdan keyin yoziladi."""
+Shu rejimda botga yuboriladi: kontent fayli (.txt yoki .zip), kod izohli video (m2-87), kod nomli PDF (m2-87.pdf),
+«m2-87 https://youtu.be/…» qatorlari. Matn fayl avval tekshiriladi, hisobot chiqadi va tasdiqdan keyin yoziladi."""
 from __future__ import annotations
 
 import re
@@ -60,9 +60,9 @@ async def status(s) -> dict[str, list[tuple[LearnTopic, list[str]]]]:
 
 HELP = ("📚 <b>Saytga kontent yuklash</b>\n\n{st}\n\n<b>Shu yerga yuboring:</b>\n"
         "• <b>.txt</b> yoki <b>.zip</b> fayl: dars, misol, savollar, markaz ma'lumoti\n"
-        "• <b>Video</b>, izohiga mavzu kodini yozing: <code>m1-01</code>\n"
-        "• <b>YouTube havolalari</b>, har qatorda: <code>m1-01 havola</code>\n"
-        "• <b>PDF</b>, nomi yoki izohi kod bilan: <code>m1-01.pdf</code>\n\n"
+        "• <b>Video</b>, izohiga mavzu kodini yozing: <code>m2-87</code>\n"
+        "• <b>YouTube havolalari</b>, har qatorda: <code>m2-87 havola</code>\n"
+        "• <b>PDF</b>, nomi yoki izohi kod bilan: <code>m2-87.pdf</code>\n\n"
         "Bir vaqtda ko'p fayl yuborsangiz ham bo'ladi. Tugatish: «tayyor».")
 KB = IM(inline_keyboard=[[IB(text="📄 Namuna fayl", callback_data="lkt:tpl"), IB(text="🔎 Nima yetishmaydi", callback_data="lkt:miss")],
                          [IB(text="🔢 Mavzu kodlari", callback_data="lkt:codes")]])
@@ -198,7 +198,7 @@ async def _media(m: Message, kind: str, fid: str, name: str, have: dict) -> None
     hit = re.search(r"(?<![a-z0-9])(m1|m2|gm|fz|bi)[-_ ]?(\d{2,3})(?!\d)", cap)
     code = f"{hit.group(1)}-{hit.group(2)}" if hit else ""
     if code not in have:
-        await m.reply("Qaysi mavzu? Izohiga kodini yozib qayta yuboring, masalan: <code>m1-01</code>")
+        await m.reply("Qaysi mavzu? Izohiga kodini yozib qayta yuboring, masalan: <code>m2-87</code>")
         return
     async with Session() as s:
         st = await _boss(s, m.from_user.id)
@@ -237,7 +237,7 @@ async def got_text(m: Message, state: FSMContext) -> None:
         await s.commit()
     bad += [f"{c}: bunday mavzu yo'q" for c in ok if c not in rows]
     await m.answer((f"✅ {len(rows)} ta mavzuga video qo'yildi." if rows else "Video havolasi topilmadi.")
-                   + ("\n\nTushunmadim:\n" + "\n".join("• " + escape(x) for x in bad[:10]) + "\n\nHar qator: <code>m1-01 https://youtu.be/…</code>" if bad else ""))
+                   + ("\n\nTushunmadim:\n" + "\n".join("• " + escape(x) for x in bad[:10]) + "\n\nHar qator: <code>m2-87 https://youtu.be/…</code>" if bad else ""))
 
 
 @router.message(Kon.on, ~F.text)
@@ -317,7 +317,7 @@ async def confirm(c: CallbackQuery, bot: Bot) -> None:
 
 
 async def send_video(m: Message, arg: str) -> bool:
-    """/start vm1-01 — saytdagi «Videoni ko'rish» tugmasi: video shu chatga keladi."""
+    """/start vm2-87 — saytdagi «Videoni ko'rish» tugmasi: video shu chatga keladi."""
     code = arg[1:]
     if not LF.CODE.match(code):
         return False

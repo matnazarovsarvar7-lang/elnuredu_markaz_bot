@@ -3,11 +3,11 @@
 Bitta faylda istalgancha bo'lim bo'ladi. Bo'lim «#NOM» qatoridan boshlanadi, ichida «kalit: qiymat» (keyingi
 qatorlar ham shu kalitga tegishli). Mavzuda qaysi qism berilsa, o'sha qism to'liq almashadi, qolgani o'zgarmaydi.
 
-#MAVZU m1-01      nomi, maqsad (A; B; C), video (YouTube)
+#MAVZU m2-87      nomi, maqsad (A; B; C), video (YouTube)
 #DARS             sarlavha, matn, formula (har qatorda bitta), izoh, chizma (<svg>…</svg>)   — bitta ekran
 #MISOL            shart, savol, qadam (Nomi | ifoda; bir necha marta), tekshiruv
 #SAVOL            qiyinlik, kichik, savol, chizma, A)…E), javob, yechim, namuna (ha)
-#TARTIB m1        bolim: Sonlar / m1-01 | Natural sonlar …   — mavzular tartibi
+#TARTIB m1        bolim: Sonlar / m2-87 | Natural sonlar …   — mavzular tartibi
 #MARKAZ           haqida, manzil, xarita, telefon, vaqt, telegram
 #USTOZ            ism, fan, matn
 #KURS             nomi, kimga, kunlar, narx
@@ -249,7 +249,7 @@ def parse_text(raw: str, p: Pack | None = None) -> Pack:
         if kind == "MAVZU":
             skip = not CODE.match(arg)
             if skip:
-                p.errors.append(f"#MAVZU «{arg[:20]}»: kod m1-01 ko'rinishida bo'lsin")
+                p.errors.append(f"#MAVZU «{arg[:20]}»: kod m2-87 ko'rinishida bo'lsin")
                 continue
             cur = p.topics.setdefault(arg, TopicPart(arg))
             cur.title = f.get("nomi", "")[:120] or cur.title
@@ -311,7 +311,7 @@ def _decode(b: bytes) -> str:
 
 
 def read(name: str, data: bytes) -> Pack:
-    """Fayl → Pack. Zip ichida: .txt fayllar va kod bilan nomlangan PDF (m1-01.pdf)."""
+    """Fayl → Pack. Zip ichida: .txt fayllar va kod bilan nomlangan PDF (m2-87.pdf)."""
     p = Pack()
     if not name.lower().endswith(".zip"):
         if len(data) > MAX_TXT:
@@ -347,7 +347,7 @@ def read(name: str, data: bytes) -> Pack:
                 m = re.match(r"^((?:m1|m2|gm|fz|bi)-\d{2,3})(?!\d)", low)
                 b = z.read(i) if m else b""
                 if not m:
-                    p.errors.append(f"{base}: PDF nomi mavzu kodi bilan boshlansin (m1-01.pdf)")
+                    p.errors.append(f"{base}: PDF nomi mavzu kodi bilan boshlansin (m2-87.pdf)")
                 elif b[:4] != b"%PDF":
                     p.errors.append(f"{base}: PDF emas")
                 else:
@@ -362,7 +362,7 @@ def read(name: str, data: bytes) -> Pack:
 
 
 def links(text: str) -> tuple[dict[str, str], list[str]]:
-    """Xabardagi «m1-01 https://youtu.be/…» qatorlari → ({kod: video id}, xato qatorlar)."""
+    """Xabardagi «m2-87 https://youtu.be/…» qatorlari → ({kod: video id}, xato qatorlar)."""
     ok, bad = {}, []
     for ln in norm(text).split("\n"):
         w = ln.split()
@@ -376,8 +376,8 @@ def links(text: str) -> tuple[dict[str, str], list[str]]:
     return ok, bad
 
 
-TEMPLATE = """#MAVZU m1-01
-nomi: Natural sonlar
+TEMPLATE = """#MAVZU m2-87
+nomi: Natural sonlar va ular ustida amallar
 maqsad: Sonning xonalari; Amallar tartibi; Bo'linish belgilari
 video:
 

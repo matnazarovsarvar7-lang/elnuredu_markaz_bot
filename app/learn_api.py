@@ -28,11 +28,7 @@ TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati",
           "variant": "To'liq variant", "namuna": "Namuna savollar"}
 
 
-PLAN = {"m1": 2, "m2": 3, "gm": 3, "fz": 3, "bi": 3}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
-
-# namuna savollar eski umumiy mavzulardan aniq mavzuga ko'chadi: eski kod → (eski nom, yangi kod)
-MOVE = {"m2-01": ("Sonlar va amallar", "m2-23"), "m2-02": ("Ko'phad va kasrlar", "m2-24"), "m2-05": ("Trigonometriya", "gm-14"),
-        "m2-07": ("Tengsizliklar", "m2-42"), "m2-12": ("Uchburchaklar", "gm-15")}
+PLAN = {"m1": 4, "m2": 4, "gm": 4, "fz": 3, "bi": 3}      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
 
 
 def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
@@ -59,38 +55,35 @@ def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
                 i += 1
 
 
-async def _plan(s) -> None:
-    """To'liq mavzular ro'yxati (content/mavzular.txt) har versiyada bir marta qo'yiladi; rahbar keyin /kontent orqali o'zgartira oladi."""
-    from app.logic import learnfile as LF
-    row = await s.get(Setting, "learn:plan")
-    was = dict(row.value or {}) if row else {}
-    todo = [k for k, v in PLAN.items() if was.get(k, was.get("v", 0)) < v]
-    if not todo:
-        return
-    p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
-    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, {k: p.order.get(k, []) for k in todo})
-    if "gm" in todo:
-        for old, (sub, new) in MOVE.items():
-            await s.execute(update(LearnQuestion).where(LearnQuestion.topic == old, LearnQuestion.sub == sub).values(topic=new))
-    if row:
-        row.value = dict(PLAN)
-    else:
-        s.add(Setting(key="learn:plan", value=dict(PLAN)))
-    await s.commit()
-
-
 async def ensure_seed() -> None:
-    """Birinchi ishga tushishda mavzular va namuna mavzu bazaga yoziladi, keyin to'liq ro'yxat qo'yiladi."""
+    """Ishga tushganda: mavzular ro'yxati (content/mavzular.txt) har versiyada bir marta qo'yiladi, namuna dars va savollar o'z mavzusiga
+    joylanadi. Fayldan chiqqan mavzu yashirinadi, uning darsi va natijalari bazada qoladi. Rahbar keyin /kontent orqali o'zgartira oladi."""
+    from app.logic import learnfile as LF
     async with Session() as s:
-        if (await s.execute(select(func.count(LearnTopic.id)))).scalar():
-            return await _plan(s)
+        row = await s.get(Setting, "learn:plan")
+        was = dict(row.value or {}) if row else {}
+        todo = [k for k, v in PLAN.items() if was.get(k, was.get("v", 0)) < v]
+        if not todo:
+            return
+        rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
+        fresh = not rows
+        p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
+        apply_order(s, rows, {k: p.order.get(k, []) for k in todo})
         d = L.seed()
-        for i, t in enumerate(d["topics"]):
-            s.add(LearnTopic(**t, pos=i, content=d["content"].get(t["code"], {})))
+        for code, c in d["content"].items():
+            if code[:2] in todo and code in rows and not rows[code].content:
+                rows[code].content = c
         for q in d["questions"]:
-            s.add(LearnQuestion(**q))
+            if fresh:
+                s.add(LearnQuestion(**q))
+            elif q["topic"][:2] in todo:                      # namuna savol oldingi ro'yxatdagi mavzuda turgan bo'lsa, ko'chadi
+                await s.execute(update(LearnQuestion).where(LearnQuestion.text == q["text"], LearnQuestion.solution == q["solution"])
+                                .values(topic=q["topic"], sub=q["sub"], sample=bool(q.get("sample"))))
+        if row:
+            row.value = dict(PLAN)
+        else:
+            s.add(Setting(key="learn:plan", value=dict(PLAN)))
         await s.commit()
-        await _plan(s)
 
 
 async def _topics(s) -> list[LearnTopic]:
