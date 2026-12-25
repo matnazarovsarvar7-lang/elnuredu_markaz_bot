@@ -332,99 +332,230 @@ fz-63 | Radioaktiv yemirilish qonuni
 fz-62 | Yadroning bog'lanish energiyasi
 fz-64 | Yadro reaksiyalari
 #TARTIB bi
-bolim: Kirish va xilma-xillik
-bi-16 | Biologiya fani va usullari
-bi-17 | Tiriklikning tuzilish darajalari
+bolim: Biologiyaga kirish
+bi-16 | Biologiya fani va olimlari
+bi-85 | Biologiyani o'rganish usullari
+bi-86 | Tiriklikning xususiyatlari
+bi-17 | Hayotning tuzilish darajalari
 bi-01 | Organizmlar sistematikasi
+bi-87 | Jakkard va Sorensen indeksi
+bolim: Viruslar, bakteriyalar, zamburug'lar
 bi-18 | Viruslar
+bi-46 | Hujayra: birinchi tanishuv
 bi-02 | Bakteriyalar
-bi-19 | Zamburug'lar va lishayniklar
-bi-20 | Bir hujayralilar
-bolim: O'simliklar
+bi-88 | Sianobakteriyalar
+bi-19 | Zamburug'lar
+bi-89 | Lishayniklar
+bolim: O'simlikning tuzilishi
+bi-90 | O'simliklar dunyosi, hayotiy shakllari
 bi-03 | O'simlik to'qimalari
-bi-21 | Ildiz
-bi-22 | Novda va poya
-bi-23 | Barg
-bi-24 | Gul va to'pgul
-bi-25 | Changlanish va qo'sh urug'lanish
-bi-26 | Urug' va meva
-bi-27 | Suvo'tlar
-bi-28 | Yo'sinlar va qirqquloqlar
+bi-21 | Ildiz turlari va shakl o'zgarishi
+bi-91 | Ildizning ichki tuzilishi
+bi-92 | Novda va kurtak
+bi-22 | Poya xillari va ichki tuzilishi
+bi-93 | Shakli o'zgargan novdalar
+bi-23 | Bargning tashqi tuzilishi
+bi-94 | Bargning ichki tuzilishi
+bolim: O'simlik hayoti va ko'payishi
+bi-95 | Mineral oziqlanish, ildiz bosimi
+bi-96 | Poyada moddalar harakati
+bi-97 | Bargda fotosintez va nafas olish
+bi-98 | Suv bug'latish va xazonrezgilik
+bi-99 | O'simlikning o'sishi va harakati
+bi-100 | Vegetativ ko'payish
+bi-24 | Gulning tuzilishi va xillari
+bi-101 | To'pgullar
+bi-102 | Gullarning changlanishi
+bi-25 | Qo'sh urug'lanish
+bi-26 | Urug' va uning unishi
+bi-103 | Mevalar va ularning tarqalishi
+bolim: O'simliklar sistematikasi
+bi-104 | O'simliklar sistematikasi
+bi-27 | Yashil suvo'tlar
+bi-105 | Qo'ng'ir va qizil suvo'tlar
+bi-106 | Yo'sinlar
+bi-28 | Qirqbo'g'imlar va qirqquloqlar
 bi-29 | Ochiq urug'lilar
-bi-30 | Yopiq urug'lilar oilalari
-bolim: Hayvonlar
+bi-30 | Yopiq urug'lilar
+bi-107 | Ra'nodoshlar va karamdoshlar
+bi-108 | Sho'radoshlar va gulxayridoshlar
+bi-109 | Burchoqdoshlar va ituzumdoshlar
+bi-110 | Tokdoshlar va qovoqdoshlar
+bi-111 | Qoqio'tdoshlar
+bi-112 | Bir pallali oilalar
+bi-113 | Dorivor va zaharli o'simliklar
+bolim: Umurtqasiz hayvonlar
+bi-114 | Zoologiya va hayvonlar tasnifi
+bi-115 | Soxtaoyoqlilar va xivchinlilar
+bi-20 | Infuzoriyalar va sporalilar
 bi-31 | Bo'shliqichlilar
-bi-32 | Yassi va to'garak chuvalchanglar
+bi-32 | Yassi chuvalchanglar
+bi-116 | To'garak va parazit chuvalchanglar
 bi-33 | Halqali chuvalchanglar
 bi-34 | Mollyuskalar
-bi-35 | Bo'g'imoyoqlilar
-bi-36 | Lansetnik va baliqlar
-bi-37 | Suvda va quruqlikda yashovchilar
-bi-38 | Sudralib yuruvchilar
-bi-39 | Qushlar
-bi-40 | Sutemizuvchilar
+bi-117 | Qisqichbaqasimonlar
+bi-118 | O'rgimchaksimonlar
+bi-35 | Hasharotlarning tuzilishi
+bi-119 | Hasharotlarning rivojlanishi
+bi-120 | To'liq o'zgaruvchan hasharotlar
+bi-121 | Hasharotlarning ahamiyati
+bolim: Umurtqali hayvonlar
+bi-122 | Lansetnik
+bi-36 | Baliqlarning tuzilishi
+bi-123 | Baliqlar: sezgi va ko'payish
+bi-124 | Baliqlarning xilma-xilligi
+bi-37 | Baqaning tuzilishi
+bi-125 | Amfibiyalar xilma-xilligi
+bi-126 | Kaltakesakning tuzilishi
+bi-38 | Sudralib yuruvchilar xilma-xilligi
+bi-39 | Qushlarning tashqi tuzilishi
+bi-127 | Qushlarning ichki tuzilishi
+bi-128 | Qushlarning ko'payishi va mavsumi
+bi-129 | Qushlarning xilma-xilligi
+bi-40 | Sutemizuvchilarning tuzilishi
+bi-130 | Sutemizuvchilar guruhlari
+bi-131 | Qo'lqanotli, kemiruvchi, yirtqichlar
+bi-132 | Dengiz va tuyoqli sutemizuvchilar
+bi-133 | Primatlar
+bi-134 | Parrandachilik va chorvachilik
 bi-04 | Umurtqalilarni solishtirish
-bolim: Hujayraning kimyoviy tarkibi
-bi-41 | Suv va mineral moddalar
-bi-42 | Uglevodlar va lipidlar
-bi-05 | Oqsillar va fermentlar
-bi-43 | Nuklein kislotalar va ATF
+bolim: Odam: tana, bezlar, harakat, qon
+bi-135 | Odam organizmi va tashqi muhit
+bi-61 | To'qimalar, organlar, sistemalar
+bi-71 | Ichki sekretsiya bezlari
+bi-12 | Suyaklar va skelet
+bi-136 | Muskullar va ularning ishi
+bi-137 | Qomat va birinchi yordam
+bi-62 | Qonning tarkibi
+bi-138 | Qon guruhlari
+bi-139 | Immunitet
+bolim: Odam: qon aylanish, nafas, hazm
+bi-63 | Yurakning tuzilishi
+bi-140 | Qon tomirlari va qon aylanish
+bi-141 | Qon aylanishning boshqarilishi
+bi-142 | Qon ketganda birinchi yordam
+bi-64 | Nafas olish organlari
+bi-143 | O'pka va to'qimada gaz almashinuvi
+bi-144 | Nafasning boshqarilishi
+bi-65 | Hazm organlari
+bi-145 | Hazmning boshqarilishi, kasalliklar
+bi-146 | Odamda moddalar almashinuvi
+bi-66 | Vitaminlar
+bi-147 | Energiya sarfi va ovqatlanish
+bolim: Odam: teri, ayirish, nerv
+bi-68 | Terining tuzilishi va hosilalari
+bi-148 | Teri gigiyenasi, birinchi yordam
+bi-67 | Siydik ayirish sistemasi
+bi-13 | Nerv sistemasi va refleks
+bi-149 | Orqa miya
+bi-150 | Bosh miya
+bi-151 | Nerv kasalliklari va gigiyenasi
+bolim: Odam: oliy nerv, sezgi, ko'payish
+bi-69 | Shartli va shartsiz reflekslar
+bi-152 | Tafakkur, nutq va hissiyot
+bi-153 | Xotira va uyqu
+bi-70 | Ko'rish organi
+bi-154 | Eshitish va muvozanat
+bi-155 | Hid va ta'm bilish
+bi-72 | Ko'payish organlari va homila
+bi-156 | Bolaning o'sishi va rivojlanishi
 bolim: Hujayra tuzilishi
-bi-44 | Hujayra nazariyasi va membrana
-bi-06 | Sitoplazma va organoidlar
+bi-157 | Hujayrani o'rganish usullari
+bi-44 | Eukariot hujayra va membrana
+bi-158 | Sitoplazma
+bi-06 | Membranali organoidlar
 bi-45 | Yadro va xromosomalar
-bi-46 | Hujayralarni solishtirish
-bolim: Moddalar almashinuvi
+bi-159 | Hujayraning kelib chiqish gipotezalari
+bolim: Molekulyar daraja
+bi-41 | Suv va mineral moddalar
+bi-42 | Uglevodlar
+bi-160 | Lipidlar
+bi-05 | Oqsillar
+bi-161 | Fermentlar
+bi-43 | Nuklein kislotalar
+bi-162 | DNK replikatsiyasi, gen faoliyati
+bi-163 | Molekulyar biologiya masalalari
+bolim: Hujayrada almashinuv va bo'linish
+bi-164 | Organizmlarning oziqlanish turlari
 bi-07 | Energiya almashinuvi
-bi-47 | Fotosintez
-bi-48 | Xemosintez
 bi-09 | Oqsil biosintezi
-bolim: Ko'payish va rivojlanish
-bi-08 | Mitoz va hujayra sikli
+bi-47 | Fotosintez bosqichlari
+bi-48 | Xemosintez
+bi-08 | Hujayra sikli va mitoz
 bi-49 | Meyoz
-bi-50 | Jinssiz va jinsiy ko'payish
-bi-51 | Gametogenez va urug'lanish
-bi-52 | Individual rivojlanish
-bolim: Genetika va seleksiya
-bi-10 | Monoduragay chatishtirish
-bi-53 | Diduragay chatishtirish
+bolim: Ko'payish va rivojlanish
+bi-50 | Jinssiz ko'payish
+bi-165 | Mikroklonlash
+bi-51 | Gametogenez
+bi-166 | Jinsiy ko'payish
+bi-52 | Ontogenez
+bolim: Genetika
+bi-167 | Genetika asoslari
+bi-10 | Mendelning I va II qonuni
 bi-54 | Allel genlar ta'siri
+bi-53 | Mendelning III qonuni
+bi-168 | Xi-kvadrat usuli
 bi-55 | Noallel genlar ta'siri
-bi-56 | Birikkan irsiylanish
-bi-57 | Jins va jinsga birikkan irsiylanish
-bi-58 | Odam genetikasi
-bi-59 | O'zgaruvchanlik va mutatsiya
-bi-11 | Seleksiya
-bi-60 | Biotexnologiya va gen injeneriyasi
-bolim: Odam: harakat, qon, nafas, hazm
-bi-61 | To'qimalar va a'zolar tizimi
-bi-12 | Tayanch-harakat tizimi
-bi-62 | Qon va immunitet
-bi-63 | Yurak va qon aylanish
-bi-64 | Nafas olish
-bi-65 | Hazm qilish
-bi-66 | Vitaminlar va ovqatlanish
-bolim: Odam: ayirish, nerv va boshqaruv
-bi-67 | Ayirish tizimi
-bi-68 | Teri
-bi-13 | Nerv tizimi
-bi-69 | Oliy nerv faoliyati
-bi-70 | Sezgi a'zolari
-bi-71 | Endokrin tizim
-bi-72 | Ko'payish va salomatlik
+bi-169 | Modifikator genlar
+bi-56 | Irsiyatning xromosoma nazariyasi
+bi-170 | Qo'sh krossingover
+bi-171 | Sitoplazmatik irsiylanish
+bi-172 | Jins genetikasi
+bi-57 | Jinsga birikkan irsiylanish
+bi-173 | Genetikadan aralash masalalar
+bolim: O'zgaruvchanlik va biotexnologiya
+bi-174 | Modifikatsion o'zgaruvchanlik
+bi-59 | Genotipik o'zgaruvchanlik
+bi-58 | Odam genetikasi usullari
+bi-175 | Odamdagi irsiy kasalliklar
+bi-11 | Seleksiya: o'simlik va hayvon
+bi-176 | Mikroorganizmlar seleksiyasi
+bi-177 | Gen injeneriyasi va fermentlari
+bi-178 | Rekombinant DNK olish
+bi-179 | Transgen o'simlik va hayvonlar
+bi-60 | Biotexnologiya
 bolim: Tur va evolyutsiya
-bi-14 | Tur va populyatsiya
-bi-73 | Populyatsiya genetikasi
-bi-74 | Evolyutsion ta'limot
+bi-14 | Tur va uning mezonlari
+bi-180 | Populyatsiya tuzilishi
+bi-73 | Xardi-Vaynberg qonuni
+bi-74 | Evolyutsion g'oyalar tarixi
 bi-75 | Evolyutsiya omillari
-bi-76 | Moslanish va tur hosil bo'lishi
-bi-77 | Evolyutsiya dalillari va yo'nalishlari
-bolim: Ekosistema va biosfera
-bi-78 | Yerda hayot taraqqiyoti
+bi-181 | Yashash uchun kurash
+bi-182 | Tabiiy tanlanish tiplari
+bi-76 | Moslanishlar
+bi-183 | Sintetik nazariya, tur hosil bo'lishi
+bi-77 | Makroevolyutsiya dalillari
+bi-184 | Evolyutsion o'zgarish tiplari
+bolim: Hayot tarixi va filogenez
+bi-185 | Hayotning paydo bo'lishi
+bi-78 | Eralar va davrlar
+bi-186 | Organik olam filogenezi
+bi-187 | O'simliklar filogenezi
+bi-188 | Hayvonot olami filogenezi
+bi-189 | Nerv va gumoral sistema filogenezi
+bi-190 | Qoplam va harakat filogenezi
+bi-191 | Nafas va qon aylanish filogenezi
+bi-192 | Hazm, ayirish, jinsiy a'zolar filogenezi
 bi-79 | Odam evolyutsiyasi
-bi-80 | Ekologik omillar
-bi-81 | Organizmlar munosabati
-bi-15 | Oziq zanjiri va energiya oqimi
-bi-82 | Ekosistemalar almashinuvi
-bi-83 | Biosfera va moddalar aylanishi
+bolim: Ekologiya va muhit omillari
+bi-193 | Ekologiya fani va usullari
+bi-194 | Yashash muhitlari
+bi-80 | Ekologik omillar tasnifi
+bi-195 | Yorug'lik
+bi-196 | Harorat
+bi-197 | Namlik, tuproq va relyef
+bi-81 | Biotik omillar
+bi-198 | Antropogen omillar
+bolim: Ekosistema va biosfera
+bi-199 | Ekosistema va uning tarkibi
+bi-15 | Trofik tuzilish
+bi-200 | Mahsuldorlik va ekologik piramida
+bi-201 | Tabiiy ekosistemalar
+bi-82 | Sun'iy ekosistemalar
+bi-202 | Biogeotsenoz barqarorligi
+bi-203 | Inson ekologiyasi
+bi-204 | Biosfera va uning chegaralari
+bi-205 | Biosfera tarkibi va biomassasi
+bi-83 | Moddalarning davriy aylanishi
+bi-206 | Biosfera evolyutsiyasi
 bi-84 | Tabiatni muhofaza qilish

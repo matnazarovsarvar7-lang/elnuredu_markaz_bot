@@ -28,7 +28,7 @@ TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati",
           "variant": "To'liq variant", "namuna": "Namuna savollar"}
 
 
-PLAN = {"m1": 2, "m2": 2, "fz": 3, "bi": 2}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
+PLAN = {"m1": 2, "m2": 2, "fz": 3, "bi": 3}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
 
 
 def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
