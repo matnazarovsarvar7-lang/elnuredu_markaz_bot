@@ -1,0 +1,938 @@
+#MAVZU gm-91
+nomi: Konus (2-qism): yoyilma va sektor
+maqsad: Yon sirtni sektorga yoyish; Yoyilma burchagini topish; Sektordan yasalgan konusni hisoblash; Qirqilgan doira masalalari; Sirt bo'ylab eng qisqa yo'lni topish
+video:
+
+#DARS
+sarlavha: Yon sirt yoyilmasi
+matn: Konusning yon sirtini yasovchisi bo'ylab kesib yoysak, sektor hosil bo'ladi. Sektorning radiusi konusning yasovchisi L, yoyi esa asos aylanasi 2πR.
+formula: sektor radiusi: L
+sektor yoyi: 2πR
+izoh: Ikki radiusni aralashtirmang: R asosniki, L sektorniki.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 185" width="420" height="185"><rect width="420" height="185" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M146.5 34.0L246.9 60.9A104 104 0 0 1 46.0 60.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="146.5" y1="34.0" x2="246.9" y2="60.9" stroke="#C77700" stroke-width="3"/><path d="M165.8 39.2A20 20 0 0 1 127.1 39.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="146.4562859340631" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ</text><text x="205.0" y="38.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L</text><circle cx="146.4562859340631" cy="34" r="3.500" fill="#0F2A47"/><text x="146.4562859340631" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="146.4562859340631" y="158.0" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">yoy = 2πR</text><ellipse cx="346.2459052014595" cy="146.0" rx="43.333333333333336" ry="11.266666666666667" fill="#DCE8F4" stroke="none"/><path d="M302.9125718681262 146.0A43.333333333333336 11.266666666666667 0 0 1 389.5792385347928 146.0" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M302.9125718681262 146.0A43.333333333333336 11.266666666666667 0 0 0 389.5792385347928 146.0" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="302.9" y1="146.0" x2="346.2" y2="51.5" stroke="#0F2A47" stroke-width="2.2"/><line x1="389.6" y1="146.0" x2="346.2" y2="51.5" stroke="#0F2A47" stroke-width="2.2"/><line x1="346.2" y1="146.0" x2="389.6" y2="146.0" stroke="#C77700" stroke-width="2.4"/><line x1="346.2" y1="51.5" x2="389.6" y2="146.0" stroke="#C77700" stroke-width="3"/><circle cx="346.2459052014595" cy="146.0" r="3.500" fill="#0F2A47"/><circle cx="346.2459052014595" cy="51.457828339823806" r="3.500" fill="#0F2A47"/><circle cx="389.5792385347928" cy="146.0" r="3.500" fill="#0F2A47"/><text x="346.2459052014595" y="40.457828339823806" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="402.5792385347928" y="151.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="346.2459052014595" y="175.26666666666668" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+
+#DARS
+sarlavha: Yoyilma burchagi
+matn: To'liq doirada 360° ga 2πL yoy to'g'ri keladi, sektorda φ ga 2πR. Burchak yoyga proporsional.
+formula: φ = 360° · R : L
+R = L · φ : 360°
+izoh: Balandlik berilsa, avval L² = H² + R² dan yasovchini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 208" width="485" height="208"><rect width="485" height="208" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 66.1L248.9 34.0A104 104 0 1 1 51.1 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="66.1" x2="248.9" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M169.0 60.0A20 20 0 1 1 131.0 60.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="105.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ</text><text x="202.6" y="37.6" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L</text><circle cx="150.0" cy="66.13776741499453" r="3.500" fill="#0F2A47"/><text x="150.0" y="54.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="150.0" y="190.13776741499453" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">2πR</text><ellipse cx="392.4" cy="143.2" rx="62.4" ry="16.224" fill="#DCE8F4" stroke="none"/><path d="M330.0 143.2A62.4 16.224 0 0 1 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 143.2A62.4 16.224 0 0 0 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="454.8" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="392.4" y1="143.2" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="2.4"/><line x1="392.4" y1="60.0" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="3"/><circle cx="392.4" cy="143.2" r="3.500" fill="#0F2A47"/><circle cx="392.4" cy="59.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="454.79999999999995" cy="143.2" r="3.500" fill="#0F2A47"/><text x="392.4" y="48.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="467.79999999999995" y="148.2" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="392.4" y1="143.2" x2="392.4" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="386.4" y="108.25599999999999" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H</text><text x="392.4" y="177.42399999999998" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+
+#DARS
+sarlavha: Doiradan sektor qirqilsa
+matn: Doiradan sektor qirqib olinib, qolganidan konus yasalsa, yoyilma burchagi qolgan qismning burchagi bo'ladi.
+formula: φ = 360° − qirqilgan burchak
+izoh: Savolni diqqat bilan o'qing: konus qirqilgan bo'lakdan yasalyaptimi yoki qolganidanmi.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="none" stroke="#8796A8" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M150.0 138.0L216.8 58.3A104 104 0 1 1 83.2 58.3Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="138.0" x2="216.8" y2="58.3" stroke="#C77700" stroke-width="3"/><text x="150" y="73.52" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">qirqildi</text><text x="204.9" y="109.2" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">L</text><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/></g></svg>
+
+#DARS
+sarlavha: Sirt bo'ylab eng qisqa yo'l
+matn: Egri sirtdagi eng qisqa yo'l yoyilmada to'g'ri kesma bo'ladi. Konusni bir marta aylanib A ga qaytish yo'li sektorning ikki chetidagi A nuqtalarni tutashtiradi.
+formula: 1) φ ni topamiz
+2) nuqtalarni yoyilmada belgilaymiz
+3) kesmani uchburchakdan topamiz
+izoh: Asos aylanasining qarama-qarshi nuqtasi yoyning o'rtasiga tushadi, u yerda burchak φ ning yarmi. Yoyilma burchagi 180° dan kichik bo'lsa, aylanib qaytish yo'li shunday topiladi.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 177" width="331" height="177"><rect width="331" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M119.5 34.0L193.1 107.5A104 104 0 0 1 46.0 107.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="119.5" y1="34.0" x2="193.1" y2="107.5" stroke="#C77700" stroke-width="3"/><path d="M133.7 48.1A20 20 0 0 1 105.4 48.1" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="119.53910524340094" y="73" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">φ</text><text x="167.1" y="73.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L</text><line x1="46.0" y1="107.5" x2="193.1" y2="107.5" stroke="#A3330B" stroke-width="3"/><circle cx="46.0" cy="107.53910524340095" r="3.500" fill="#0F2A47"/><circle cx="193.07821048680188" cy="107.53910524340094" r="3.500" fill="#0F2A47"/><text x="34.0" y="124.6" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="205.1" y="124.6" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A₁</text><circle cx="119.53910524340094" cy="34" r="3.500" fill="#0F2A47"/><text x="119.53910524340094" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="275.0782104868019" cy="140.69756700139283" rx="26.0" ry="8" fill="#DCE8F4" stroke="none"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 1 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 0 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="249.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="301.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="275.1" y1="140.7" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="2.4"/><line x1="275.1" y1="40.0" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="3"/><circle cx="275.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><circle cx="275.0782104868019" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="301.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><text x="275.0782104868019" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="314.0782104868019" y="145.69756700139283" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="275.0782104868019" y="166.69756700139283" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+
+#VIDEO
+nomi: Yoyilma va sektor
+havola:
+
+#VIDEOSAVOL
+vaqt:
+savol: Yoyilmadagi sektorning radiusi nimaga teng?
+A) R
+B) L
+C) H
+javob: B
+yechim: Uchidan asos chetigacha masofa yasovchi, u sektor radiusiga aylanadi.
+
+#VIDEOSAVOL
+vaqt:
+savol: Sektor yoyining uzunligi nimaga teng?
+A) 2πL
+B) πR²
+C) 2πR
+javob: C
+yechim: Yoy asos aylanasiga yopishib turgan edi.
+
+#VIDEOSAVOL
+vaqt:
+savol: Konusda R = 1, L = 3. Yoyilma burchagini toping.
+A) 120°
+B) 60°
+C) 90°
+javob: A
+yechim: 360° ni 3 ga bo'lamiz.
+
+#VIDEOSAVOL
+vaqt:
+savol: Doiradan 150° li sektor qirqib tashlandi, qolganidan konus yasaldi. Yoyilma burchagi qancha?
+A) 150°
+B) 30°
+C) 210°
+javob: C
+yechim: Qolgan qism: 360° − 150°.
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Konusning yon sirtini SA yasovchi bo'ylab kesib, tekislikka yoydik. Qanday shakl hosil bo'ladi?
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 230" width="300" height="230"><rect width="300" height="230" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><ellipse cx="150" cy="180" rx="80" ry="21" fill="#DCE8F4" stroke="none"/><path d="M70 180A80 21 0 0 1 230 180" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M70 180A80 21 0 0 0 230 180" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="70.0" y1="180.0" x2="150.0" y2="50.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="230.0" y1="180.0" x2="150.0" y2="50.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="150.0" y1="50.0" x2="230.0" y2="180.0" stroke="#C77700" stroke-width="3"/><circle cx="150" cy="50" r="3.500" fill="#0F2A47"/><circle cx="230" cy="180" r="3.500" fill="#0F2A47"/><circle cx="150" cy="180" r="3.500" fill="#0F2A47"/><text x="150" y="39" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="243" y="185" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="137" y="185" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">O</text></g></svg>
+A) Uchburchak
+B) To'liq doira
+C) Trapetsiya
+D) Doiraviy sektor
+javob: D
+yechim: S uchidan asos aylanasigacha masofa hamma joyda bir xil, u yasovchiga teng.
+Shuning uchun yoyilmaning cheti aylana yoyi bo'ladi, ikki tomoni esa yasovchi.
+Ikki radius va yoy bilan chegaralangan shakl sektor deyiladi.
+Javob: Doiraviy sektor
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Chizmada konus va uning yon sirti yoyilmasi berilgan. Yoyilmadagi sektorning radiusi konusning qaysi kesmasiga teng?
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 158" width="376" height="158"><rect width="376" height="158" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M124.5 34.0L224.9 60.9A104 104 0 0 1 24.0 60.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="124.5" y1="34.0" x2="224.9" y2="60.9" stroke="#C77700" stroke-width="3"/><circle cx="124.4562859340631" cy="34" r="3.500" fill="#0F2A47"/><text x="124.4562859340631" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="302.2459052014595" cy="134.5421716601762" rx="43.333333333333336" ry="11.266666666666667" fill="#DCE8F4" stroke="none"/><path d="M258.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 1 345.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M258.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 0 345.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="258.9" y1="134.5" x2="302.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="345.6" y1="134.5" x2="302.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="302.2" y1="134.5" x2="345.6" y2="134.5" stroke="#C77700" stroke-width="2.4"/><line x1="302.2" y1="40.0" x2="345.6" y2="134.5" stroke="#C77700" stroke-width="3"/><circle cx="302.2459052014595" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><circle cx="302.2459052014595" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="345.5792385347928" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><text x="302.2459052014595" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="358.5792385347928" y="139.5421716601762" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text></g></svg>
+A) Asos radiusiga
+B) Balandligiga
+C) Yasovchisiga
+D) Asos diametriga
+javob: C
+yechim: Yoyganda S uch sektorning markaziga, SA yasovchi esa sektorning chetki kesmasiga aylanadi.
+Demak, sektorning radiusi yasovchiga teng. Asos radiusi esa sektor yoyining uzunligida qatnashadi.
+Javob: Yasovchisiga
+
+#CHIQISH
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 5 sm, yasovchisi 12 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 174" width="420" height="174"><rect width="420" height="174" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M146.5 34.0L246.9 60.9A104 104 0 0 1 46.0 60.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="146.5" y1="34.0" x2="246.9" y2="60.9" stroke="#C77700" stroke-width="3"/><path d="M165.8 39.2A20 20 0 0 1 127.1 39.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="146.4562859340631" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="205.0" y="38.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = 12</text><circle cx="146.4562859340631" cy="34" r="3.500" fill="#0F2A47"/><text x="146.4562859340631" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="346.2459052014595" cy="134.5421716601762" rx="43.333333333333336" ry="11.266666666666667" fill="#DCE8F4" stroke="none"/><path d="M302.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 1 389.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M302.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 0 389.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="302.9" y1="134.5" x2="346.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="389.6" y1="134.5" x2="346.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="346.2" y1="134.5" x2="389.6" y2="134.5" stroke="#C77700" stroke-width="2.4"/><line x1="346.2" y1="40.0" x2="389.6" y2="134.5" stroke="#C77700" stroke-width="3"/><circle cx="346.2459052014595" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><circle cx="346.2459052014595" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="389.5792385347928" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><text x="346.2459052014595" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="402.5792385347928" y="139.5421716601762" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="346.2459052014595" y="163.80883832684287" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 5</text></g></svg>
+A) 150°
+B) 75°
+C) 210°
+D) 144°
+javob: A
+yechim: Sektor yoyi asos aylanasiga teng, shuning uchun burchak radiusning yasovchiga nisbatiga bog'liq.
+φ = 360° · R : L
+φ = 360° · 5 : 12 = 150°
+Javob: 150°
+
+#CHIQISH
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 7 sm, yasovchisi 10 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 215" width="485" height="215"><rect width="485" height="215" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M149.9 95.1L234.1 34.0A104 104 0 1 1 65.8 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="149.9" y1="95.1" x2="234.1" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M166.1 83.4A20 20 0 1 1 133.8 83.4" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.94868227803607" y="134.1296662384172" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="191.8" y="58.6" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L = 10</text><circle cx="149.94868227803607" cy="95.1296662384172" r="3.500" fill="#0F2A47"/><ellipse cx="382.69736455607216" cy="134.27085565684564" rx="72.8" ry="18.928" fill="#DCE8F4" stroke="none"/><path d="M309.89736455607215 134.27085565684564A72.8 18.928 0 0 1 455.49736455607217 134.27085565684564" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M309.89736455607215 134.27085565684564A72.8 18.928 0 0 0 455.49736455607217 134.27085565684564" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="309.9" y1="134.3" x2="382.7" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="455.5" y1="134.3" x2="382.7" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="382.7" y1="134.3" x2="455.5" y2="134.3" stroke="#C77700" stroke-width="2.4"/><line x1="382.7" y1="60.0" x2="455.5" y2="134.3" stroke="#C77700" stroke-width="3"/><circle cx="382.69736455607216" cy="134.27085565684564" r="3.500" fill="#0F2A47"/><circle cx="382.69736455607216" cy="60.0" r="3.500" fill="#0F2A47"/><circle cx="455.49736455607217" cy="134.27085565684564" r="3.500" fill="#0F2A47"/><text x="382.69736455607216" y="49.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="468.49736455607217" y="139.27085565684564" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="382.69736455607216" y="171.19885565684564" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 7</text></g></svg>
+A) 252°
+B) 126°
+C) 108°
+D) 216°
+javob: A
+yechim: Burchak formulasiga radius va yasovchini qo'yamiz.
+φ = 360° · R : L
+φ = 360° · 7 : 10 = 252°
+Javob: 252°
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Radiusi 20 sm, burchagi 90° bo'lgan sektor o'ralib, konus yasaldi. Konus asosining radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 177" width="331" height="177"><rect width="331" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M119.5 34.0L193.1 107.5A104 104 0 0 1 46.0 107.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="119.5" y1="34.0" x2="193.1" y2="107.5" stroke="#C77700" stroke-width="3"/><path d="M133.7 48.1A20 20 0 0 1 105.4 48.1" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="119.53910524340094" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">90°</text><text x="167.1" y="73.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">20</text><circle cx="119.53910524340094" cy="34" r="3.500" fill="#0F2A47"/><text x="119.53910524340094" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="275.0782104868019" cy="140.69756700139283" rx="26.0" ry="8" fill="#DCE8F4" stroke="none"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 1 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 0 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="249.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="301.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="275.1" y1="140.7" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="2.4"/><line x1="275.1" y1="40.0" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="3"/><circle cx="275.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><circle cx="275.0782104868019" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="301.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><text x="275.0782104868019" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="314.0782104868019" y="145.69756700139283" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="275.0782104868019" y="166.69756700139283" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+A) 10 sm
+B) 5 sm
+C) 4 sm
+D) 15 sm
+javob: B
+yechim: Sektorning radiusi konusning yasovchisiga aylanadi, u 20 sm.
+90° to'liq burchakning to'rtdan biri. Asos radiusi ham yasovchining to'rtdan biri bo'ladi.
+R = L · φ : 360°
+R = 20 · 90 : 360 = 5 sm
+Javob: 5 sm
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Konus asosining radiusi 9 sm. Yon sirti yoyilmasidagi sektor yoyining uzunligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 456 194" width="456" height="194"><rect width="456" height="194" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 52.1L252.4 34.0A104 104 0 1 1 47.6 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="52.1" x2="252.4" y2="34.0" stroke="#C77700" stroke-width="3"/><text x="205.8" y="31.1" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">L</text><circle cx="150.0" cy="52.05941047736076" r="3.500" fill="#0F2A47"/><text x="150.0" y="40.05941047736076" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="150.0" y="176.05941047736076" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">yoy = ?</text><ellipse cx="367.77777777777777" cy="146.47385960544221" rx="57.77777777777778" ry="15.022222222222222" fill="#DCE8F4" stroke="none"/><path d="M310.0 146.47385960544221A57.77777777777778 15.022222222222222 0 0 1 425.55555555555554 146.47385960544221" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M310.0 146.47385960544221A57.77777777777778 15.022222222222222 0 0 0 425.55555555555554 146.47385960544221" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="146.5" x2="367.8" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="425.6" y1="146.5" x2="367.8" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="367.8" y1="146.5" x2="425.6" y2="146.5" stroke="#C77700" stroke-width="2.4"/><line x1="367.8" y1="60.0" x2="425.6" y2="146.5" stroke="#C77700" stroke-width="3"/><circle cx="367.77777777777777" cy="146.47385960544221" r="3.500" fill="#0F2A47"/><circle cx="367.77777777777777" cy="60.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="425.55555555555554" cy="146.47385960544221" r="3.500" fill="#0F2A47"/><text x="367.77777777777777" y="49.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="438.55555555555554" y="151.47385960544221" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="367.77777777777777" y="179.49608182766443" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 9</text></g></svg>
+A) 9π sm
+B) 81π sm
+C) 18π sm
+D) 36π sm
+javob: C
+yechim: Yoyishdan oldin sektorning yoyi konus asosining aylanasiga yopishib turgan edi. Uzunliklari teng.
+yoy = 2πR
+yoy = 2 · π · 9 = 18π sm
+Javob: 18π sm
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Konusning yon sirti yoyilmasidagi sektor yoyining uzunligi 14π sm. Konus asosining radiusini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 14 sm
+B) 3,5 sm
+C) 7 sm
+D) 49 sm
+javob: C
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+Sektor yoyi konus asosining aylanasiga teng.
+2πR = 14π
+R = 14 : 2 = 7 sm
+Javob: 7 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 185" width="420" height="185"><rect width="420" height="185" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M146.5 34.0L246.9 60.9A104 104 0 0 1 46.0 60.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="146.5" y1="34.0" x2="246.9" y2="60.9" stroke="#C77700" stroke-width="3"/><text x="205.0" y="38.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L</text><circle cx="146.4562859340631" cy="34" r="3.500" fill="#0F2A47"/><text x="146.4562859340631" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="146.4562859340631" y="158.0" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">yoy = 14π</text><ellipse cx="346.2459052014595" cy="146.0" rx="43.333333333333336" ry="11.266666666666667" fill="#DCE8F4" stroke="none"/><path d="M302.9125718681262 146.0A43.333333333333336 11.266666666666667 0 0 1 389.5792385347928 146.0" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M302.9125718681262 146.0A43.333333333333336 11.266666666666667 0 0 0 389.5792385347928 146.0" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="302.9" y1="146.0" x2="346.2" y2="51.5" stroke="#0F2A47" stroke-width="2.2"/><line x1="389.6" y1="146.0" x2="346.2" y2="51.5" stroke="#0F2A47" stroke-width="2.2"/><line x1="346.2" y1="146.0" x2="389.6" y2="146.0" stroke="#C77700" stroke-width="2.4"/><line x1="346.2" y1="51.5" x2="389.6" y2="146.0" stroke="#C77700" stroke-width="3"/><circle cx="346.2459052014595" cy="146.0" r="3.500" fill="#0F2A47"/><circle cx="346.2459052014595" cy="51.457828339823806" r="3.500" fill="#0F2A47"/><circle cx="389.5792385347928" cy="146.0" r="3.500" fill="#0F2A47"/><text x="346.2459052014595" y="40.457828339823806" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="402.5792385347928" y="151.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="346.2459052014595" y="175.26666666666668" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+
+#CHIQISH
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Yon sirti yoyilmasining burchagi 80°, asosining radiusi 4 sm bo'lgan konusning yasovchisini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 177" width="312" height="177"><rect width="312" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M112.8 34.0L179.7 113.7A104 104 0 0 1 46.0 113.7Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="112.8" y1="34.0" x2="179.7" y2="113.7" stroke="#C77700" stroke-width="3"/><path d="M132.1 57.0A30 30 0 0 1 93.6 57.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="112.8499114074001" y="83" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">80°</text><text x="157.2" y="77.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = ?</text><circle cx="112.8499114074001" cy="34" r="3.500" fill="#0F2A47"/><text x="112.8499114074001" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="258.8109339259113" cy="141.3995884765312" rx="23.11111111111111" ry="8" fill="#DCE8F4" stroke="none"/><path d="M235.69982281480017 141.3995884765312A23.11111111111111 8 0 0 1 281.9220450370224 141.3995884765312" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M235.69982281480017 141.3995884765312A23.11111111111111 8 0 0 0 281.9220450370224 141.3995884765312" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="235.7" y1="141.4" x2="258.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="281.9" y1="141.4" x2="258.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="258.8" y1="141.4" x2="281.9" y2="141.4" stroke="#C77700" stroke-width="2.4"/><line x1="258.8" y1="40.0" x2="281.9" y2="141.4" stroke="#C77700" stroke-width="3"/><circle cx="258.8109339259113" cy="141.3995884765312" r="3.500" fill="#0F2A47"/><circle cx="258.8109339259113" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="281.9220450370224" cy="141.3995884765312" r="3.500" fill="#0F2A47"/><text x="258.8109339259113" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="294.9220450370224" y="146.3995884765312" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="258.8109339259113" y="167.3995884765312" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 4</text></g></svg>
+A) 18 sm
+B) 9 sm
+C) 36 sm
+D) 22 sm
+javob: A
+yechim: Burchak formulasidan yasovchini topamiz.
+φ = 360° · R : L
+L = 360 · R : φ
+L = 360 · 4 : 80 = 18 sm
+Javob: 18 sm
+
+#CHIQISH
+qiyinlik: oson
+kichik: yon sirt
+savol: Konusning yon sirti yoyilmasi radiusi 10 sm, burchagi 144° bo'lgan sektor. Konusning yon sirti yuzini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 154" width="290" height="154"><rect width="290" height="154" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M144.9 34.0L243.8 66.1A104 104 0 0 1 46.0 66.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="144.9" y1="34.0" x2="243.8" y2="66.1" stroke="#C77700" stroke-width="3"/><path d="M163.9 40.2A20 20 0 0 1 125.9 40.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="144.90987769469598" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">144°</text><text x="203.1" y="41.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">10</text><circle cx="144.90987769469598" cy="34" r="3.500" fill="#0F2A47"/><text x="144.90987769469598" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text></g></svg>
+A) 80π sm²
+B) 20π sm²
+C) 8π sm²
+D) 40π sm²
+javob: D
+yechim: Yon sirtning yuzi sektorning yuziga teng.
+S yon = π · L² · φ : 360°
+S yon = π · 100 · 144 : 360 = 40π sm²
+Javob: 40π sm²
+
+#CHIQISH
+qiyinlik: oson
+kichik: sektordan konus
+savol: Radiusi 16 sm bo'lgan yarim doira o'ralib, konus yasaldi. Konus asosining radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 172" width="444" height="172"><rect width="444" height="172" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 34.0L254.0 34.0A104 104 0 0 1 46.0 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="34.0" x2="254.0" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M170.0 34.0A20 20 0 0 1 130.0 34.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="73.0" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">180°</text><text x="208.2" y="23.0" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">16</text><circle cx="150.0" cy="34.0" r="3.500" fill="#0F2A47"/><text x="150.0" y="24.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="362.0" cy="130.0666419935816" rx="52.0" ry="13.52" fill="#DCE8F4" stroke="none"/><path d="M310.0 130.0666419935816A52.0 13.52 0 0 1 414.0 130.0666419935816" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M310.0 130.0666419935816A52.0 13.52 0 0 0 414.0 130.0666419935816" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="130.1" x2="362.0" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="414.0" y1="130.1" x2="362.0" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="362.0" y1="130.1" x2="414.0" y2="130.1" stroke="#C77700" stroke-width="2.4"/><line x1="362.0" y1="40.0" x2="414.0" y2="130.1" stroke="#C77700" stroke-width="3"/><circle cx="362.0" cy="130.0666419935816" r="3.500" fill="#0F2A47"/><circle cx="362.0" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="414.0" cy="130.0666419935816" r="3.500" fill="#0F2A47"/><text x="362.0" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="427.0" y="135.0666419935816" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="362.0" y="161.58664199358162" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+A) 16 sm
+B) 4 sm
+C) 8 sm
+D) 32 sm
+javob: C
+yechim: Yarim doiraning burchagi 180°, bu to'liq burchakning yarmi.
+Yarim doira yoyi asos aylanasiga aylanadi.
+2πR = π · 16
+R = 16 : 2 = 8 sm
+Javob: 8 sm
+
+#CHIQISH
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosi radiusining yasovchisiga nisbati 2 : 9. Yon sirti yoyilmasining burchagini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 40°
+B) 80°
+C) 160°
+D) 100°
+javob: B
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+Radius va yasovchining o'zi shart emas, nisbati yetarli.
+φ = 360° · R : L
+φ = 360° · 2 : 9 = 80°
+Javob: 80°
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 177" width="312" height="177"><rect width="312" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M112.8 34.0L179.7 113.7A104 104 0 0 1 46.0 113.7Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="112.8" y1="34.0" x2="179.7" y2="113.7" stroke="#C77700" stroke-width="3"/><path d="M132.1 57.0A30 30 0 0 1 93.6 57.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="112.8499114074001" y="83" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="157.2" y="77.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = 9x</text><circle cx="112.8499114074001" cy="34" r="3.500" fill="#0F2A47"/><text x="112.8499114074001" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="258.8109339259113" cy="141.3995884765312" rx="23.11111111111111" ry="8" fill="#DCE8F4" stroke="none"/><path d="M235.69982281480017 141.3995884765312A23.11111111111111 8 0 0 1 281.9220450370224 141.3995884765312" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M235.69982281480017 141.3995884765312A23.11111111111111 8 0 0 0 281.9220450370224 141.3995884765312" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="235.7" y1="141.4" x2="258.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="281.9" y1="141.4" x2="258.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="258.8" y1="141.4" x2="281.9" y2="141.4" stroke="#C77700" stroke-width="2.4"/><line x1="258.8" y1="40.0" x2="281.9" y2="141.4" stroke="#C77700" stroke-width="3"/><circle cx="258.8109339259113" cy="141.3995884765312" r="3.500" fill="#0F2A47"/><circle cx="258.8109339259113" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="281.9220450370224" cy="141.3995884765312" r="3.500" fill="#0F2A47"/><text x="258.8109339259113" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="294.9220450370224" y="146.3995884765312" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="258.8109339259113" y="167.3995884765312" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 2x</text></g></svg>
+
+#CHIQISH
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konusning yon sirti yoyilmasi burchagi 300°. Asos radiusi yasovchining qancha qismini tashkil qiladi?
+A) [[1 | 6]]
+B) [[2 | 3]]
+C) [[3 | 5]]
+D) [[5 | 6]]
+javob: D
+yechim: Yoyilma burchagi to'liq burchakning qancha qismi bo'lsa, radius ham yasovchining shuncha qismi bo'ladi.
+R : L = φ : 360°
+R : L = 300 : 360 = 5 : 6
+Javob: [[5 | 6]]
+
+#CHIQISH
+qiyinlik: orta
+kichik: sektordan konus
+savol: Konusning yon sirti yoyilmasi radiusi 15 sm, burchagi 216° bo'lgan sektor. Konusning balandligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 186" width="485" height="186"><rect width="485" height="186" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 66.1L248.9 34.0A104 104 0 1 1 51.1 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="66.1" x2="248.9" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M169.0 60.0A20 20 0 1 1 131.0 60.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="105.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">216°</text><text x="202.6" y="37.6" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">15</text><circle cx="150.0" cy="66.13776741499453" r="3.500" fill="#0F2A47"/><text x="150.0" y="54.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="392.4" cy="143.2" rx="62.4" ry="16.224" fill="#DCE8F4" stroke="none"/><path d="M330.0 143.2A62.4 16.224 0 0 1 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 143.2A62.4 16.224 0 0 0 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="454.8" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="392.4" y1="143.2" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="2.4"/><line x1="392.4" y1="60.0" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="3"/><circle cx="392.4" cy="143.2" r="3.500" fill="#0F2A47"/><circle cx="392.4" cy="59.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="454.79999999999995" cy="143.2" r="3.500" fill="#0F2A47"/><text x="392.4" y="48.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="467.79999999999995" y="148.2" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="392.4" y1="143.2" x2="392.4" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="349.20799999999997" y="108.25599999999999" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H = ?</text></g></svg>
+A) 12 sm
+B) 9 sm
+C) 6 sm
+D) 3√34 sm
+javob: A
+yechim: 1) Asos radiusini topamiz
+Sektorning radiusi yasovchi bo'ladi.
+R = 15 · 216 : 360 = 9 sm
+2) Balandlikni topamiz
+Yasovchi gipotenuza, radius va balandlik katetlar.
+H² = 15² − 9² = 225 − 81 = 144
+H = 12 sm
+Javob: 12 sm
+
+#CHIQISH
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 6 sm, balandligi 2√7 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516 228" width="516" height="228"><rect width="516" height="228" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 107.5L223.5 34.0A104 104 0 1 1 76.5 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="107.5" x2="223.5" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M164.1 93.4A20 20 0 1 1 135.9 93.4" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="146.53910524340094" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="184.8" y="65.0" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L</text><circle cx="150.0" cy="107.53910524340094" r="3.500" fill="#0F2A47"/><ellipse cx="408.0" cy="128.78953408767936" rx="78.0" ry="20.28" fill="#DCE8F4" stroke="none"/><path d="M330.0 128.78953408767936A78.0 20.28 0 0 1 486.0 128.78953408767936" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 128.78953408767936A78.0 20.28 0 0 0 486.0 128.78953408767936" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="128.8" x2="408.0" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="486.0" y1="128.8" x2="408.0" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="408.0" y1="128.8" x2="486.0" y2="128.8" stroke="#C77700" stroke-width="2.4"/><line x1="408.0" y1="60.0" x2="486.0" y2="128.8" stroke="#C77700" stroke-width="3"/><circle cx="408.0" cy="128.78953408767936" r="3.500" fill="#0F2A47"/><circle cx="408.0" cy="60.0" r="3.500" fill="#0F2A47"/><circle cx="486.0" cy="128.78953408767936" r="3.500" fill="#0F2A47"/><text x="408.0" y="49.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="499.0" y="133.78953408767936" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="408.0" y1="128.8" x2="408.0" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="402.0" y="99.89792977085403" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">2√7</text><text x="408.0" y="167.06953408767936" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 6</text></g></svg>
+A) 135°
+B) 240°
+C) 216°
+D) 270°
+javob: D
+yechim: 1) Yasovchini topamiz
+Burchak formulasida balandlik yo'q, yasovchi kerak.
+L² = 6² + (2√7)² = 36 + 28 = 64
+L = 8 sm
+2) Burchakni topamiz
+φ = 360° · 6 : 8 = 270°
+Javob: 270°
+
+#CHIQISH
+qiyinlik: orta
+kichik: qirqilgan doira
+savol: Radiusi 15 sm bo'lgan qog'oz doiradan 72° li sektor qirqib tashlandi. Qolgan qismidan konus yasaldi. Uning asos radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="none" stroke="#8796A8" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M150.0 138.0L211.1 53.9A104 104 0 1 1 88.9 53.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="138.0" x2="211.1" y2="53.9" stroke="#C77700" stroke-width="3"/><text x="150" y="73.52" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">72°</text><text x="202.4" y="105.4" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">15</text><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/></g></svg>
+A) 3 sm
+B) 12 sm
+C) 6 sm
+D) 9 sm
+javob: B
+yechim: 1) Qolgan sektorning burchagini topamiz
+Konus qirqib olingan bo'lakdan emas, qolgan qismdan yasaladi.
+φ = 360° − 72° = 288°
+2) Radiusni topamiz
+Doira radiusi yasovchiga aylanadi.
+R = 15 · 288 : 360 = 12 sm
+Javob: 12 sm
+
+#CHIQISH
+qiyinlik: orta
+kichik: qirqilgan doira
+savol: Radiusi 12 sm bo'lgan doiradan 60° li sektor qirqib olindi. Doiraning qolgan qismidan yasalgan konusning balandligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="none" stroke="#8796A8" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M150.0 138.0L202.0 47.9A104 104 0 1 1 98.0 47.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="138.0" x2="202.0" y2="47.9" stroke="#C77700" stroke-width="3"/><text x="150" y="73.52" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">60°</text><text x="198.2" y="100.1" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">12</text><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/></g></svg>
+A) 2√11 sm
+B) 10 sm
+C) 2√35 sm
+D) 2√61 sm
+javob: A
+yechim: 1) Qolgan sektordan radiusni topamiz
+φ = 360° − 60° = 300°
+R = 12 · 300 : 360 = 10 sm
+2) Balandlikni topamiz
+Yasovchi doira radiusiga teng, ya'ni 12 sm.
+H² = 12² − 10² = 144 − 100 = 44
+H = 2√11 sm
+Javob: 2√11 sm
+
+#CHIQISH
+qiyinlik: orta
+kichik: yon sirt
+savol: Radiusi 12 sm, burchagi 150° bo'lgan sektordan konus o'raldi va unga asos yopishtirildi. Konusning to'la sirtini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 174" width="420" height="174"><rect width="420" height="174" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M146.5 34.0L246.9 60.9A104 104 0 0 1 46.0 60.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="146.5" y1="34.0" x2="246.9" y2="60.9" stroke="#C77700" stroke-width="3"/><path d="M165.8 39.2A20 20 0 0 1 127.1 39.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="146.4562859340631" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">150°</text><text x="205.0" y="38.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">12</text><circle cx="146.4562859340631" cy="34" r="3.500" fill="#0F2A47"/><text x="146.4562859340631" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="346.2459052014595" cy="134.5421716601762" rx="43.333333333333336" ry="11.266666666666667" fill="#DCE8F4" stroke="none"/><path d="M302.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 1 389.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M302.9125718681262 134.5421716601762A43.333333333333336 11.266666666666667 0 0 0 389.5792385347928 134.5421716601762" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="302.9" y1="134.5" x2="346.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="389.6" y1="134.5" x2="346.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="346.2" y1="134.5" x2="389.6" y2="134.5" stroke="#C77700" stroke-width="2.4"/><line x1="346.2" y1="40.0" x2="389.6" y2="134.5" stroke="#C77700" stroke-width="3"/><circle cx="346.2459052014595" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><circle cx="346.2459052014595" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="389.5792385347928" cy="134.5421716601762" r="3.500" fill="#0F2A47"/><text x="346.2459052014595" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="402.5792385347928" y="139.5421716601762" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="346.2459052014595" y="163.80883832684287" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+A) 60π sm²
+B) 25π sm²
+C) 110π sm²
+D) 85π sm²
+javob: D
+yechim: 1) Asos radiusini topamiz
+R = 12 · 150 : 360 = 5 sm
+2) To'la sirtni topamiz
+Yon sirt va asosni qo'shamiz.
+S yon = π · 5 · 12 = 60π
+S asos = π · 5² = 25π
+S to'la = 60π + 25π = 85π sm²
+Javob: 85π sm²
+
+#CHIQISH
+qiyinlik: orta
+kichik: yon sirt
+savol: Konusning asos radiusi 6 sm, yon sirti yoyilmasining burchagi 135°. Yon sirtining yuzini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 48π sm²
+B) 132π sm²
+C) 96π sm²
+D) 36π sm²
+javob: C
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Yasovchini topamiz
+Burchak formulasidan foydalanamiz.
+L = 360 · 6 : 135 = 16 sm
+2) Yon sirtni topamiz
+S yon = π · R · L = π · 6 · 16 = 96π sm²
+Javob: 96π sm²
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 402 175" width="402" height="175"><rect width="402" height="175" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M142.1 34.0L238.2 73.8A104 104 0 0 1 46.0 73.8Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="142.1" y1="34.0" x2="238.2" y2="73.8" stroke="#C77700" stroke-width="3"/><path d="M160.6 41.7A20 20 0 0 1 123.6 41.7" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="142.0834713811738" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">135°</text><text x="199.3" y="46.0" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = ?</text><circle cx="142.0834713811738" cy="34" r="3.500" fill="#0F2A47"/><text x="142.0834713811738" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="333.1669427623476" cy="136.41058033224363" rx="39.0" ry="10.14" fill="#DCE8F4" stroke="none"/><path d="M294.1669427623476 136.41058033224363A39.0 10.14 0 0 1 372.1669427623476 136.41058033224363" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M294.1669427623476 136.41058033224363A39.0 10.14 0 0 0 372.1669427623476 136.41058033224363" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="294.2" y1="136.4" x2="333.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="372.2" y1="136.4" x2="333.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="333.2" y1="136.4" x2="372.2" y2="136.4" stroke="#C77700" stroke-width="2.4"/><line x1="333.2" y1="40.0" x2="372.2" y2="136.4" stroke="#C77700" stroke-width="3"/><circle cx="333.1669427623476" cy="136.41058033224363" r="3.500" fill="#0F2A47"/><circle cx="333.1669427623476" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="372.1669427623476" cy="136.41058033224363" r="3.500" fill="#0F2A47"/><text x="333.1669427623476" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="385.1669427623476" y="141.41058033224363" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="333.1669427623476" y="164.5505803322436" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 6</text></g></svg>
+
+#CHIQISH
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konusning yon sirti 40π sm², yasovchisi 10 sm. Yon sirti yoyilmasining burchagini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 72°
+B) 144°
+C) 216°
+D) 288°
+javob: B
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Radiusni topamiz
+Yon sirt formulasidan foydalanamiz.
+π · R · 10 = 40π
+R = 4 sm
+2) Burchakni topamiz
+φ = 360° · 4 : 10 = 144°
+Javob: 144°
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 413 174" width="413" height="174"><rect width="413" height="174" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M144.9 34.0L243.8 66.1A104 104 0 0 1 46.0 66.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="144.9" y1="34.0" x2="243.8" y2="66.1" stroke="#C77700" stroke-width="3"/><path d="M163.9 40.2A20 20 0 0 1 125.9 40.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="144.90987769469598" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="203.1" y="41.4" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = 10</text><circle cx="144.90987769469598" cy="34" r="3.500" fill="#0F2A47"/><text x="144.90987769469598" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="341.419755389392" cy="135.31757445508146" rx="41.6" ry="10.816" fill="#DCE8F4" stroke="none"/><path d="M299.81975538939196 135.31757445508146A41.6 10.816 0 0 1 383.019755389392 135.31757445508146" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M299.81975538939196 135.31757445508146A41.6 10.816 0 0 0 383.019755389392 135.31757445508146" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="299.8" y1="135.3" x2="341.4" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="383.0" y1="135.3" x2="341.4" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="341.4" y1="135.3" x2="383.0" y2="135.3" stroke="#C77700" stroke-width="2.4"/><line x1="341.4" y1="40.0" x2="383.0" y2="135.3" stroke="#C77700" stroke-width="3"/><circle cx="341.419755389392" cy="135.31757445508146" r="3.500" fill="#0F2A47"/><circle cx="341.419755389392" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="383.019755389392" cy="135.31757445508146" r="3.500" fill="#0F2A47"/><text x="341.419755389392" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="396.019755389392" y="140.31757445508146" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="341.419755389392" y="164.13357445508146" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+
+#CHIQISH
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konusning yon sirti asosining yuzidan 9 marta katta. Yon sirti yoyilmasining burchagini toping.
+A) 80°
+B) 40°
+C) 36°
+D) 45°
+javob: B
+yechim: 1) Yasovchi va radiusni bog'laymiz
+Ikkala yuzni formula bilan yozib, qisqartiramiz.
+πRL = 9 · πR²
+L = 9R
+2) Burchakni topamiz
+Radius qisqarib ketadi, uning o'zi kerak emas.
+φ = 360° : 9 = 40°
+Javob: 40°
+
+#CHIQISH
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konusning yasovchisi asos tekisligi bilan hosil qilgan burchakning kosinusi [[5 | 6]] ga teng. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 533 244" width="533" height="244"><rect width="533" height="244" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 124.1L202.0 34.0A104 104 0 1 1 98.0 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="124.1" x2="202.0" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M160.0 106.7A20 20 0 1 1 140.0 106.7" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="163.06664199358164" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="198.2" y="86.2" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">L</text><circle cx="150.0" cy="124.06664199358164" r="3.500" fill="#0F2A47"/><ellipse cx="416.6666666666667" cy="117.48816303282692" rx="86.66666666666667" ry="22.533333333333335" fill="#DCE8F4" stroke="none"/><path d="M330.0 117.48816303282692A86.66666666666667 22.533333333333335 0 0 1 503.33333333333337 117.48816303282692" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 117.48816303282692A86.66666666666667 22.533333333333335 0 0 0 503.33333333333337 117.48816303282692" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="117.5" x2="416.7" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="503.3" y1="117.5" x2="416.7" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="416.7" y1="117.5" x2="503.3" y2="117.5" stroke="#C77700" stroke-width="2.4"/><line x1="416.7" y1="60.0" x2="503.3" y2="117.5" stroke="#C77700" stroke-width="3"/><circle cx="416.6666666666667" cy="117.48816303282692" r="3.500" fill="#0F2A47"/><circle cx="416.6666666666667" cy="59.99999999999999" r="3.500" fill="#0F2A47"/><circle cx="503.33333333333337" cy="117.48816303282692" r="3.500" fill="#0F2A47"/><text x="416.6666666666667" y="48.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="516.3333333333334" y="122.48816303282692" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="416.7" y1="117.5" x2="416.7" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="410.6666666666667" y="93.34313455903961" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H</text><text x="416.6666666666667" y="158.02149636616025" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+A) 300°
+B) 60°
+C) 150°
+D) 240°
+javob: A
+yechim: SOA uchburchakda A burchakning kosinusi radiusning yasovchiga nisbati.
+R : L = cos A = 5 : 6
+Burchak formulasida ham aynan shu nisbat turadi.
+φ = 360° · 5 : 6 = 300°
+Javob: 300°
+
+#CHIQISH
+qiyinlik: orta
+kichik: sektordan konus
+savol: Radiusi 21 sm bo'lgan doira uchta teng sektorga bo'lindi va har biridan konus yasaldi. Bitta konus asosining radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.2"/><text x="195.0" y="117.0" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">1</text><text x="150.0" y="195.0" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">2</text><text x="105.0" y="117.0" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">3</text><path d="M150.0 138.0L150.0 34.0A104 104 0 0 1 240.1 190.0Z" fill="#F6D9AE"/><line x1="150.0" y1="138.0" x2="150.0" y2="34.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="150.0" y1="138.0" x2="240.1" y2="190.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="150.0" y1="138.0" x2="59.9" y2="190.0" stroke="#0F2A47" stroke-width="2.2"/><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/><text x="196.8" y="116.0" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">1</text><text x="143" y="91.19999999999999" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">21</text></g></svg>
+A) 10,5 sm
+B) 14 sm
+C) 21 sm
+D) 7 sm
+javob: D
+yechim: 1) Bitta sektorning burchagini topamiz
+φ = 360° : 3 = 120°
+2) Radiusni topamiz
+Har bir konusning yasovchisi doira radiusiga teng.
+R = 21 · 120 : 360 = 7 sm
+Javob: 7 sm
+
+#CHIQISH
+qiyinlik: orta
+kichik: sektordan konus
+savol: Konus asosining radiusi 6 sm, yasovchisi 13 sm. Yon sirti yoyilmasining perimetrini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 434 186" width="434" height="186"><rect width="434" height="186" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M149.2 34.0L252.4 46.7A104 104 0 0 1 46.0 46.7Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="149.2" y1="34.0" x2="252.4" y2="46.7" stroke="#C77700" stroke-width="3"/><text x="208.1" y="30.2" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">13</text><circle cx="149.22479977069747" cy="34" r="3.500" fill="#0F2A47"/><text x="149.22479977069747" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="149.22479977069747" y="158.0" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">yoy</text><ellipse cx="356.4051550969505" cy="146.0" rx="47.955555555555556" ry="12.468444444444446" fill="#DCE8F4" stroke="none"/><path d="M308.44959954139495 146.0A47.955555555555556 12.468444444444446 0 0 1 404.3607106525061 146.0" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M308.44959954139495 146.0A47.955555555555556 12.468444444444446 0 0 0 404.3607106525061 146.0" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="308.4" y1="146.0" x2="356.4" y2="53.7" stroke="#0F2A47" stroke-width="2.2"/><line x1="404.4" y1="146.0" x2="356.4" y2="53.7" stroke="#0F2A47" stroke-width="2.2"/><line x1="356.4" y1="146.0" x2="404.4" y2="146.0" stroke="#C77700" stroke-width="2.4"/><line x1="356.4" y1="53.7" x2="404.4" y2="146.0" stroke="#C77700" stroke-width="3"/><circle cx="356.4051550969505" cy="146.0" r="3.500" fill="#0F2A47"/><circle cx="356.4051550969505" cy="53.71638990937761" r="3.500" fill="#0F2A47"/><circle cx="404.3607106525061" cy="146.0" r="3.500" fill="#0F2A47"/><text x="356.4051550969505" y="42.71638990937761" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="417.3607106525061" y="151.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="356.4051550969505" y="176.46844444444446" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 6</text></g></svg>
+A) 26 + 6π sm
+B) 13 + 12π sm
+C) 26 + 12π sm
+D) 12π sm
+javob: C
+yechim: Sektorning chegarasi ikkita yasovchi va bitta yoydan iborat.
+Ikki yasovchi: 2 · 13 = 26 sm
+Yoy asos aylanasiga teng.
+yoy = 2 · π · 6 = 12π sm
+P = 26 + 12π sm
+Javob: 26 + 12π sm
+
+#CHIQISH
+qiyinlik: orta
+kichik: eng qisqa yo'l
+savol: Konusda asos radiusi 2 sm, yasovchi 12 sm. Chumoli asos aylanasidagi A nuqtadan chiqib, yon sirt bo'ylab konusni bir marta aylanib, yana A ga qaytdi. Eng qisqa yo'l uzunligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 271 179" width="271" height="179"><rect width="271" height="179" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M98.0 34.0L150.0 124.1A104 104 0 0 1 46.0 124.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="98.0" y1="34.0" x2="150.0" y2="124.1" stroke="#C77700" stroke-width="3"/><path d="M113.0 60.0A30 30 0 0 1 83.0 60.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="98.00000000000003" y="83" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">60°</text><text x="134.9" y="84.9" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">12</text><line x1="46.0" y1="124.1" x2="150.0" y2="124.1" stroke="#A3330B" stroke-width="3"/><circle cx="46.00000000000005" cy="124.06664199358163" r="3.500" fill="#0F2A47"/><circle cx="150.00000000000006" cy="124.06664199358161" r="3.500" fill="#0F2A47"/><text x="37.5" y="143.8" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="158.5" y="143.8" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A₁</text><circle cx="98.00000000000003" cy="34" r="3.500" fill="#0F2A47"/><text x="98.00000000000003" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="223.33333333333334" cy="142.54538290706" rx="17.333333333333332" ry="8" fill="#DCE8F4" stroke="none"/><path d="M206.0 142.54538290706A17.333333333333332 8 0 0 1 240.66666666666669 142.54538290706" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M206.0 142.54538290706A17.333333333333332 8 0 0 0 240.66666666666669 142.54538290706" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="206.0" y1="142.5" x2="223.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="240.7" y1="142.5" x2="223.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="223.3" y1="142.5" x2="240.7" y2="142.5" stroke="#C77700" stroke-width="2.4"/><line x1="223.3" y1="40.0" x2="240.7" y2="142.5" stroke="#C77700" stroke-width="3"/><circle cx="223.33333333333334" cy="142.54538290706" r="3.500" fill="#0F2A47"/><circle cx="223.33333333333334" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="240.66666666666669" cy="142.54538290706" r="3.500" fill="#0F2A47"/><text x="223.33333333333334" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="253.66666666666669" y="147.54538290706" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="223.33333333333334" y="168.54538290706" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 2</text></g></svg>
+A) 4π sm
+B) 24 sm
+C) 12√3 sm
+D) 12 sm
+javob: D
+yechim: 1) Yon sirtni yoyamiz
+Tekislikda eng qisqa yo'l to'g'ri kesma bo'ladi.
+φ = 360° · 2 : 12 = 60°
+2) Kesmani topamiz
+A nuqta sektorning ikkala chetida turadi. Ikki tomoni 12 sm, orasidagi burchak 60°, demak uchburchak teng tomonli.
+AA₁ = 12 sm
+Javob: 12 sm
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: eng qisqa yo'l
+savol: Konusda asos radiusi 5 sm, SA yasovchi 20 sm. D nuqta SA ning o'rtasi. A nuqtadan chiqib, yon sirt bo'ylab konusni bir marta aylanib D ga boriladigan eng qisqa yo'lni toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 177" width="331" height="177"><rect width="331" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M119.5 34.0L193.1 107.5A104 104 0 0 1 46.0 107.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="119.5" y1="34.0" x2="193.1" y2="107.5" stroke="#C77700" stroke-width="3"/><path d="M133.7 48.1A20 20 0 0 1 105.4 48.1" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="119.53910524340094" y="73" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">90°</text><line x1="46.0" y1="107.5" x2="156.3" y2="70.8" stroke="#A3330B" stroke-width="3"/><circle cx="46.0" cy="107.53910524340095" r="3.500" fill="#0F2A47"/><circle cx="156.30865786510142" cy="70.76955262170047" r="3.500" fill="#0F2A47"/><text x="34.0" y="124.6" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="170.3" y="67.8" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">D</text><circle cx="119.53910524340094" cy="34" r="3.500" fill="#0F2A47"/><text x="119.53910524340094" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="275.0782104868019" cy="140.69756700139283" rx="26.0" ry="8" fill="#DCE8F4" stroke="none"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 1 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 0 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="249.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="301.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="275.1" y1="140.7" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="2.4"/><line x1="275.1" y1="40.0" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="3"/><circle cx="275.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><circle cx="275.0782104868019" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="301.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><text x="275.0782104868019" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="314.0782104868019" y="145.69756700139283" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="275.0782104868019" y="166.69756700139283" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 5</text></g></svg>
+A) 10√2 sm
+B) 10√5 sm
+C) 20√2 sm
+D) 30 sm
+javob: B
+yechim: 1) Yoyilma burchagini topamiz
+φ = 360° · 5 : 20 = 90°
+2) Yo'lni topamiz
+Yoyilmada A bir chetda, D boshqa chetning o'rtasida turadi. S burchagi to'g'ri, shuning uchun Pifagor teoremasi ishlaydi.
+SA = 20 sm, SD = 10 sm
+AD² = 20² + 10² = 500
+AD = 10√5 sm
+Javob: 10√5 sm
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: eng qisqa yo'l
+savol: Konusda asos radiusi 5 sm, yasovchi 15 sm. A va B asos aylanasining qarama-qarshi nuqtalari. A dan B gacha yon sirt bo'ylab eng qisqa yo'lni toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 407 181" width="407" height="181"><rect width="407" height="181" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M136.1 34.0L226.1 86.0A104 104 0 0 1 46.0 86.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="136.1" y1="34.0" x2="226.1" y2="86.0" stroke="#C77700" stroke-width="3"/><path d="M153.4 44.0A20 20 0 0 1 118.7 44.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="136.06664199358158" y="73" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">120°</text><text x="191.0" y="53.3" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">15</text><line x1="46.0" y1="86.0" x2="136.1" y2="138.0" stroke="#A3330B" stroke-width="3"/><circle cx="45.999999999999986" cy="86.00000000000003" r="3.500" fill="#0F2A47"/><circle cx="136.0666419935816" cy="138.0" r="3.500" fill="#0F2A47"/><text x="31.3" y="99.5" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="136.1" y="160.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">B</text><circle cx="136.06664199358158" cy="34" r="3.500" fill="#0F2A47"/><text x="136.06664199358158" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="342.79995065382985" cy="144.0" rx="34.666666666666664" ry="9.013333333333334" fill="#DCE8F4" stroke="none"/><path d="M308.13328398716317 144.0A34.666666666666664 9.013333333333334 0 0 1 377.46661732049654 144.0" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M308.13328398716317 144.0A34.666666666666664 9.013333333333334 0 0 0 377.46661732049654 144.0" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="308.1" y1="144.0" x2="342.8" y2="45.9" stroke="#0F2A47" stroke-width="2.2"/><line x1="377.5" y1="144.0" x2="342.8" y2="45.9" stroke="#0F2A47" stroke-width="2.2"/><line x1="342.8" y1="144.0" x2="377.5" y2="144.0" stroke="#C77700" stroke-width="2.4"/><line x1="342.8" y1="45.9" x2="377.5" y2="144.0" stroke="#C77700" stroke-width="3"/><circle cx="342.79995065382985" cy="144.0" r="3.500" fill="#0F2A47"/><circle cx="342.79995065382985" cy="45.94785967546541" r="3.500" fill="#0F2A47"/><circle cx="377.46661732049654" cy="144.0" r="3.500" fill="#0F2A47"/><text x="342.79995065382985" y="34.94785967546541" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="390.46661732049654" y="149.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><circle cx="308.13328398716317" cy="144.0" r="3.500" fill="#0F2A47"/><text x="295.13328398716317" y="149.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">B</text><text x="342.79995065382985" y="171.01333333333332" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 5</text></g></svg>
+A) 15 sm
+B) 10 sm
+C) 5π sm
+D) 15√3 sm
+javob: A
+yechim: 1) Yoyilma burchagini topamiz
+φ = 360° · 5 : 15 = 120°
+2) A va B orasidagi burchakni topamiz
+B nuqta A ning qarshisida, shuning uchun u yoyning o'rtasiga tushadi.
+∠ASB = 120° : 2 = 60°
+3) Kesmani topamiz
+SA va SB teng, orasidagi burchak 60°. Uchburchak teng tomonli.
+AB = 15 sm
+Javob: 15 sm
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: yoyilma burchagi
+savol: Konusning yon sirti yoyilmasi burchagi 72°. Konus balandligining asos radiusiga nisbatini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 2√6 : 1
+B) 5 : 1
+C) √26 : 1
+D) 4 : 1
+javob: A
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Yasovchi va radiusni bog'laymiz
+R : L = 72 : 360 = 1 : 5
+L = 5R
+2) Balandlikni radius orqali yozamiz
+H² = (5R)² − R² = 24R²
+H = 2√6 · R
+H : R = 2√6 : 1
+Javob: 2√6 : 1
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 316 178" width="316" height="178"><rect width="316" height="178" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M107.1 34.0L168.3 118.1A104 104 0 0 1 46.0 118.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="107.1" y1="34.0" x2="168.3" y2="118.1" stroke="#C77700" stroke-width="3"/><path d="M124.8 58.3A30 30 0 0 1 89.5 58.3" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="107.1296662384172" y="83" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">72°</text><text x="148.6" y="80.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = 5R</text><circle cx="107.1296662384172" cy="34" r="3.500" fill="#0F2A47"/><text x="107.1296662384172" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="265.0593324768344" cy="141.8987732997802" rx="20.8" ry="8" fill="#DCE8F4" stroke="none"/><path d="M244.2593324768344 141.8987732997802A20.8 8 0 0 1 285.8593324768344 141.8987732997802" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M244.2593324768344 141.8987732997802A20.8 8 0 0 0 285.8593324768344 141.8987732997802" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="244.3" y1="141.9" x2="265.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="285.9" y1="141.9" x2="265.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="265.1" y1="141.9" x2="285.9" y2="141.9" stroke="#C77700" stroke-width="2.4"/><line x1="265.1" y1="40.0" x2="285.9" y2="141.9" stroke="#C77700" stroke-width="3"/><circle cx="265.0593324768344" cy="141.8987732997802" r="3.500" fill="#0F2A47"/><circle cx="265.0593324768344" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="285.8593324768344" cy="141.8987732997802" r="3.500" fill="#0F2A47"/><text x="265.0593324768344" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="298.8593324768344" y="146.8987732997802" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="265.1" y1="141.9" x2="265.1" y2="40.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="245.99533247683442" y="99.10128851387252" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H = ?</text><text x="265.0593324768344" y="167.8987732997802" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: yon sirt
+savol: Konusning to'la sirti 144π sm², yon sirti yoyilmasining burchagi 288°. Yasovchisini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 8 sm
+B) 18 sm
+C) 10 sm
+D) 12,5 sm
+javob: C
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Radius va yasovchini bitta harf bilan yozamiz
+R : L = 288 : 360 = 4 : 5
+R = 4x, L = 5x
+2) To'la sirtdan x ni topamiz
+π · 4x · 5x + π · (4x)² = 36πx²
+36πx² = 144π, x² = 4, x = 2
+L = 5 · 2 = 10 sm
+Javob: 10 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506 238" width="506" height="238"><rect width="506" height="238" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 118.1L211.1 34.0A104 104 0 1 1 88.8 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="118.1" x2="211.1" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M161.7 102.0A20 20 0 1 1 138.2 102.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.97719108138392" y="157.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">288°</text><text x="176.9" y="70.7" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">5x</text><circle cx="149.97719108138392" cy="118.13776741499453" r="3.500" fill="#0F2A47"/><ellipse cx="393.15438216276783" cy="122.39999999999998" rx="83.2" ry="21.632" fill="#DCE8F4" stroke="none"/><path d="M309.95438216276784 122.39999999999998A83.2 21.632 0 0 1 476.3543821627678 122.39999999999998" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M309.95438216276784 122.39999999999998A83.2 21.632 0 0 0 476.3543821627678 122.39999999999998" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="122.4" x2="393.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="476.4" y1="122.4" x2="393.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="393.2" y1="122.4" x2="476.4" y2="122.4" stroke="#C77700" stroke-width="2.4"/><line x1="393.2" y1="60.0" x2="476.4" y2="122.4" stroke="#C77700" stroke-width="3"/><circle cx="393.15438216276783" cy="122.39999999999998" r="3.500" fill="#0F2A47"/><circle cx="393.15438216276783" cy="59.99999999999999" r="3.500" fill="#0F2A47"/><circle cx="476.3543821627678" cy="122.39999999999998" r="3.500" fill="#0F2A47"/><text x="393.15438216276783" y="48.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="489.3543821627678" y="127.39999999999998" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="393.15438216276783" y="162.03199999999998" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 4x</text></g></svg>
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: yon sirt
+savol: Radiusi 10 sm bo'lgan doira burchaklari 144° va 216° bo'lgan ikki sektorga ajratildi. Ikkalasidan konus yasalib, asoslari ham yopildi. Kichik va katta konus to'la sirtlarining nisbatini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.2"/><text x="199.5" y="126.9" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">144°</text><text x="100.5" y="159.1" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">216°</text><path d="M150.0 138.0L150.0 34.0A104 104 0 0 1 211.1 222.1Z" fill="#F6D9AE"/><line x1="150.0" y1="138.0" x2="150.0" y2="34.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="150.0" y1="138.0" x2="211.1" y2="222.1" stroke="#0F2A47" stroke-width="2.2"/><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/><text x="201.4" y="126.3" fill="#C77700" text-anchor="middle" font-size="16" font-weight="700">144°</text><text x="143" y="91.19999999999999" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">10</text></g></svg>
+A) 2 : 3
+B) 7 : 12
+C) 4 : 9
+D) 3 : 4
+javob: B
+yechim: 1) Asos radiuslarini topamiz
+Ikkala konusning ham yasovchisi 10 sm.
+R₁ = 10 · 144 : 360 = 4 sm
+R₂ = 10 · 216 : 360 = 6 sm
+2) To'la sirtlarni solishtiramiz
+S₁ = π · 4 · 10 + π · 4² = 56π
+S₂ = π · 6 · 10 + π · 6² = 96π
+S₁ : S₂ = 56 : 96 = 7 : 12
+Javob: 7 : 12
+
+#CHIQISH
+qiyinlik: qiyin
+kichik: sektordan konus
+savol: Konusning yon sirti 27π sm², yoyilmasining burchagi 120°. Konusning balandligini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 3 sm
+B) 6√2 sm
+C) 3√10 sm
+D) 8 sm
+javob: B
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Yasovchini topamiz
+120° to'liq burchakning uchdan biri, demak sektor doiraning uchdan bir qismi.
+πL² : 3 = 27π
+L² = 81, L = 9 sm
+2) Balandlikni topamiz
+R = 9 · 120 : 360 = 3 sm
+H² = 9² − 3² = 81 − 9 = 72
+H = 6√2 sm
+Javob: 6√2 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 401 175" width="401" height="175"><rect width="401" height="175" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M136.1 34.0L226.1 86.0A104 104 0 0 1 46.0 86.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="136.1" y1="34.0" x2="226.1" y2="86.0" stroke="#C77700" stroke-width="3"/><path d="M153.4 44.0A20 20 0 0 1 118.7 44.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="136.06664199358158" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">120°</text><text x="191.0" y="53.3" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L</text><circle cx="136.06664199358158" cy="34" r="3.500" fill="#0F2A47"/><text x="136.06664199358158" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="336.79995065382985" cy="138.0521403245346" rx="34.666666666666664" ry="9.013333333333334" fill="#DCE8F4" stroke="none"/><path d="M302.13328398716317 138.0521403245346A34.666666666666664 9.013333333333334 0 0 1 371.46661732049654 138.0521403245346" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M302.13328398716317 138.0521403245346A34.666666666666664 9.013333333333334 0 0 0 371.46661732049654 138.0521403245346" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="302.1" y1="138.1" x2="336.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="371.5" y1="138.1" x2="336.8" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="336.8" y1="138.1" x2="371.5" y2="138.1" stroke="#C77700" stroke-width="2.4"/><line x1="336.8" y1="40.0" x2="371.5" y2="138.1" stroke="#C77700" stroke-width="3"/><circle cx="336.79995065382985" cy="138.0521403245346" r="3.500" fill="#0F2A47"/><circle cx="336.79995065382985" cy="40.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="371.46661732049654" cy="138.0521403245346" r="3.500" fill="#0F2A47"/><text x="336.79995065382985" y="29.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="384.46661732049654" y="143.0521403245346" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="336.8" y1="138.1" x2="336.8" y2="40.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="309.69328398716317" y="96.87024138823008" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H = ?</text><text x="336.79995065382985" y="165.06547365786793" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+
+#VAZIFA
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 3 sm, yasovchisi 8 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 402 175" width="402" height="175"><rect width="402" height="175" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M142.1 34.0L238.2 73.8A104 104 0 0 1 46.0 73.8Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="142.1" y1="34.0" x2="238.2" y2="73.8" stroke="#C77700" stroke-width="3"/><path d="M160.6 41.7A20 20 0 0 1 123.6 41.7" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="142.0834713811738" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="199.3" y="46.0" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = 8</text><circle cx="142.0834713811738" cy="34" r="3.500" fill="#0F2A47"/><text x="142.0834713811738" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="333.1669427623476" cy="136.41058033224363" rx="39.0" ry="10.14" fill="#DCE8F4" stroke="none"/><path d="M294.1669427623476 136.41058033224363A39.0 10.14 0 0 1 372.1669427623476 136.41058033224363" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M294.1669427623476 136.41058033224363A39.0 10.14 0 0 0 372.1669427623476 136.41058033224363" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="294.2" y1="136.4" x2="333.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="372.2" y1="136.4" x2="333.2" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="333.2" y1="136.4" x2="372.2" y2="136.4" stroke="#C77700" stroke-width="2.4"/><line x1="333.2" y1="40.0" x2="372.2" y2="136.4" stroke="#C77700" stroke-width="3"/><circle cx="333.1669427623476" cy="136.41058033224363" r="3.500" fill="#0F2A47"/><circle cx="333.1669427623476" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="372.1669427623476" cy="136.41058033224363" r="3.500" fill="#0F2A47"/><text x="333.1669427623476" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="385.1669427623476" y="141.41058033224363" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="333.1669427623476" y="164.5505803322436" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 3</text></g></svg>
+A) 67,5°
+B) 225°
+C) 135°
+D) 120°
+javob: C
+yechim: Burchak formulasiga ma'lum sonlarni qo'yamiz.
+φ = 360° · R : L
+φ = 360° · 3 : 8 = 135°
+Javob: 135°
+
+#VAZIFA
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 13 sm, yasovchisi 18 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 221" width="490" height="221"><rect width="490" height="221" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 100.8L229.7 34.0A104 104 0 1 1 70.3 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="100.8" x2="229.7" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M165.3 88.0A20 20 0 1 1 134.7 88.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.9841602962647" y="139.8499114074001" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="188.8" y="61.5" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L = 18</text><circle cx="149.9841602962647" cy="100.8499114074001" r="3.500" fill="#0F2A47"/><ellipse cx="385.07943170364047" cy="131.93275323282379" rx="75.11111111111111" ry="19.52888888888889" fill="#DCE8F4" stroke="none"/><path d="M309.9683205925294 131.93275323282379A75.11111111111111 19.52888888888889 0 0 1 460.19054281475155 131.93275323282379" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M309.9683205925294 131.93275323282379A75.11111111111111 19.52888888888889 0 0 0 460.19054281475155 131.93275323282379" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="131.9" x2="385.1" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="460.2" y1="131.9" x2="385.1" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="385.1" y1="131.9" x2="460.2" y2="131.9" stroke="#C77700" stroke-width="2.4"/><line x1="385.1" y1="60.0" x2="460.2" y2="131.9" stroke="#C77700" stroke-width="3"/><circle cx="385.07943170364047" cy="131.93275323282379" r="3.500" fill="#0F2A47"/><circle cx="385.07943170364047" cy="60.0" r="3.500" fill="#0F2A47"/><circle cx="460.19054281475155" cy="131.93275323282379" r="3.500" fill="#0F2A47"/><text x="385.07943170364047" y="49.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="473.19054281475155" y="136.93275323282379" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="385.07943170364047" y="169.46164212171269" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 13</text></g></svg>
+A) 260°
+B) 100°
+C) 130°
+D) 250°
+javob: A
+yechim: Radius yasovchiga yaqin, shuning uchun burchak ham katta chiqadi.
+φ = 360° · 13 : 18 = 260°
+Javob: 260°
+
+#VAZIFA
+qiyinlik: oson
+kichik: sektordan konus
+savol: Radiusi 24 sm, burchagi 75° bo'lgan sektor konus qilib o'raldi. Asosining radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 302 178" width="302" height="178"><rect width="302" height="178" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M109.3 34.0L172.6 116.5A104 104 0 0 1 46.0 116.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="109.3" y1="34.0" x2="172.6" y2="116.5" stroke="#C77700" stroke-width="3"/><path d="M127.6 57.8A30 30 0 0 1 91.0 57.8" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="109.31118861690695" y="83" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">75°</text><text x="151.9" y="79.7" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">24</text><circle cx="109.31118861690695" cy="34" r="3.500" fill="#0F2A47"/><text x="109.31118861690695" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="250.28904390048055" cy="141.71801981731434" rx="21.666666666666668" ry="8" fill="#DCE8F4" stroke="none"/><path d="M228.6223772338139 141.71801981731434A21.666666666666668 8 0 0 1 271.9557105671472 141.71801981731434" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M228.6223772338139 141.71801981731434A21.666666666666668 8 0 0 0 271.9557105671472 141.71801981731434" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="228.6" y1="141.7" x2="250.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="272.0" y1="141.7" x2="250.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="250.3" y1="141.7" x2="272.0" y2="141.7" stroke="#C77700" stroke-width="2.4"/><line x1="250.3" y1="40.0" x2="272.0" y2="141.7" stroke="#C77700" stroke-width="3"/><circle cx="250.28904390048055" cy="141.71801981731434" r="3.500" fill="#0F2A47"/><circle cx="250.28904390048055" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="271.9557105671472" cy="141.71801981731434" r="3.500" fill="#0F2A47"/><text x="250.28904390048055" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="284.9557105671472" y="146.71801981731434" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="250.28904390048055" y="167.71801981731434" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+A) 5 sm
+B) 10 sm
+C) 2,5 sm
+D) 19 sm
+javob: A
+yechim: Sektor radiusi konusning yasovchisiga aylanadi.
+R = L · φ : 360°
+R = 24 · 75 : 360 = 5 sm
+Javob: 5 sm
+
+#VAZIFA
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 7 sm, yon sirti yoyilmasining burchagi 105°. Yasovchisini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 358 175" width="358" height="175"><rect width="358" height="175" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M128.5 34.0L211.0 97.3A104 104 0 0 1 46.0 97.3Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="128.5" y1="34.0" x2="211.0" y2="97.3" stroke="#C77700" stroke-width="3"/><path d="M144.4 46.2A20 20 0 0 1 112.6 46.2" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="128.50874739028845" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">105°</text><text x="180.2" y="67.3" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">L = ?</text><circle cx="128.50874739028845" cy="34" r="3.500" fill="#0F2A47"/><text x="128.50874739028845" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="297.3508281139102" cy="139.47808245482463" rx="30.333333333333336" ry="8" fill="#DCE8F4" stroke="none"/><path d="M267.0174947805769 139.47808245482463A30.333333333333336 8 0 0 1 327.6841614472435 139.47808245482463" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M267.0174947805769 139.47808245482463A30.333333333333336 8 0 0 0 327.6841614472435 139.47808245482463" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="267.0" y1="139.5" x2="297.4" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="327.7" y1="139.5" x2="297.4" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="297.4" y1="139.5" x2="327.7" y2="139.5" stroke="#C77700" stroke-width="2.4"/><line x1="297.4" y1="40.0" x2="327.7" y2="139.5" stroke="#C77700" stroke-width="3"/><circle cx="297.3508281139102" cy="139.47808245482463" r="3.500" fill="#0F2A47"/><circle cx="297.3508281139102" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="327.6841614472435" cy="139.47808245482463" r="3.500" fill="#0F2A47"/><text x="297.3508281139102" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="340.6841614472435" y="144.47808245482463" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="297.3508281139102" y="165.47808245482463" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 7</text></g></svg>
+A) 12 sm
+B) 24 sm
+C) 17 sm
+D) 31 sm
+javob: B
+yechim: Burchak formulasidan yasovchini topamiz.
+L = 360 · R : φ
+L = 360 · 7 : 105 = 24 sm
+Javob: 24 sm
+
+#VAZIFA
+qiyinlik: oson
+kichik: yoyilma burchagi
+savol: Yon sirt yoyilmasining radiusi 9 sm, yoyining uzunligi 10π sm. Yoyilma burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 194" width="300" height="194"><rect width="300" height="194" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 52.1L252.4 34.0A104 104 0 1 1 47.6 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="52.1" x2="252.4" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M169.7 48.6A20 20 0 1 1 130.3 48.6" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="91.05941047736076" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="205.8" y="31.1" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">9</text><circle cx="150.0" cy="52.05941047736076" r="3.500" fill="#0F2A47"/><text x="150.0" y="40.05941047736076" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="150.0" y="176.05941047736076" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">yoy = 10π</text></g></svg>
+A) 100°
+B) 160°
+C) 200°
+D) 250°
+javob: C
+yechim: 1) Asos radiusini topamiz
+Yoy asos aylanasiga teng.
+2πR = 10π, R = 5 sm
+2) Burchakni topamiz
+φ = 360° · 5 : 9 = 200°
+Javob: 200°
+
+#VAZIFA
+qiyinlik: oson
+kichik: yon sirt
+savol: Konusning yon sirti yoyilmasi radiusi 6 sm, burchagi 80° bo'lgan sektor. Yon sirtining yuzini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226 154" width="226" height="154"><rect width="226" height="154" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M112.8 34.0L179.7 113.7A104 104 0 0 1 46.0 113.7Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="112.8" y1="34.0" x2="179.7" y2="113.7" stroke="#C77700" stroke-width="3"/><path d="M132.1 57.0A30 30 0 0 1 93.6 57.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="112.8499114074001" y="83" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">80°</text><text x="157.2" y="77.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">6</text><circle cx="112.8499114074001" cy="34" r="3.500" fill="#0F2A47"/><text x="112.8499114074001" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text></g></svg>
+A) 16π sm²
+B) 4π sm²
+C) 8π sm²
+D) 36π sm²
+javob: C
+yechim: Yon sirt yuzi sektor yuziga teng. Sektor esa doiraning bir qismi.
+S yon = π · 6² · 80 : 360 = 8π sm²
+Javob: 8π sm²
+
+#VAZIFA
+qiyinlik: oson
+kichik: sektordan konus
+savol: Radiusi 28 sm bo'lgan doiraning choragidan konus yasaldi. Konus asosining radiusini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 14 sm
+B) 7 sm
+C) 28 sm
+D) 3,5 sm
+javob: B
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+Doiraning choragi 90° li sektor.
+Yoyi butun aylananing choragi, u asos aylanasiga aylanadi.
+R = 28 : 4 = 7 sm
+Javob: 7 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 177" width="331" height="177"><rect width="331" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M119.5 34.0L193.1 107.5A104 104 0 0 1 46.0 107.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="119.5" y1="34.0" x2="193.1" y2="107.5" stroke="#C77700" stroke-width="3"/><path d="M133.7 48.1A20 20 0 0 1 105.4 48.1" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="119.53910524340094" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">90°</text><text x="167.1" y="73.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">28</text><circle cx="119.53910524340094" cy="34" r="3.500" fill="#0F2A47"/><text x="119.53910524340094" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="275.0782104868019" cy="140.69756700139283" rx="26.0" ry="8" fill="#DCE8F4" stroke="none"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 1 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 0 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="249.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="301.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="275.1" y1="140.7" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="2.4"/><line x1="275.1" y1="40.0" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="3"/><circle cx="275.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><circle cx="275.0782104868019" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="301.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><text x="275.0782104868019" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="314.0782104868019" y="145.69756700139283" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="275.0782104868019" y="166.69756700139283" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = ?</text></g></svg>
+
+#VAZIFA
+qiyinlik: orta
+kichik: sektordan konus
+savol: Radiusi 20 sm, burchagi 288° bo'lgan sektordan yasalgan konusning balandligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 526 238" width="526" height="238"><rect width="526" height="238" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 118.1L211.1 34.0A104 104 0 1 1 88.8 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="118.1" x2="211.1" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M161.7 102.0A20 20 0 1 1 138.2 102.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.97719108138392" y="157.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">288°</text><text x="176.9" y="70.7" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">20</text><circle cx="149.97719108138392" cy="118.13776741499453" r="3.500" fill="#0F2A47"/><ellipse cx="413.15438216276783" cy="122.39999999999998" rx="83.2" ry="21.632" fill="#DCE8F4" stroke="none"/><path d="M329.95438216276784 122.39999999999998A83.2 21.632 0 0 1 496.3543821627678 122.39999999999998" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M329.95438216276784 122.39999999999998A83.2 21.632 0 0 0 496.3543821627678 122.39999999999998" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="122.4" x2="413.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="496.4" y1="122.4" x2="413.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="413.2" y1="122.4" x2="496.4" y2="122.4" stroke="#C77700" stroke-width="2.4"/><line x1="413.2" y1="60.0" x2="496.4" y2="122.4" stroke="#C77700" stroke-width="3"/><circle cx="413.15438216276783" cy="122.39999999999998" r="3.500" fill="#0F2A47"/><circle cx="413.15438216276783" cy="59.99999999999999" r="3.500" fill="#0F2A47"/><circle cx="496.3543821627678" cy="122.39999999999998" r="3.500" fill="#0F2A47"/><text x="413.15438216276783" y="48.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="509.3543821627678" y="127.39999999999998" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="413.2" y1="122.4" x2="413.2" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="357.8983821627678" y="96.19199999999998" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">H = ?</text></g></svg>
+A) 16 sm
+B) 4 sm
+C) 4√41 sm
+D) 12 sm
+javob: D
+yechim: 1) Asos radiusini topamiz
+R = 20 · 288 : 360 = 16 sm
+2) Balandlikni topamiz
+Yasovchi sektor radiusiga teng.
+H² = 20² − 16² = 400 − 256 = 144
+H = 12 sm
+Javob: 12 sm
+
+#VAZIFA
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konus asosining radiusi 4 sm, balandligi 2√5 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 499 206" width="499" height="206"><rect width="499" height="206" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M149.9 86.0L240.0 34.0A104 104 0 1 1 59.9 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="149.9" y1="86.0" x2="240.0" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M167.3 76.0A20 20 0 1 1 132.6 76.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.93664600998596" y="124.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="195.9" y="47.1" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L</text><circle cx="149.93664600998596" cy="85.99999999999999" r="3.500" fill="#0F2A47"/><text x="149.93664600998596" y="73.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="399.20662535330524" cy="137.51702321999272" rx="69.33333333333333" ry="18.026666666666667" fill="#DCE8F4" stroke="none"/><path d="M329.8732920199719 137.51702321999272A69.33333333333333 18.026666666666667 0 0 1 468.53995868663856 137.51702321999272" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M329.8732920199719 137.51702321999272A69.33333333333333 18.026666666666667 0 0 0 468.53995868663856 137.51702321999272" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="329.9" y1="137.5" x2="399.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="468.5" y1="137.5" x2="399.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="399.2" y1="137.5" x2="468.5" y2="137.5" stroke="#C77700" stroke-width="2.4"/><line x1="399.2" y1="60.0" x2="468.5" y2="137.5" stroke="#C77700" stroke-width="3"/><circle cx="399.20662535330524" cy="137.51702321999272" r="3.500" fill="#0F2A47"/><circle cx="399.20662535330524" cy="60.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="468.53995868663856" cy="137.51702321999272" r="3.500" fill="#0F2A47"/><text x="399.20662535330524" y="49.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="481.53995868663856" y="142.51702321999272" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="399.2" y1="137.5" x2="399.2" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="393.20662535330524" y="104.95987346759578" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">2√5</text><text x="399.20662535330524" y="173.5436898866594" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 4</text></g></svg>
+A) 120°
+B) 144°
+C) 160°
+D) 240°
+javob: D
+yechim: 1) Yasovchini topamiz
+L² = 4² + (2√5)² = 16 + 20 = 36
+L = 6 sm
+2) Burchakni topamiz
+φ = 360° · 4 : 6 = 240°
+Javob: 240°
+
+#VAZIFA
+qiyinlik: orta
+kichik: qirqilgan doira
+savol: Radiusi 8 sm bo'lgan qog'oz doiradan 45° li sektor qirqib olindi, qolganidan konus yasaldi. Konus asosining radiusini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="none" stroke="#8796A8" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M150.0 138.0L189.8 41.9A104 104 0 1 1 110.2 41.9Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="138.0" x2="189.8" y2="41.9" stroke="#C77700" stroke-width="3"/><text x="150" y="73.52" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">45°</text><text x="192.2" y="94.2" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">8</text><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/></g></svg>
+A) 1 sm
+B) 7 sm
+C) 4 sm
+D) 8 sm
+javob: B
+yechim: 1) Qolgan burchakni topamiz
+φ = 360° − 45° = 315°
+2) Radiusni topamiz
+R = 8 · 315 : 360 = 7 sm
+Javob: 7 sm
+
+#VAZIFA
+qiyinlik: orta
+kichik: qirqilgan doira
+savol: Radiusi 6 sm bo'lgan doiradan 100° li sektor qirqib tashlandi. Qolgan qismidan yasalgan konusning yon sirtini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 10π sm²
+B) 36π sm²
+C) 13π sm²
+D) 26π sm²
+javob: D
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Qolgan burchakni topamiz
+φ = 360° − 100° = 260°
+2) Yon sirtni topamiz
+Yon sirt qolgan sektorning yuziga teng.
+S yon = π · 6² · 260 : 360 = 26π sm²
+Javob: 26π sm²
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 258" width="300" height="258"><rect width="300" height="258" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><circle cx="150.0" cy="138.0" r="104" fill="none" stroke="#8796A8" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M150.0 138.0L229.7 71.2A104 104 0 1 1 70.3 71.2Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="138.0" x2="229.7" y2="71.2" stroke="#C77700" stroke-width="3"/><text x="150" y="73.52" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">100°</text><text x="209.9" y="119.2" fill="#C77700" text-anchor="middle" font-size="14" font-weight="700">6</text><circle cx="150" cy="138" r="3.500" fill="#0F2A47"/></g></svg>
+
+#VAZIFA
+qiyinlik: orta
+kichik: yon sirt
+savol: Radiusi 9 sm, burchagi 160° bo'lgan sektor konusning yon sirti yoyilmasi. Konusning to'la sirtini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 429 173" width="429" height="173"><rect width="429" height="173" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M148.4 34.0L250.8 52.1A104 104 0 0 1 46.0 52.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="148.4" y1="34.0" x2="250.8" y2="52.1" stroke="#C77700" stroke-width="3"/><path d="M168.1 37.5A20 20 0 0 1 128.7 37.5" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="148.42000631326965" y="73" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">160°</text><text x="207.3" y="33.3" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">9</text><circle cx="148.42000631326965" cy="34" r="3.500" fill="#0F2A47"/><text x="148.42000631326965" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="353.06223484876153" cy="133.16386731367214" rx="46.22222222222222" ry="12.017777777777779" fill="#DCE8F4" stroke="none"/><path d="M306.8400126265393 133.16386731367214A46.22222222222222 12.017777777777779 0 0 1 399.28445707098376 133.16386731367214" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M306.8400126265393 133.16386731367214A46.22222222222222 12.017777777777779 0 0 0 399.28445707098376 133.16386731367214" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="306.8" y1="133.2" x2="353.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="399.3" y1="133.2" x2="353.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="353.1" y1="133.2" x2="399.3" y2="133.2" stroke="#C77700" stroke-width="2.4"/><line x1="353.1" y1="40.0" x2="399.3" y2="133.2" stroke="#C77700" stroke-width="3"/><circle cx="353.06223484876153" cy="133.16386731367214" r="3.500" fill="#0F2A47"/><circle cx="353.06223484876153" cy="40.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="399.28445707098376" cy="133.16386731367214" r="3.500" fill="#0F2A47"/><text x="353.06223484876153" y="29.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="412.28445707098376" y="138.16386731367214" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="353.06223484876153" y="163.18164509144992" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R</text></g></svg>
+A) 36π sm²
+B) 16π sm²
+C) 52π sm²
+D) 45π sm²
+javob: C
+yechim: 1) Asos radiusini topamiz
+R = 9 · 160 : 360 = 4 sm
+2) To'la sirtni topamiz
+S yon = π · 4 · 9 = 36π
+S asos = π · 4² = 16π
+S to'la = 36π + 16π = 52π sm²
+Javob: 52π sm²
+
+#VAZIFA
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konusning to'la sirti 133π sm², asosining radiusi 7 sm. Yon sirti yoyilmasining burchagini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 461 188" width="461" height="188"><rect width="461" height="188" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 60.9L250.4 34.0A104 104 0 1 1 49.5 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="60.9" x2="250.4" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M169.3 55.7A20 20 0 1 1 130.7 55.7" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.9841602962647" y="99.91718069066218" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">φ = ?</text><text x="203.9" y="35.2" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L = ?</text><circle cx="149.9841602962647" cy="60.91718069066218" r="3.500" fill="#0F2A47"/><text x="149.9841602962647" y="48.91718069066218" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="370.63498725919607" cy="144.47221765501104" rx="60.66666666666667" ry="15.773333333333335" fill="#DCE8F4" stroke="none"/><path d="M309.9683205925294 144.47221765501104A60.66666666666667 15.773333333333335 0 0 1 431.30165392586275 144.47221765501104" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M309.9683205925294 144.47221765501104A60.66666666666667 15.773333333333335 0 0 0 431.30165392586275 144.47221765501104" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="144.5" x2="370.6" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="431.3" y1="144.5" x2="370.6" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="370.6" y1="144.5" x2="431.3" y2="144.5" stroke="#C77700" stroke-width="2.4"/><line x1="370.6" y1="60.0" x2="431.3" y2="144.5" stroke="#C77700" stroke-width="3"/><circle cx="370.63498725919607" cy="144.47221765501104" r="3.500" fill="#0F2A47"/><circle cx="370.63498725919607" cy="60.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="431.30165392586275" cy="144.47221765501104" r="3.500" fill="#0F2A47"/><text x="370.63498725919607" y="49.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="444.30165392586275" y="149.47221765501104" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="370.63498725919607" y="178.24555098834438" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 7</text></g></svg>
+A) 210°
+B) 150°
+C) 105°
+D) 240°
+javob: A
+yechim: 1) Yasovchini topamiz
+To'la sirtdan asosni ayiramiz.
+S yon = 133π − 49π = 84π
+π · 7 · L = 84π, L = 12 sm
+2) Burchakni topamiz
+φ = 360° · 7 : 12 = 210°
+Javob: 210°
+
+#VAZIFA
+qiyinlik: orta
+kichik: sektordan konus
+savol: Yarim doira shaklidagi qog'ozning radiusi 26 sm. Undan qalpoqcha o'raldi. Qalpoqcha ochiq tomonining diametrini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 13 sm
+B) 26 sm
+C) 52 sm
+D) 26√3 sm
+javob: B
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+Yarim doiraning yoyi qalpoqcha ochiq tomonining aylanasiga aylanadi.
+yoy = π · 26 = 26π sm
+Aylana uzunligi π karra diametr.
+π · d = 26π
+d = 26 sm
+Javob: 26 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 156" width="444" height="156"><rect width="444" height="156" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 34.0L254.0 34.0A104 104 0 0 1 46.0 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="34.0" x2="254.0" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M170.0 34.0A20 20 0 0 1 130.0 34.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="73.0" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">180°</text><text x="208.2" y="23.0" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">26</text><circle cx="150.0" cy="34.0" r="3.500" fill="#0F2A47"/><text x="150.0" y="24.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="362.0" cy="130.0666419935816" rx="52.0" ry="13.52" fill="#DCE8F4" stroke="none"/><path d="M310.0 130.0666419935816A52.0 13.52 0 0 1 414.0 130.0666419935816" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M310.0 130.0666419935816A52.0 13.52 0 0 0 414.0 130.0666419935816" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="310.0" y1="130.1" x2="362.0" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="414.0" y1="130.1" x2="362.0" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="362.0" y1="130.1" x2="414.0" y2="130.1" stroke="#C77700" stroke-width="2.4"/><line x1="362.0" y1="40.0" x2="414.0" y2="130.1" stroke="#C77700" stroke-width="3"/><circle cx="362.0" cy="130.0666419935816" r="3.500" fill="#0F2A47"/><circle cx="362.0" cy="40.0" r="3.500" fill="#0F2A47"/><circle cx="414.0" cy="130.0666419935816" r="3.500" fill="#0F2A47"/><text x="362.0" y="29.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="427.0" y="135.0666419935816" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text></g></svg>
+
+#VAZIFA
+qiyinlik: orta
+kichik: yoyilma burchagi
+savol: Konusning yon sirti yoyilmasi burchagi 50° edi. Yasovchisini o'zgartirmay, asos radiusi 3 marta orttirildi. Yangi konus yoyilmasining burchagini toping.
+A) 50°
+B) 100°
+C) 300°
+D) 150°
+javob: D
+yechim: Yasovchi o'zgarmasa, yoyilma burchagi asos radiusiga to'g'ri proporsional.
+φ = 50° · 3 = 150°
+Javob: 150°
+
+#VAZIFA
+qiyinlik: orta
+kichik: eng qisqa yo'l
+savol: Konus asosining radiusi 3 sm, yasovchisi 18 sm. Asos aylanasidagi A nuqtadan chiqib, yon sirt bo'ylab konusni bir marta aylanib, A ga qaytiladigan eng qisqa yo'lni toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 271 179" width="271" height="179"><rect width="271" height="179" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M98.0 34.0L150.0 124.1A104 104 0 0 1 46.0 124.1Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="98.0" y1="34.0" x2="150.0" y2="124.1" stroke="#C77700" stroke-width="3"/><path d="M113.0 60.0A30 30 0 0 1 83.0 60.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="98.00000000000003" y="83" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">60°</text><text x="134.9" y="84.9" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">18</text><line x1="46.0" y1="124.1" x2="150.0" y2="124.1" stroke="#A3330B" stroke-width="3"/><circle cx="46.00000000000005" cy="124.06664199358163" r="3.500" fill="#0F2A47"/><circle cx="150.00000000000006" cy="124.06664199358161" r="3.500" fill="#0F2A47"/><text x="37.5" y="143.8" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="158.5" y="143.8" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A₁</text><circle cx="98.00000000000003" cy="34" r="3.500" fill="#0F2A47"/><text x="98.00000000000003" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="223.33333333333334" cy="142.54538290706" rx="17.333333333333332" ry="8" fill="#DCE8F4" stroke="none"/><path d="M206.0 142.54538290706A17.333333333333332 8 0 0 1 240.66666666666669 142.54538290706" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M206.0 142.54538290706A17.333333333333332 8 0 0 0 240.66666666666669 142.54538290706" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="206.0" y1="142.5" x2="223.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="240.7" y1="142.5" x2="223.3" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="223.3" y1="142.5" x2="240.7" y2="142.5" stroke="#C77700" stroke-width="2.4"/><line x1="223.3" y1="40.0" x2="240.7" y2="142.5" stroke="#C77700" stroke-width="3"/><circle cx="223.33333333333334" cy="142.54538290706" r="3.500" fill="#0F2A47"/><circle cx="223.33333333333334" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="240.66666666666669" cy="142.54538290706" r="3.500" fill="#0F2A47"/><text x="223.33333333333334" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="253.66666666666669" y="147.54538290706" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="223.33333333333334" y="168.54538290706" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 3</text></g></svg>
+A) 6π sm
+B) 18 sm
+C) 36 sm
+D) 18√3 sm
+javob: B
+yechim: 1) Yoyilma burchagini topamiz
+φ = 360° · 3 : 18 = 60°
+2) Kesmani topamiz
+Ikki tomoni teng va orasidagi burchak 60° bo'lgan uchburchak teng tomonli.
+AA₁ = 18 sm
+Javob: 18 sm
+
+#VAZIFA
+qiyinlik: qiyin
+kichik: eng qisqa yo'l
+savol: Konus asosining radiusi 4 sm, yasovchisi 16 sm. A nuqtaga bog'langan ip konusning yon sirtini bir marta aylanib, yana A ga qaytadi. Ipning eng kichik uzunligini toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 177" width="331" height="177"><rect width="331" height="177" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M119.5 34.0L193.1 107.5A104 104 0 0 1 46.0 107.5Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="119.5" y1="34.0" x2="193.1" y2="107.5" stroke="#C77700" stroke-width="3"/><path d="M133.7 48.1A20 20 0 0 1 105.4 48.1" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="119.53910524340094" y="73" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">90°</text><text x="167.1" y="73.8" fill="#C77700" text-anchor="start" font-size="15" font-weight="700">16</text><line x1="46.0" y1="107.5" x2="193.1" y2="107.5" stroke="#A3330B" stroke-width="3"/><circle cx="46.0" cy="107.53910524340095" r="3.500" fill="#0F2A47"/><circle cx="193.07821048680188" cy="107.53910524340094" r="3.500" fill="#0F2A47"/><text x="34.0" y="124.6" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="205.1" y="124.6" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A₁</text><circle cx="119.53910524340094" cy="34" r="3.500" fill="#0F2A47"/><text x="119.53910524340094" y="24" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="275.0782104868019" cy="140.69756700139283" rx="26.0" ry="8" fill="#DCE8F4" stroke="none"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 1 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M249.07821048680188 140.69756700139283A26.0 8 0 0 0 301.0782104868019 140.69756700139283" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="249.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="301.1" y1="140.7" x2="275.1" y2="40.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="275.1" y1="140.7" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="2.4"/><line x1="275.1" y1="40.0" x2="301.1" y2="140.7" stroke="#C77700" stroke-width="3"/><circle cx="275.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><circle cx="275.0782104868019" cy="39.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="301.0782104868019" cy="140.69756700139283" r="3.500" fill="#0F2A47"/><text x="275.0782104868019" y="28.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="314.0782104868019" y="145.69756700139283" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="275.0782104868019" y="166.69756700139283" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 4</text></g></svg>
+A) 8π sm
+B) 32 sm
+C) 16√2 sm
+D) 16 sm
+javob: C
+yechim: 1) Yoyilma burchagini topamiz
+Tarang ip yoyilmada to'g'ri kesma bo'ladi.
+φ = 360° · 4 : 16 = 90°
+2) Kesmani topamiz
+S burchagi to'g'ri, ikkala katet yasovchi.
+AA₁² = 16² + 16² = 512
+AA₁ = 16√2 sm
+Javob: 16√2 sm
+
+#VAZIFA
+qiyinlik: qiyin
+kichik: eng qisqa yo'l
+savol: Konus asosining radiusi 6 sm, yasovchisi 9 sm. A va B asos aylanasining qarama-qarshi nuqtalari. A dan B gacha faqat yon sirt bo'ylab yuriladigan eng qisqa yo'lni toping.
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 505 226" width="505" height="226"><rect width="505" height="226" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M149.9 86.0L240.0 34.0A104 104 0 1 1 59.9 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="149.9" y1="86.0" x2="240.0" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M167.3 76.0A20 20 0 1 1 132.6 76.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="149.93664600998596" y="124.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="14" font-weight="700">240°</text><text x="195.9" y="47.1" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">9</text><line x1="59.9" y1="34.0" x2="149.9" y2="190.0" stroke="#A3330B" stroke-width="3"/><circle cx="59.87000401640432" cy="34.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="149.93664600998596" cy="190.0" r="3.500" fill="#0F2A47"/><text x="45.1" y="30.5" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><text x="149.9" y="212.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">B</text><circle cx="149.93664600998596" cy="85.99999999999999" r="3.500" fill="#0F2A47"/><text x="149.93664600998596" y="73.99999999999999" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="405.20662535330524" cy="137.51702321999272" rx="69.33333333333333" ry="18.026666666666667" fill="#DCE8F4" stroke="none"/><path d="M335.8732920199719 137.51702321999272A69.33333333333333 18.026666666666667 0 0 1 474.53995868663856 137.51702321999272" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M335.8732920199719 137.51702321999272A69.33333333333333 18.026666666666667 0 0 0 474.53995868663856 137.51702321999272" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="335.9" y1="137.5" x2="405.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="474.5" y1="137.5" x2="405.2" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="405.2" y1="137.5" x2="474.5" y2="137.5" stroke="#C77700" stroke-width="2.4"/><line x1="405.2" y1="60.0" x2="474.5" y2="137.5" stroke="#C77700" stroke-width="3"/><circle cx="405.20662535330524" cy="137.51702321999272" r="3.500" fill="#0F2A47"/><circle cx="405.20662535330524" cy="60.000000000000014" r="3.500" fill="#0F2A47"/><circle cx="474.53995868663856" cy="137.51702321999272" r="3.500" fill="#0F2A47"/><text x="405.20662535330524" y="49.000000000000014" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="487.53995868663856" y="142.51702321999272" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><circle cx="335.8732920199719" cy="137.51702321999272" r="3.500" fill="#0F2A47"/><text x="322.8732920199719" y="142.51702321999272" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">B</text><text x="405.20662535330524" y="173.5436898866594" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">R = 6</text></g></svg>
+A) 9√3 sm
+B) 12 sm
+C) 6π sm
+D) 9 sm
+javob: A
+yechim: 1) A va B orasidagi burchakni topamiz
+φ = 360° · 6 : 9 = 240°
+B nuqta yoyning o'rtasiga tushadi.
+∠ASB = 240° : 2 = 120°
+2) Kesmani topamiz
+Kosinuslar teoremasini qo'llaymiz, 120° ning kosinusi −0,5 ga teng.
+AB² = 9² + 9² + 9 · 9 = 243
+AB = 9√3 sm
+Javob: 9√3 sm
+
+#VAZIFA
+qiyinlik: qiyin
+kichik: yon sirt
+savol: Konusning balandligi 16 sm, yon sirti yoyilmasining burchagi 216°. To'la sirtini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 240π sm²
+B) 144π sm²
+C) 320π sm²
+D) 384π sm²
+javob: D
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Kesmalarni x orqali yozamiz
+R : L = 216 : 360 = 3 : 5
+R = 3x, L = 5x
+H² = 25x² − 9x² = 16x², H = 4x
+2) O'lchamlarni topamiz
+4x = 16, x = 4
+R = 12 sm, L = 20 sm
+3) To'la sirtni topamiz
+S to'la = π · 12 · 20 + π · 12² = 384π sm²
+Javob: 384π sm²
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 187" width="485" height="187"><rect width="485" height="187" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 66.1L248.9 34.0A104 104 0 1 1 51.1 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="66.1" x2="248.9" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M169.0 60.0A20 20 0 1 1 131.0 60.0" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="105.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">216°</text><text x="202.6" y="37.6" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L = 5x</text><circle cx="150.0" cy="66.13776741499453" r="3.500" fill="#0F2A47"/><text x="150.0" y="54.13776741499453" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><ellipse cx="392.4" cy="143.2" rx="62.4" ry="16.224" fill="#DCE8F4" stroke="none"/><path d="M330.0 143.2A62.4 16.224 0 0 1 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 143.2A62.4 16.224 0 0 0 454.79999999999995 143.2" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="454.8" y1="143.2" x2="392.4" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="392.4" y1="143.2" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="2.4"/><line x1="392.4" y1="60.0" x2="454.8" y2="143.2" stroke="#C77700" stroke-width="3"/><circle cx="392.4" cy="143.2" r="3.500" fill="#0F2A47"/><circle cx="392.4" cy="59.999999999999986" r="3.500" fill="#0F2A47"/><circle cx="454.79999999999995" cy="143.2" r="3.500" fill="#0F2A47"/><text x="392.4" y="48.999999999999986" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="467.79999999999995" y="148.2" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="392.4" y1="143.2" x2="392.4" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="386.4" y="108.25599999999999" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">16</text><text x="392.4" y="177.42399999999998" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">3x</text></g></svg>
+
+#VAZIFA
+qiyinlik: qiyin
+kichik: sektordan konus
+savol: Konusning yon sirti 108π sm², yoyilmasining burchagi 270°. Konusning balandligini toping. Avval yoyilmaning chizmasini daftaringizga chizing.
+A) 3√7 sm
+B) 3 sm
+C) 15 sm
+D) 9 sm
+javob: A
+yechim: Chizmangizni yuqoridagi chizma bilan solishtiring.
+1) Radius va yasovchini topamiz
+R : L = 270 : 360 = 3 : 4
+R = 3x, L = 4x
+π · 3x · 4x = 108π, x² = 9, x = 3
+R = 9 sm, L = 12 sm
+2) Balandlikni topamiz
+H² = 12² − 9² = 144 − 81 = 63
+H = 3√7 sm
+Javob: 3√7 sm
+chizma: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516 228" width="516" height="228"><rect width="516" height="228" fill="#FFFDF8"/><g font-family="Inter, Arial, sans-serif"><path d="M150.0 107.5L223.5 34.0A104 104 0 1 1 76.5 34.0Z" fill="#DCE8F4" stroke="#0F2A47" stroke-width="2.200"/><line x1="150.0" y1="107.5" x2="223.5" y2="34.0" stroke="#C77700" stroke-width="3"/><path d="M164.1 93.4A20 20 0 1 1 135.9 93.4" fill="none" stroke="#0F2A47" stroke-width="1.800"/><text x="150.0" y="146.53910524340094" fill="#0F2A47" text-anchor="middle" font-size="15" font-weight="700">270°</text><text x="184.8" y="65.0" fill="#C77700" text-anchor="end" font-size="15" font-weight="700">L = 4x</text><circle cx="150.0" cy="107.53910524340094" r="3.500" fill="#0F2A47"/><ellipse cx="408.0" cy="128.78953408767936" rx="78.0" ry="20.28" fill="#DCE8F4" stroke="none"/><path d="M330.0 128.78953408767936A78.0 20.28 0 0 1 486.0 128.78953408767936" fill="none" stroke="#0F2A47" stroke-width="1.800" stroke-dasharray="6 5"/><path d="M330.0 128.78953408767936A78.0 20.28 0 0 0 486.0 128.78953408767936" fill="none" stroke="#0F2A47" stroke-width="2.200"/><line x1="330.0" y1="128.8" x2="408.0" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="486.0" y1="128.8" x2="408.0" y2="60.0" stroke="#0F2A47" stroke-width="2.2"/><line x1="408.0" y1="128.8" x2="486.0" y2="128.8" stroke="#C77700" stroke-width="2.4"/><line x1="408.0" y1="60.0" x2="486.0" y2="128.8" stroke="#C77700" stroke-width="3"/><circle cx="408.0" cy="128.78953408767936" r="3.500" fill="#0F2A47"/><circle cx="408.0" cy="60.0" r="3.500" fill="#0F2A47"/><circle cx="486.0" cy="128.78953408767936" r="3.500" fill="#0F2A47"/><text x="408.0" y="49.0" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">S</text><text x="499.0" y="133.78953408767936" fill="#0F2A47" text-anchor="middle" font-size="16" font-weight="700">A</text><line x1="408.0" y1="128.8" x2="408.0" y2="60.0" stroke="#C77700" stroke-width="2.4" stroke-dasharray="6 5"/><text x="402.0" y="99.89792977085403" fill="#C77700" text-anchor="end" font-size="14" font-weight="700">?</text><text x="408.0" y="167.06953408767936" fill="#C77700" text-anchor="middle" font-size="15" font-weight="700">3x</text></g></svg>
+
+#OXIRI
