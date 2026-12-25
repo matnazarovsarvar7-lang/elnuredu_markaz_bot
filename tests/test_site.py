@@ -1,5 +1,6 @@
 """Ochiq veb-sayt: sahifalar, kirish (raqamni botda tasdiqlash), o'quv yo'li, ariza, sertifikat."""
 import re
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
@@ -21,6 +22,8 @@ from app.logic import onboard as OB
 from tests.test_goal import _init
 
 H = {"X-Elnur": "1"}
+N_ALL = sum(len(l) for ss in LF.parse_text((Path(learn_api.__file__).parent / "content/mavzular.txt").read_text("utf-8")).order.values()
+            for _, l in ss)
 
 
 class FakeBot:
@@ -267,7 +270,7 @@ async def test_seed_runs_once(env):
         await s.commit()
     await learn_api.ensure_seed()
     async with env.db() as s:
-        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == 300
+        assert (await s.execute(select(func.count(LearnTopic.id)))).scalar() == N_ALL
         assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Yangi nom"
 
 
@@ -405,7 +408,7 @@ async def test_plan_applied_once(env):
     """To'liq ro'yxat eski bazaga kod bo'yicha qo'yiladi, kontent joyida qoladi va qayta ishga tushganda rahbar o'zgartirgani buzilmaydi."""
     async with env.db() as s:
         rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
-        assert len(rows) == 300 and all(t.active for t in rows.values()) and {t["code"] for t in L.seed()["topics"]} <= set(rows)
+        assert len(rows) == N_ALL and all(t.active for t in rows.values()) and {t["code"] for t in L.seed()["topics"]} <= set(rows)
         assert rows["m2-06"].content["lesson"] and rows["m2-06"].title == "Tenglama va sistemalar"
         sec: dict = {}
         for t in sorted(rows.values(), key=lambda t: t.pos):
@@ -416,6 +419,13 @@ async def test_plan_applied_once(env):
     await learn_api.ensure_seed()
     async with env.db() as s:
         assert (await s.execute(select(LearnTopic.title).where(LearnTopic.code == "m1-01"))).scalar() == "Rahbar nomi"
+        (await s.get(Setting, "learn:plan")).value = {"v": 2}                  # faqat o'zgargan yo'l (fizika) qayta qo'yiladi
+        (await s.execute(select(LearnTopic).where(LearnTopic.code == "fz-01"))).scalar_one().title = "Eski"
+        await s.commit()
+    await learn_api.ensure_seed()
+    async with env.db() as s:
+        got = dict((await s.execute(select(LearnTopic.code, LearnTopic.title).where(LearnTopic.code.in_(["m1-01", "fz-01"])))).all())
+        assert got["m1-01"] == "Rahbar nomi" and got["fz-01"] != "Eski"
 
 
 def test_three_digit_codes():

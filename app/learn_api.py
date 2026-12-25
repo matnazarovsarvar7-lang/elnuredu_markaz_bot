@@ -28,7 +28,7 @@ TITLES = {"mashq": "Mashq", "test": "Mavzu testi", "nazorat": "Bo'lim nazorati",
           "variant": "To'liq variant", "namuna": "Namuna savollar"}
 
 
-PLAN = 2                                                      # content/mavzular.txt o'zgarsa, oshiriladi
+PLAN = {"m1": 2, "m2": 2, "fz": 3, "bi": 2}                      # content/mavzular.txt da yo'l o'zgarsa, o'sha yo'lniki oshiriladi
 
 
 def apply_order(s, rows: dict[str, LearnTopic], order: dict) -> None:
@@ -59,14 +59,16 @@ async def _plan(s) -> None:
     """To'liq mavzular ro'yxati (content/mavzular.txt) har versiyada bir marta qo'yiladi; rahbar keyin /kontent orqali o'zgartira oladi."""
     from app.logic import learnfile as LF
     row = await s.get(Setting, "learn:plan")
-    if row and (row.value or {}).get("v", 0) >= PLAN:
+    was = dict(row.value or {}) if row else {}
+    todo = [k for k, v in PLAN.items() if was.get(k, was.get("v", 0)) < v]
+    if not todo:
         return
     p = LF.parse_text((Path(__file__).parent / "content" / "mavzular.txt").read_text("utf-8"))
-    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, p.order)
+    apply_order(s, {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}, {k: p.order[k] for k in todo})
     if row:
-        row.value = {"v": PLAN}
+        row.value = dict(PLAN)
     else:
-        s.add(Setting(key="learn:plan", value={"v": PLAN}))
+        s.add(Setting(key="learn:plan", value=dict(PLAN)))
     await s.commit()
 
 

@@ -175,80 +175,161 @@ m2-85 | Ehtimollik
 m2-86 | Matematik modellashtirish
 #TARTIB fz
 bolim: Kinematika
-fz-18 | Fizik kattaliklar va vektorlar
+fz-18 | Mexanikadagi asosiy tushunchalar
 fz-01 | To'g'ri chiziqli tekis harakat
-fz-19 | O'rtacha tezlik
-fz-20 | Tekis tezlanuvchan harakat
-fz-21 | Erkin tushish va vertikal otish
-fz-22 | Gorizontal va burchak ostida otish
-fz-23 | Aylana bo'ylab harakat
-bolim: Dinamika
-fz-02 | Nyuton qonunlari
-fz-24 | Tortishish va og'irlik
-fz-25 | Sun'iy yo'ldoshlar
-fz-26 | Elastiklik va ishqalanish
-fz-27 | Qiya tekislik va bog'langan jismlar
-bolim: Statika va suyuqliklar
+fz-65 | Tekis harakat grafiklari
+fz-66 | Harakatning nisbiyligi
+fz-19 | Notekis harakat
+fz-67 | Tezlanish va oniy tezlik
+fz-20 | Tekis o'zgaruvchan harakatda ko'chish
+fz-68 | Ikki jismning harakati
+fz-69 | Tekis o'zgaruvchan harakat grafiklari
+fz-23 | Egri chiziqli harakat
+fz-70 | Egri chiziqli harakatda tezlanish
+fz-71 | Aylanma harakatni uzatish
+fz-72 | Aylana bo'ylab notekis harakat
+bolim: Dinamika asoslari
+fz-73 | Kuch va Nyutonning birinchi qonuni
+fz-74 | Massa va zichlik
+fz-02 | Nyutonning ikkinchi qonuni
+fz-75 | Nyutonning uchinchi qonuni
+fz-24 | Butun olam tortishish qonuni
+fz-76 | Og'irlik kuchi
+fz-26 | Elastiklik kuchi
+fz-77 | Vazn
+fz-78 | Vaznsizlik
+fz-21 | Vertikal harakat va erkin tushish
+fz-79 | Gorizontal otilgan jism
+fz-22 | Burchak ostida otilgan jism
+fz-25 | Yerning sun'iy yo'ldoshlari
+fz-80 | Tinchlikdagi ishqalanish
+fz-81 | Sirpanish ishqalanish kuchi
+fz-27 | Bir necha kuch ta'siridagi harakat
+bolim: Statika, impuls va energiya
+fz-82 | Jismning og'irlik markazi
 fz-03 | Muvozanat shartlari
-fz-28 | Oddiy mexanizmlar
-fz-29 | Bosim
+fz-83 | Kuch va impuls
+fz-04 | Impulsning saqlanish qonuni
+fz-32 | Mexanik ish
+fz-84 | Kinetik energiya
+fz-85 | Potensial energiya
+fz-86 | Prujinaning potensial energiyasi
+fz-33 | Mexanik energiyaning saqlanishi
+fz-87 | Energiyaning issiqlikka aylanishi
+fz-88 | Quvvat
+fz-28 | Foydali ish koeffitsiyenti
+bolim: Suyuqlik va gazlar mexanikasi
+fz-29 | Bosim va Paskal qonuni
+fz-89 | Gidrostatik bosim
+fz-90 | Tutash idishlar
 fz-30 | Atmosfera bosimi
+fz-91 | Gidravlik press
 fz-05 | Arximed kuchi
-fz-31 | Suyuqlik oqimi
-bolim: Impuls va energiya
-fz-04 | Impuls va uning saqlanishi
-fz-32 | Mexanik ish va quvvat
-fz-33 | Energiya va uning saqlanishi
-fz-34 | Elastik va noelastik to'qnashuv
+fz-31 | Naydagi oqim va Bernulli qonuni
 bolim: Tebranish va to'lqinlar
-fz-06 | Garmonik tebranish
-fz-35 | Mayatniklar
-fz-36 | Majburiy tebranish va rezonans
-fz-37 | Mexanik to'lqinlar va tovush
-bolim: Molekulyar fizika va issiqlik
-fz-07 | Molekulyar-kinetik nazariya
-fz-38 | Ideal gaz bosimi va harorat
-fz-39 | Gaz holati tenglamasi
+fz-92 | Tebranishning asosiy tushunchalari
+fz-93 | Prujinali mayatnik
+fz-35 | Matematik mayatnik
+fz-06 | Garmonik tebranishlar tenglamasi
+fz-94 | Tebranish energiyasi
+fz-36 | Rezonans
+fz-37 | Mexanik to'lqinlar
+fz-95 | Tovush to'lqinlari
+bolim: Molekulyar fizika
+fz-07 | Modda tuzilishi va xossalari
+fz-38 | MKN ning asosiy tenglamasi
+fz-96 | Absolut temperatura
+fz-97 | Molekulalarning kvadratik tezligi
+fz-39 | Ideal gaz holatining tenglamasi
+fz-98 | Klapeyron tenglamasi
+fz-99 | Gaz massasining o'zgarishi
 fz-08 | Izojarayonlar
-fz-40 | Bug' va namlik
-fz-41 | Suyuqlik va qattiq jism xossalari
-fz-42 | Ichki energiya va issiqlik miqdori
-fz-09 | Termodinamika birinchi qonuni
-fz-43 | Issiqlik mashinalari
+fz-100 | Gaz jarayonlari grafiklari
+fz-101 | To'yingan bug'
+fz-40 | Havoning namligi
+fz-41 | Kapillyarlik va sirt taranglik
+fz-102 | Qattiq jismning mexanik xossalari
+fz-103 | Issiqlikdan kengayish
+bolim: Termodinamika asoslari
+fz-104 | Ichki energiya
+fz-105 | Termodinamikada ish
+fz-42 | Issiqlik miqdori
+fz-09 | Termodinamikaning birinchi qonuni
+fz-106 | Adiabatik jarayon va II qonun
+fz-43 | Issiqlik dvigatellari
 bolim: Elektrostatika
-fz-10 | Zaryad va Kulon qonuni
+fz-107 | Elektr zaryad va uning saqlanishi
+fz-10 | Kulon qonuni
 fz-44 | Elektr maydon kuchlanganligi
-fz-45 | Potensial va kuchlanish
-fz-46 | Kondensatorlar
-bolim: O'zgarmas tok
-fz-11 | Tok kuchi va Om qonuni
+fz-108 | O'tkazgichlar, shar, tekislik maydoni
+fz-109 | Elektr maydondagi dielektriklar
+fz-45 | Elektr maydon ishi va potensial
+fz-110 | Zaryad va shar potensiali
+fz-111 | Ekvipotensial sirtlar
+fz-112 | Kuchlanganlik va potensial bog'lanishi
+fz-46 | Elektr sig'im va kondensatorlar
+fz-113 | Kondensatorlarni ulash
+fz-114 | Kondensator energiyasi
+bolim: O'zgarmas tok qonunlari
+fz-115 | Elektr toki va tok kuchi
+fz-11 | Om qonuni va qarshilik
 fz-47 | O'tkazgichlarni ulash
+fz-116 | Shunt va qo'shimcha qarshilik
+fz-49 | O'zgarmas tokning ishi va quvvati
+fz-117 | Joul-Lens qonuni
+fz-118 | Lampalarni ulash
 fz-48 | To'liq zanjir uchun Om qonuni
-fz-49 | Tok ishi va quvvati
-fz-50 | Turli muhitlarda tok
-bolim: Magnetizm
-fz-12 | Magnit maydon va Amper kuchi
+fz-119 | Tok manbalarini ulash
+bolim: Turli muhitlarda elektr toki
+fz-120 | Metallarda elektr toki
+fz-121 | Yarimo'tkazgichlarda elektr toki
+fz-122 | Vakuumdagi elektr toki
+fz-123 | Suyuqliklarda elektr toki
+fz-124 | Gazlarda elektr toki
+fz-50 | Turli muhitlarda tok: masalalar
+bolim: Elektromagnit hodisalar
+fz-125 | Toklarning magnit maydoni
+fz-12 | Amper kuchi
 fz-51 | Lorens kuchi
+fz-126 | Moddaning magnit xossalari
+fz-127 | Magnit oqimi
 fz-13 | Elektromagnit induksiya
-fz-52 | O'zinduksiya
-bolim: Elektromagnit tebranishlar
-fz-53 | Tebranish konturi
-fz-14 | O'zgaruvchan tok
+fz-52 | O'zinduksiya va induktivlik
+fz-128 | Magnit maydon energiyasi
+bolim: Elektromagnit tebranish va to'lqinlar
+fz-129 | Konturda zaryad, kuchlanish, tok
+fz-53 | Tomson formulasi
+fz-130 | Kontur energiyasi
+fz-131 | O'zgaruvchan tok generatori
+fz-132 | Aktiv qarshilik
+fz-133 | Sig'im qarshiligi
+fz-134 | Induktiv qarshilik
+fz-14 | To'la zanjir va rezonans
 fz-54 | Transformator
 fz-55 | Elektromagnit to'lqinlar
-bolim: Optika va nisbiylik
+fz-135 | Radioaloqa va radiolokatsiya
+bolim: Optika, nisbiylik va kvantlar
 fz-56 | Yorug'likning qaytishi
 fz-57 | Yorug'likning sinishi
-fz-15 | Linzalar
-fz-58 | Ko'z va optik asboblar
-fz-16 | To'lqin optikasi
-fz-59 | Fotometriya
-fz-60 | Maxsus nisbiylik nazariyasi
-bolim: Kvant, atom va yadro
+fz-16 | Yorug'likning to'lqin tabiati
+fz-136 | To'la ichki qaytish
+fz-137 | Linzalar
+fz-15 | Linza formulasi
+fz-58 | Optik asboblar
+fz-138 | Interferensiya
+fz-139 | Difraksiya
+fz-140 | Qutblanish
+fz-60 | Nisbiylik nazariyasi elementlari
+fz-141 | Massa va energiya bog'lanishi
+fz-142 | Nurlanish va yutilish spektrlari
+fz-143 | Yorug'lik kvantlari va fotonlar
+fz-144 | Rentgen nurlari
 fz-61 | Fotoeffekt
-fz-17 | Atom tuzilishi
-fz-62 | Yadro va bog'lanish energiyasi
-fz-63 | Radioaktivlik
+bolim: Atom va yadro fizikasi
+fz-17 | Rezerford tajribasi, Bor postulatlari
+fz-145 | Yadro tuzilishi va radioaktivlik
+fz-63 | Radioaktiv yemirilish qonuni
+fz-62 | Yadroning bog'lanish energiyasi
 fz-64 | Yadro reaksiyalari
 #TARTIB bi
 bolim: Kirish va xilma-xillik
