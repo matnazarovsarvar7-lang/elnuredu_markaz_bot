@@ -246,11 +246,18 @@ async def save(s, p: LF.Pack, pdf_ids: dict[str, str]) -> dict:
     rows = {t.code: t for t in (await s.execute(select(LearnTopic))).scalars()}
     for track, secs in p.order.items():
         base = list(L.TRACKS).index(track) * 1000
+        # bo'lim raqami — doimiy belgi (nazorat natijasi shunga bog'langan): nomi o'zgarmasa, raqami ham o'zgarmaydi
+        nums = {t.sec: t.sec_n for t in rows.values() if t.track == track}
+        top = max(nums.values(), default=0)
         for t in rows.values():
             if t.track == track:
                 t.active = False
         i = 0
-        for sn, (sec, l) in enumerate(secs, 1):
+        for sec, l in secs:
+            if sec not in nums:
+                top += 1
+                nums[sec] = top
+            sn = nums[sec]
             for code, name in l:
                 t = rows.get(code)
                 if not t:

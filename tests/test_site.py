@@ -357,6 +357,9 @@ async def test_bulk_load(env):
     async with env.db() as s:
         act = [t.code for t in (await s.execute(select(LearnTopic).where(LearnTopic.track == "m1", LearnTopic.active).order_by(LearnTopic.pos))).scalars()]
         assert act == ["m1-02", "m1-90"]
+        new = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m1-90"))).scalar_one()
+        top = (await s.execute(select(func.max(LearnTopic.sec_n)).where(LearnTopic.track == "m1"))).scalar()
+        assert new.sec_n == top == 5                         # yangi bo'lim eski bo'lim raqamini egallamaydi
         assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06", LearnQuestion.active))).scalar() == 1
         assert (await s.execute(select(func.count(LearnQuestion.id)).where(LearnQuestion.topic == "m2-06"))).scalar() == old + 1
         t = (await s.execute(select(LearnTopic).where(LearnTopic.code == "m2-06"))).scalar_one()

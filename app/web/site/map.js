@@ -16,7 +16,13 @@ const Curve = {
     return (t) => c - A * Math.cos(P * t) * (track === 'bi' ? -1 : 1);
   }
 };
-function drawSection(track, si, first, topics, W, state) {
+function drawSection(track, si, first, topics, W, state, flagged = true) {
+  const cap = Math.max(3, Math.floor((W - 150) / 125));
+  if (W >= 700 && topics.length > cap) { // uzun bo'lim bir necha qatorga bo'linadi
+    const rows = Math.ceil(topics.length / cap), out = [];
+    for (let r = 0, a = 0; r < rows; r++) { const b = a + Math.ceil((topics.length - a) / (rows - r)), s = state.slice(a, b); s.sec = state.sec; out.push(drawSection(track, si, first + a, topics.slice(a, b), W, s, r === rows - 1)); a = b; }
+    return out.join('');
+  }
   const wide = W >= 700, n = topics.length, H = wide ? 232 : 104 + n * 98 + 34, mob = !wide;
   const gap = wide ? Math.min(n < 3 ? 230 : 190, (W - 150) / n) : 98, f = wide ? Curve.wide(track, si, n) : Curve.tall(track, n, W);
   const pt = (t) => wide ? [76 + t * gap, f(t) + 4] : [f(t), 98 + t * gap];
@@ -39,7 +45,7 @@ function drawSection(track, si, first, topics, W, state) {
       <em>${no}</em>${s.cls === 'd' ? `<u>${ic('check')}</u>` : ''}<b>${esc(t)}${s.pct ? `<small>${s.pct}%</small>` : ''}</b></a>`; }).join('');
   const [fx, fy] = pt(n), sd = state.sec;
   const flag = `<a class="stn flag ${sd != null ? 'd' : ''} ${mob ? (fx > W / 2 ? 'L' : 'R') : ''}" href="#${track}-nazorat-${si + 1}" style="left:${fx}px;top:${fy}px;--lw:110px"><em>${ic('flag')}</em><b>Bo'lim nazorati${sd != null ? `<small>${sd}%</small>` : ''}</b></a>`;
-  return `<div class="pm ${wide ? 'wide' : 'tall'}" style="height:${H}px"><svg aria-hidden="true">${svg}</svg>${st}${flag}</div>`;
+  return `<div class="pm ${wide ? 'wide' : 'tall'}" style="height:${H}px"><svg aria-hidden="true">${svg}</svg>${st}${flagged ? flag : ''}</div>`;
 }
 /* fan kartasi va bosh sahifa uchun naqshlar */
 const MOTIF = {
