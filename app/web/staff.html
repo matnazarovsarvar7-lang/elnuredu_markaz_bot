@@ -975,6 +975,7 @@ async function bgPost(path, body, pin) {
   BG.busy = true; BG.err = ''; BG.msg = ''; render();
   const r = await api(path, {...body, pin});
   BG.busy = false;
+  if (r.short) { BG.pin = null; render(); ask(r.error + ' Baribir berilsinmi?', () => bgPost(path, {...body, force: true}, pin)); return; }
   if (r.pin) { BG.pin = {path, body, err: r.error || ''}; render(); return; }
   BG.pin = null;
   if (r.ok) { BG.msg = (path.endsWith('avans') ? 'Avans berildi: ' : 'Oylik berildi: ') + r.name + ' ✅'; BG.av = null; BPY = null; } else BG.err = r.error || 'Xatolik';
@@ -983,6 +984,12 @@ async function bgPost(path, body, pin) {
 function bgGive(pr, name, left, method) { ask(`${name}: ${som(left)} (${method === 'naqd' ? 'naqd' : 'karta'}) berilsinmi?`, () => bgPost('/o/api/boss/pay/give', {pr, method})); }
 function bgPinGo() { const v = document.getElementById('bgpin').value.trim(); if (v.length < 4 || !BG.pin) return; const p = BG.pin; bgPost(p.path, p.body, v); }
 function bgAv(sid, name) { BG.av = {sid, name, amount: ''}; BG.err = ''; render(); }
+function bgPick() { BG.pick = !BG.pick; BG.err = ''; BG.msg = ''; render(); }
+function bgPickGo(sid) { const x = BPY.staff.find((i) => i.sid === sid); BG.pick = false; if (x) bgAv(sid, x.name); }
+function vBgPick() {
+  if (!BG.pick) return `<button class="btn" style="margin-top:14px" onclick="bgPick()">Avans berish</button>`;
+  return `<section class="card"><div class="k">Avans kimga?</div>${BPY.staff.map((x) => `<div class="row"><span>${esc(x.name)}</span><button class="chip" onclick="bgPickGo(${x.sid})">Tanlash</button></div>`).join('') || '<div class="sub">Faol xodim yo‘q</div>'}<button class="btn" style="background:transparent;color:var(--navy);margin-top:10px" onclick="bgPick()">Bekor</button></section>`;
+}
 function bgAvGo(method) {
   const a = parseInt(String(BG.av.amount).replace(/\D/g, ''), 10); if (!a) { BG.err = 'Summani yozing'; render(); return; }
   ask(`${BG.av.name}: ${som(a)} avans (${method === 'naqd' ? 'naqd' : 'karta'}) berilsinmi?`, () => bgPost('/o/api/boss/avans', {sid: BG.av.sid, amount: a, method}));
@@ -1007,7 +1014,7 @@ function vBpay() {
     <div class="row"><span>Hisoblandi</span><b>${som(r.gross)}</b></div>${r.avans ? `<div class="row"><span>Avans</span><span>−${som(r.avans)}</span></div>` : ''}${r.bonus ? `<div class="row"><span>Bonus</span><span>+${som(r.bonus)}</span></div>` : ''}${r.penalty ? `<div class="row"><span>Jarima</span><span>−${som(r.penalty)}</span></div>` : ''}
     <div class="row"><b>Qo‘liga</b><b style="color:var(--navy)">${som(r.net)}</b></div><div class="row"><span class="mut">Berilgan / qoldi</span><span class="badge ${r.left === 0 && r.net > 0 ? 'g' : ''}">${som(r.paid)} / ${som(r.left)}</span></div>
     ${BPY.closed && r.pr && r.left > 0 ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button class="btn" style="background:var(--gold);border-color:var(--gold);color:var(--e-accent-ink)" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'naqd')">Naqd berish</button><button class="btn" onclick="bgGive(${r.pr}, '${esc(r.name).replace(/'/g, '')}', ${r.left}, 'karta')">Kartadan</button></div>` : ''}</section>`).join('');
-  return vBg() + tabs + `<section class="hero e-hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 var(--e-serif)">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div>${BPY.period ? `<div class="mut" style="font-size:12px;margin-top:4px">Davr: ${esc(BPY.period)}</div>` : ''}</section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
+  return vBg() + (BG.av ? '' : vBgPick()) + tabs + `<section class="hero e-hero"><div class="hk">${esc(BPY.title)} ${BPY.closed ? '· yopilgan' : '· hozirgacha'}</div><div style="font:600 32px/1 var(--e-serif)">${som(BPY.left)}</div><div class="mut">Berilishi kerak (jami ${som(BPY.total)}, berilgan ${som(BPY.paid)})</div>${BPY.period ? `<div class="mut" style="font-size:12px;margin-top:4px">Davr: ${esc(BPY.period)}</div>` : ''}</section>${rows || '<div class="empty">Hozircha hisoblangan oylik yo‘q</div>'}
     <div class="priv">${ic('shield')}<span>Oylik oy yopilgach beriladi. Katta summada PIN so‘raladi.</span></div>`;
 }
 

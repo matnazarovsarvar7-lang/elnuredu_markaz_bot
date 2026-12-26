@@ -2,7 +2,8 @@
 
 POST /o/api/boss/pay — {init, month?}: har xodim hisobi, berilgan/qolgan
 POST /o/api/boss/pay/give — {init, pr, method, pin?}: yopilgan oy oyligini berish (botdagi `salary.give_salary`)
-POST /o/api/boss/avans — {init, sid, amount, method, pin?}: rahbar o'zi avans beradi (`salary.give_advance`)
+POST /o/api/boss/avans — {init, sid, amount, method, pin?, force?}: rahbar o'zi avans beradi (`salary.give_advance`);
+    hisobda pul yetmasa {ok: false, short: true, error}, force bilan baribir yoziladi
 POST /o/api/boss/ath — {init, sid, eid?, month?}: o'quvchi guruhlari va tanlangan oy darslari (telefon yo'q)
 POST /o/api/boss/ate — {init, eid, lid, mark?, hw?, grade?, reason?}: bot bilan bir xil `att_history.apply_change`
 """
@@ -40,13 +41,14 @@ async def pay(req: web.Request) -> web.Response:
     month = BP.clamp_month(str(d.get("month") or ""), base)
     async with OA.Session() as s:
         data = await BP.month_rows(s, month)
+        staff = [{"sid": x.id, "name": x.full_name} for x in await BP.advance_staff(s)]
     rows = [{"sid": r["staff"].id, "pr": r["pr_id"], "name": r["staff"].full_name, "roles": r["roles"], "lines": [[n, v] for n, v in r["lines"]], "gross": r["gross"],
              "avans": r["avans"], "bonus": r["bonus"], "penalty": r["penalty"], "net": r["net"], "paid": r["paid"],
              "left": r["left"], "estimate": r["estimate"]} for r in data["rows"]]
     months = BP.valid_months(base)
     return web.json_response({"ok": True, "month": month, "title": BP.month_title(month), "closed": data["closed"],
                               "period": data["period"],
-                              "rows": rows, "total": data["total"], "paid": data["paid"], "left": data["left"],
+                              "rows": rows, "staff": staff, "total": data["total"], "paid": data["paid"], "left": data["left"],
                               "months": [{"m": m, "t": BP.month_title(m)} for m in months]},
                              headers={"Cache-Control": "no-store"})
 
@@ -106,12 +108,13 @@ async def avans(req: web.Request) -> web.Response:
         return OA._err("Summani yozing", 400)
     async with OA.Session() as s:
         why = await boss_can_pay(s, amount, method)
-    if why:
-        return OA._err(why, 409)
+    force = d.get("force") is True
+    if why and not force:
+        return web.json_response({"ok": False, "short": True, "error": f"{why} {SAL.SHORT_NOTE}"})
     gate = await _pin_gate(tg, d, amount)
     if gate is not None:
         return gate
-    r = await SAL.give_advance(req.app["bot"], tg, sid, amount, method)
+    r = await SAL.give_advance(req.app["bot"], tg, sid, amount, method, force)
     if r.get("err"):
         return OA._err(r["err"], 409)
     return web.json_response({"ok": True, "name": r["name"]})

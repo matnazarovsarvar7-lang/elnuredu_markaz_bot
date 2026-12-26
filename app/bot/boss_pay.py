@@ -150,6 +150,12 @@ async def _boss(s, tg: int) -> Staff | None:
     return st if st and st.current_role == "rahbar" else None
 
 
+async def advance_staff(s) -> list[Staff]:
+    """Rahbar avans bera oladigan xodimlar: hamma faol xodim (hali hech narsa hisoblanmagan bo'lsa ham)."""
+    return [x for x in (await s.execute(select(Staff).where(Staff.active).order_by(Staff.full_name))).scalars()
+            if not PR.has_role(x, "rahbar")]
+
+
 async def render(tg: int, month: str | None = None) -> tuple[str, IM] | None:
     async with Session() as s:
         if not await _boss(s, tg):
@@ -158,6 +164,7 @@ async def render(tg: int, month: str | None = None) -> tuple[str, IM] | None:
         month = clamp_month(month, base)
         d = await month_rows(s, month)
     kb = [months_kb(base)] if months_kb(base) else []
+    kb.append([IB(text="💸 Avans berish", callback_data="bpy:av")])
     kb.append([IB(text="📥 To'liq hisobot (Excel)", callback_data=f"bpy:x:{month}"),
                IB(text="📅 Oylik sanasi", callback_data="pday:menu")])
     for r in d["rows"]:
@@ -185,6 +192,19 @@ async def payroll_month(c: CallbackQuery) -> None:
     await c.message.edit_text(r[0], reply_markup=r[1])
 
 
+@router.callback_query(F.data == "bpy:av")
+async def advance_pick(c: CallbackQuery) -> None:
+    """Avans kimga: xodim tanlangach summa so'raladi (`salary.av_give_ask`)."""
+    async with Session() as s:
+        if not await _boss(s, c.from_user.id):
+            await c.answer("Faqat rahbar.", show_alert=True)
+            return
+        staff = await advance_staff(s)
+    await c.answer()
+    await c.message.answer("💸 <b>Avans berish</b>\nKimga?" if staff else "Faol xodim yo'q.", reply_markup=IM(
+        inline_keyboard=[[IB(text=x.full_name, callback_data=f"avg:{x.id}")] for x in staff]))
+
+
 @router.callback_query(F.data.startswith("bpy:s:"))
 async def payroll_staff(c: CallbackQuery) -> None:
     _, _, sid, month = c.data.split(":")
@@ -201,6 +221,8 @@ async def payroll_staff(c: CallbackQuery) -> None:
     kb = []
     if row["pr_id"] and row["left"] > 0:
         kb.append([IB(text=f"💵 Berish · {S.fmt_som(row['left'])}", callback_data=f"pay:{row['pr_id']}")])
+    if not PR.has_role(row["staff"], "rahbar"):
+        kb.append([IB(text="💸 Avans berish", callback_data=f"avg:{sid}")])
     kb.append([IB(text="⬅️ Ro'yxat", callback_data=f"bpy:m:{month}")])
     await c.answer()
     await c.message.edit_text(row_text(row, month), reply_markup=IM(inline_keyboard=kb))

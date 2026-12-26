@@ -287,7 +287,7 @@ class Ag(StatesGroup):
 
 @router.callback_query(F.data.startswith("avg:"))
 async def av_give_ask(c: CallbackQuery, state: FSMContext) -> None:
-    """Rahbar o'zi avans beradi (masalan, botga o'tilgan birinchi oy yoki alohida holat)."""
+    """Rahbar o'zi avans beradi: xodim so'rovi shart emas, xodimlarga tegishli chegaralar (40%, 25-sana, 2 marta) yo'q."""
     sid = int(c.data.split(":")[1])
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
@@ -295,13 +295,17 @@ async def av_give_ask(c: CallbackQuery, state: FSMContext) -> None:
             await c.answer("Faqat rahbar.", show_alert=True)
             return
         st = await s.get(Staff, sid)
-        e, taken, can = await PR.avans_info(s, st, now())
+        if not st or PR.has_role(st, "rahbar"):
+            await c.answer("Xodim topilmadi.", show_alert=True)
+            return
+        month = PR.current_month(now())
+        e, taken, _ = await PR.avans_info(s, st, now())
     await state.set_state(Ag.amount)
     await state.update_data(sid=sid)
     await c.answer()
-    await c.message.answer(f"💸 <b>{st.full_name}</b>ga avans\nShu oy botdagi hisob: ishlab topilgan {S.fmt_som(e)}, "
-                           f"olingan avans {S.fmt_som(taken)}, qoida bo'yicha limit {S.fmt_som(can)}.\n"
-                           "Rahbar sifatida limitdan ortiq ham bera olasiz — summa oy oxirida oylikdan ushlanadi.\n"
+    await c.message.answer(f"💸 <b>{st.full_name}</b>ga avans ({month} oyligi hisobidan)\n"
+                           f"Hozirgacha ishlab topgani: {S.fmt_som(e)}, olgan avansi: {S.fmt_som(taken)}.\n"
+                           "Sizga chegara yo'q: istalgan summani bera olasiz. Oylikdan ortig'i keyingi oydan ushlanadi.\n"
                            "Summani yozing:")
 
 
@@ -311,20 +315,16 @@ async def av_give_amount(m: Message, state: FSMContext) -> None:
     if not a:
         await m.answer("Summani raqam bilan yozing, masalan 500000.")
         return
+    if a > MAX_AMOUNT:
+        await m.answer("Summa juda katta, xato yozilganga o'xshaydi. Qaytadan yozing.")
+        return
     d = await state.get_data()
     await state.clear()
     async with Session() as s:
         st = await s.get(Staff, d["sid"])
-        from app.bot.finance import free_cash, SPEND_SHARE
-        from app.bot.vault import boss_balance
-        free = await free_cash(s)
-        bb = await boss_balance(s)
-        from app.bot.vault import card_balance, money_line
-        cb, ml = await card_balance(s), await money_line(s)
-    lock = f"\n{ml}" + (" — ⚠️ jamisi ham yetmaydi" if a > bb + (cb or 0) else "") if bb is not None else ""
-    if free is not None:
-        allowed = int(max(0, free) * SPEND_SHARE)
-        lock += f"\nKassa qulfi: {S.fmt_som(allowed)} gacha" + (" ✅" if a <= allowed else " — ⚠️ oshadi")
+        from app.bot.vault import money_line
+        ml = await money_line(s)
+    lock = f"\n{ml}" if ml else ""
     await m.answer(f"💸 {st.full_name}: <b>{S.fmt_som(a)}</b> avans berilsinmi?{lock}" + ("\n(PIN so'raladi)" if a >= 1_000_000 else ""),
                    reply_markup=IM(inline_keyboard=[[IB(text="✅ Berildi", callback_data=f"avgy:{d['sid']}:{a}"),
                                                      IB(text="❌ Bekor", callback_data="avgn")]]))
@@ -345,6 +345,8 @@ async def _ask_method(c: CallbackQuery, new_msg: str | None = None) -> None:
 
 
 MNAME = {"naqd": "naqd", "karta": "kartaga"}
+MAX_AMOUNT = 2_000_000_000        # bazadagi Integer chegarasi (ortiqcha nol yozilgan summa)
+SHORT_NOTE = "Baribir berilsa, hisobdagi qoldiq minusga tushadi."
 
 
 @router.callback_query(F.data == "avgn")
@@ -353,13 +355,16 @@ async def av_give_cancel(c: CallbackQuery) -> None:
     await c.message.edit_text("Bekor qilindi.")
 
 
-async def give_advance(bot: Bot, tg: int, sid: int, amount: int, method: str) -> dict:
-    """Rahbar xodimga avansni o'zi beradi (bot ham, Mini App ham; PINni chaqiruvchi tekshiradi)."""
+async def give_advance(bot: Bot, tg: int, sid: int, amount: int, method: str, force: bool = False) -> dict:
+    """Rahbar xodimga avansni o'zi beradi (bot ham, Mini App ham; PINni chaqiruvchi tekshiradi).
+    Hisobda pul yetmasa {"err", "short": True} qaytadi; rahbar tasdiqlasa force=True bilan baribir yoziladi."""
     from app.bot.vault import boss_can_pay, money_line
     if method not in MNAME:
         return {"err": "To'lov usuli noto'g'ri"}
     if amount <= 0:
         return {"err": "Summani yozing."}
+    if amount > MAX_AMOUNT:
+        return {"err": "Summa juda katta, xato yozilganga o'xshaydi."}
     async with Session() as s:
         who = await S.who_by_tg(s, tg)
         if not (who.staff and who.staff.current_role == "rahbar"):
@@ -368,13 +373,14 @@ async def give_advance(bot: Bot, tg: int, sid: int, amount: int, method: str) ->
         if not st or PR.has_role(st, "rahbar"):
             return {"err": "Xodim topilmadi."}
         why = await boss_can_pay(s, amount, method)
-        if why:
-            return {"err": why}
+        if why and not force:
+            return {"err": why, "short": True}
         p = Payout(staff_id=st.id, month=PR.current_month(now()), kind="avans", amount=amount, status="berildi",
                    approved_by=who.staff.id, given_at=now().replace(tzinfo=None), method=method)
         s.add(p)
         await s.flush()
-        await S.audit(s, who.staff, "avans_berildi_rahbar", staff=st.full_name, amount=amount)
+        await S.audit(s, who.staff, "avans_berildi_rahbar", staff=st.full_name, amount=amount,
+                      **({"kassa_yetmagan": True} if why else {}))
         await s.commit()
         pid, stg, name = p.id, st.tg_id, st.full_name
         ml = await money_line(s)
@@ -391,7 +397,8 @@ async def av_give(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     if len(parts) == 3:
         await _ask_method(c)
         return
-    _, sid, a, method = parts
+    sid, a, method = parts[1:4]
+    force = len(parts) > 4
     async with Session() as s:
         who = await S.who_by_tg(s, c.from_user.id)
     if not (who.staff and who.staff.current_role == "rahbar"):
@@ -400,12 +407,15 @@ async def av_give(c: CallbackQuery, state: FSMContext, bot: Bot) -> None:
     from app.bot.vault import boss_can_pay
     async with Session() as s:
         why = await boss_can_pay(s, int(a), method)
-    if why:
-        await c.answer(why, show_alert=True)
+    if why and not force:
+        await c.answer()
+        await c.message.edit_text(f"{c.message.html_text}\n\n⚠️ {why}\n{SHORT_NOTE}", reply_markup=IM(inline_keyboard=[
+            [IB(text="✅ Baribir berish", callback_data=f"avgy:{sid}:{a}:{method}:f")],
+            [IB(text="❌ Bekor", callback_data="avgn")]]))
         return
     if await need_pin(c, state, int(a)):
         return
-    r = await give_advance(bot, c.from_user.id, int(sid), int(a), method)
+    r = await give_advance(bot, c.from_user.id, int(sid), int(a), method, force)
     if r.get("err"):
         await c.answer(r["err"], show_alert=True)
         return
